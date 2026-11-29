@@ -95,7 +95,7 @@ def _validate_detail_params(args: dict[str, Any]) -> list[dict]:
     sid = args.get("station_id")
     if sid is None:
         errors.append(_make_detail("station_id", "REQUIRED", "station_id is required."))
-    elif not isinstance(sid, str) or not re.match(r"^[A-Z0-9-]{1,32}$", sid):
+    elif not isinstance(sid, str) or not re.fullmatch(r"[A-Z0-9-]{1,32}", sid):
         errors.append(_make_detail("station_id", "INVALID_FORMAT", "station_id must be a string matching ^[A-Z0-9-]{1,32}$."))
 
     fc = args.get("family_code")

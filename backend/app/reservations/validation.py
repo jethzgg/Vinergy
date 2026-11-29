@@ -112,7 +112,7 @@ def _check_station_id(issues: _Issues, body: dict, required: bool) -> None:
             issues.add("station_id", "REQUIRED", "station_id là bắt buộc.")
         return
     value = body["station_id"]
-    if not isinstance(value, str) or not STATION_ID_RE.match(value):
+    if not isinstance(value, str) or not STATION_ID_RE.fullmatch(value):
         issues.add("station_id", "INVALID_FORMAT", "station_id phải khớp ^[A-Z0-9-]{1,32}$.")
 
 
@@ -184,8 +184,8 @@ def parse_draft_request(body: dict, query_names=()) -> DraftRequest:
     if has_nearest:
         if has_station:
             issues.add("nearest", "MUTUALLY_EXCLUSIVE", "Chỉ được gửi một trong hai: station_id hoặc nearest.")
-        else:
-            nearest = _check_nearest(issues, body["nearest"])
+        # Validated either way, so one response lists every problem (§1.2, §6.2).
+        nearest = _check_nearest(issues, body["nearest"])
     _unknown_fields(issues, body, DRAFT_FIELDS)
     _unknown_params(issues, query_names)
     issues.raise_if_any()
@@ -218,7 +218,7 @@ class ConfirmRequest:
 def _check_idempotency_key(issues: _Issues, key: Optional[str]) -> None:
     if key is None or key == "":
         issues.add("Idempotency-Key", "REQUIRED", "Header Idempotency-Key là bắt buộc.")
-    elif not IDEMPOTENCY_KEY_RE.match(key):
+    elif not IDEMPOTENCY_KEY_RE.fullmatch(key):
         issues.add("Idempotency-Key", "INVALID_FORMAT", "Idempotency-Key phải khớp ^[A-Za-z0-9_-]{16,100}$.")
 
 
@@ -228,7 +228,7 @@ def parse_confirm_request(idempotency_key: Optional[str], body: dict, query_name
     _check_idempotency_key(issues, idempotency_key)
     if "draft_id" not in body:
         issues.add("draft_id", "REQUIRED", "draft_id là bắt buộc.")
-    elif not isinstance(body["draft_id"], str) or not UUID_RE.match(body["draft_id"]):
+    elif not isinstance(body["draft_id"], str) or not UUID_RE.fullmatch(body["draft_id"]):
         issues.add("draft_id", "INVALID_FORMAT", "draft_id phải là UUID chữ thường.")
     _check_station_id(issues, body, required=True)
     _check_family(issues, body)
@@ -242,7 +242,7 @@ def parse_confirm_request(idempotency_key: Optional[str], body: dict, query_name
 def parse_draft_id(draft_id: str, query_names=()) -> str:
     """GET /api/v1/reservation-drafts/{draft_id}: path first, then unknown query parameters."""
     issues = _Issues()
-    if not UUID_RE.match(draft_id):
+    if not UUID_RE.fullmatch(draft_id):
         issues.add("draft_id", "INVALID_FORMAT", "draft_id phải là UUID chữ thường.")
     _unknown_params(issues, query_names)
     issues.raise_if_any()

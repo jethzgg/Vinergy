@@ -341,3 +341,49 @@ def test_app_startup_fails_loudly_when_reservations_have_no_private_secret(monke
         assert main._reservation_service() is None  # stations still work without PostgreSQL
     finally:
         get_settings.cache_clear()
+
+
+# --- review 29/11: whole-string formats (fullmatch) and collecting every nearest error ----------
+
+NEWLINE_CASES = [DRAFT_ID + "\n", DRAFT_ID + "\r\n", "\n" + DRAFT_ID]
+
+
+@pytest.mark.parametrize("draft_id", NEWLINE_CASES, ids=["lf", "crlf", "leading"])
+def test_draft_id_with_newline_is_invalid_format(draft_id):
+    """`$` also matches before a final newline; formats are checked with fullmatch()."""
+    with pytest.raises(ApiError) as e1:
+        parse_draft_id(draft_id)
+    with pytest.raises(ApiError) as e2:
+        parse_confirm_request(KEY, {**CONFIRM, "draft_id": draft_id})
+    assert details(e1) == details(e2) == [("draft_id", "INVALID_FORMAT")]
+
+
+@pytest.mark.parametrize("station_id", ["ST-01\n", "ST-01\r\n"], ids=["lf", "crlf"])
+def test_station_id_with_newline_is_invalid_format(station_id):
+    with pytest.raises(ApiError) as e1:
+        parse_draft_request({"family_code": "FAM_A", "quantity": 1, "station_id": station_id})
+    with pytest.raises(ApiError) as e2:
+        parse_confirm_request(KEY, {**CONFIRM, "station_id": station_id})
+    assert details(e1) == details(e2) == [("station_id", "INVALID_FORMAT")]
+
+
+def test_idempotency_key_with_newline_is_invalid_format():
+    with pytest.raises(ApiError) as exc:
+        parse_confirm_request(KEY + "\n", CONFIRM)
+    assert details(exc) == [("Idempotency-Key", "INVALID_FORMAT")]
+
+
+def test_both_station_id_and_nearest_still_reports_nearest_errors():
+    """§6.2: one response lists every problem, not only MUTUALLY_EXCLUSIVE."""
+    body = {"family_code": "FAM_A", "quantity": 1, "station_id": "ST-01",
+            "nearest": {"lat": 92, "lng": 105.856, "radius_km": None, "x": 1}}
+    with pytest.raises(ApiError) as exc:
+        parse_draft_request(body)
+    assert details(exc) == [("nearest", "MUTUALLY_EXCLUSIVE"), ("nearest.lat", "OUT_OF_RANGE"),
+                            ("nearest.radius_km", "NOT_A_NUMBER"), ("nearest.x", "UNKNOWN_FIELD")]
+
+
+def test_both_station_id_and_valid_nearest_is_only_mutually_exclusive():
+    with pytest.raises(ApiError) as exc:
+        parse_draft_request({"family_code": "FAM_A", "quantity": 1, "station_id": "ST-01", "nearest": NEAREST})
+    assert details(exc) == [("nearest", "MUTUALLY_EXCLUSIVE")]

@@ -2,7 +2,9 @@
 
 Every function takes an open psycopg connection; the caller owns the transaction.
 Lock order inside a confirmation is fixed: advisory lock -> draft -> station -> stock
-rows -> insert (Reservation_Design §6.3), so concurrent requests cannot deadlock.
+rows -> insert (Reservation_Design §6.3). A replay that may expire an existing order uses
+the cancel/expiry order instead: advisory lock -> order -> stock row (§6.4). Neither order
+waits for a row the other holds first, so concurrent requests cannot deadlock.
 """
 
 from __future__ import annotations
@@ -34,6 +36,15 @@ def station_repository_in_tx(conn) -> SqlStationRepository:
 
 
 # --- drafts ---------------------------------------------------------------------------
+
+def lock_draft_references(conn, user_id: str, station_id: str, family_code: str) -> None:
+    """FOR KEY SHARE on the rows reservation_draft references: the same locks its FK checks take,
+    taken explicitly so every wait of draft creation happens before the clock is read. Under
+    REPEATABLE READ a row changed since the snapshot raises serialization_failure (retried)."""
+    conn.execute("SELECT 1 FROM app_user WHERE user_id = %s FOR KEY SHARE", (user_id,)).fetchall()
+    conn.execute("SELECT 1 FROM station WHERE station_id = %s FOR KEY SHARE", (station_id,)).fetchall()
+    conn.execute("SELECT 1 FROM battery_family WHERE family_code = %s FOR KEY SHARE", (family_code,)).fetchall()
+
 
 def insert_draft(conn, draft_id: str, user_id: str, station_id: str, family_code: str,
                  created_at: datetime, expires_at: datetime) -> None:
@@ -132,17 +143,19 @@ def insert_reservation(conn, reservation_id: str, draft_id: str, created_at: dat
 
 
 def lock_reservation_rows(conn, reservation_id: str) -> None:
-    """Replay path: take the rows expire_if_due may change, in the confirmation lock order
-    (draft -> station -> stock -> reservation), so the caller can read `now` after waiting."""
-    row = conn.execute(
-        "SELECT d.draft_id, d.station_id FROM reservation r JOIN reservation_draft d ON d.draft_id = r.draft_id"
-        " WHERE r.reservation_id = %s",
+    """Replay path: lock what expire_if_due may change in the SAME order as cancel and expiry
+    (Reservation_Design §6.4): the order first, then its stock row. Taking stock first would
+    let a replay and a cancel of one order each hold what the other waits for (deadlock).
+    The caller reads `now` only after this returns."""
+    station_id, family_code = conn.execute(
+        "SELECT d.station_id, d.family_code FROM reservation r JOIN reservation_draft d ON d.draft_id = r.draft_id"
+        " WHERE r.reservation_id = %s FOR UPDATE OF r",
         (reservation_id,),
     ).fetchone()
-    draft_id, station_id = row
-    conn.execute("SELECT 1 FROM reservation_draft WHERE draft_id = %s FOR UPDATE", (draft_id,))
-    lock_station_and_stock(conn, station_id)
-    conn.execute("SELECT 1 FROM reservation WHERE reservation_id = %s FOR UPDATE", (reservation_id,))
+    conn.execute(
+        "SELECT 1 FROM station_battery_stock WHERE station_id = %s AND family_code = %s FOR UPDATE",
+        (station_id, family_code),
+    ).fetchall()
 
 
 def expire_if_due(conn, reservation_id: str, now: datetime) -> bool:

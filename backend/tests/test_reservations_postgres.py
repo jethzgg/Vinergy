@@ -748,3 +748,103 @@ def test_unexpected_failure_is_a_no_store_500(client, url, svc, monkeypatch):
     assert error(response)[:2] == (500, "INTERNAL_ERROR")
     assert response.headers.get("cache-control") == "no-store"
     assert "simulated" not in response.text
+
+
+# --- review 29/11 (1): a draft's 5 minutes start after its waits ---------------------------------
+
+def test_draft_time_is_read_after_waiting_for_the_station_row(svc, url, clock):
+    """Arrive 08:00:00, wait on a station row lock until 08:05:01: the draft starts at 08:05:01,
+    is OPEN until 08:10:01, and reads back OPEN straight away."""
+    result = {}
+    with psycopg.connect(url, autocommit=True) as holder, holder.transaction():
+        holder.execute("SELECT 1 FROM station WHERE station_id = 'ST-01' FOR UPDATE").fetchall()
+        clock.now = T0
+        worker = threading.Thread(target=lambda: result.setdefault("d", draft(svc)))
+        worker.start()
+        wait_until_blocked(url)
+        clock.now = T0 + 5 * MIN + timedelta(seconds=1)
+    worker.join(timeout=30)
+    d = result["d"]
+    assert (d["status"], d["created_at"], d["expires_at"]) == ("OPEN", "2026-11-25T08:05:01Z", "2026-11-25T08:10:01Z")
+    assert svc.get_draft("USER-A", d["draft_id"])["status"] == "OPEN"
+    assert scalar(url, "SELECT created_at FROM reservation_draft") == T0 + 5 * MIN + timedelta(seconds=1)
+
+
+def test_station_changed_while_draft_waited_is_rechecked(svc, url, clock):
+    """The station is closed by the transaction we waited for: the draft retries on a fresh
+    snapshot and refuses, instead of drafting from the pre-wait data."""
+    result = {}
+    with psycopg.connect(url, autocommit=True) as holder, holder.transaction():
+        holder.execute("SELECT 1 FROM station WHERE station_id = 'ST-01' FOR UPDATE").fetchall()
+        holder.execute("UPDATE station SET opening_status = 'CLOSED' WHERE station_id = 'ST-01'")
+        worker = threading.Thread(target=lambda: result.setdefault("r", outcome(
+            lambda: (201, {"reservation_id": draft(svc)["draft_id"]}))))
+        worker.start()
+        wait_until_blocked(url)
+    worker.join(timeout=30)
+    assert result["r"] == ("STATION_NOT_ELIGIBLE", "STATION_CLOSED")
+    assert scalar(url, "SELECT count(*) FROM reservation_draft") == 0
+
+
+# --- review 29/11 (2): GET draft reads status, order and stock from one snapshot ------------------
+
+def test_get_draft_during_its_own_confirmation_is_consistent(svc, url, monkeypatch):
+    """The draft is confirmed between GET's two queries. The answer is either the old state
+    (OPEN, no order, 1 left) or the new one (USED, order, 0), never OPEN with 0 left."""
+    sql(url, "UPDATE station_battery_stock SET available_batteries = 1 WHERE station_id = 'ST-01' AND family_code = 'FAM_A'")
+    d = draft(svc)
+    original = store.find_draft
+    made = {}
+
+    def find_then_confirm(conn, user_id, draft_id):
+        row = original(conn, user_id, draft_id)
+        if not made:
+            made["r"] = svc.confirm("USER-A", confirm_req(d, KEY_A1))[1]["reservation_id"]
+        return row
+
+    monkeypatch.setattr(store, "find_draft", find_then_confirm)
+    during = svc.get_draft("USER-A", d["draft_id"])
+    monkeypatch.setattr(store, "find_draft", original)
+    after = svc.get_draft("USER-A", d["draft_id"])
+    assert (during["status"], during["reservation_id"], during["available_batteries"]) == ("OPEN", None, 1)
+    assert (after["status"], after["reservation_id"], after["available_batteries"]) == ("USED", made["r"], 0)
+
+
+# --- review 29/11 (3): replay and cancel take locks in the same order -----------------------------
+
+def test_replay_and_cancel_of_one_order_do_not_deadlock(svc, url, clock):
+    """A cancel per Reservation_Design §6.4 (order, then stock) runs while a replay of the same
+    order arrives. Before the fix the replay held the stock row and waited for the order, the
+    cancel held the order and waited for the stock row, and PostgreSQL aborted one of them."""
+    d = draft(svc)
+    status, reservation = svc.confirm("USER-A", confirm_req(d, KEY_A1))
+    rid = reservation["reservation_id"]
+    assert (status, stock(url)) == (201, 5)
+    cancel_now = clock.now = T0 + 2 * MIN
+    result = {}
+    with psycopg.connect(url, autocommit=True) as canceller, canceller.transaction():
+        canceller.execute(
+            "SELECT r.status FROM reservation r JOIN reservation_draft d ON d.draft_id = r.draft_id"
+            " WHERE r.reservation_id = %s AND d.user_id = 'USER-A' FOR UPDATE OF r", (rid,)).fetchall()
+        worker = threading.Thread(target=lambda: result.setdefault(
+            "r", outcome(svc.confirm, "USER-A", confirm_req(d, KEY_A1))))
+        worker.start()
+        wait_until_blocked(url)  # the replay now waits for the order row
+        canceller.execute("UPDATE reservation SET status = 'CANCELLED', cancelled_at = %s"
+                          " WHERE reservation_id = %s AND status = 'ACTIVE' AND %s < expires_at",
+                          (cancel_now, rid, cancel_now))
+        canceller.execute("UPDATE station_battery_stock SET available_batteries = available_batteries + 1"
+                          " WHERE station_id = 'ST-01' AND family_code = 'FAM_A'")
+    worker.join(timeout=30)
+    assert result["r"] == (200, rid)
+    assert svc.confirm("USER-A", confirm_req(d, KEY_A1))[1]["status"] == "CANCELLED"
+    assert stock(url) == 6  # released exactly once
+
+
+# --- review 29/11 (4): path id with a trailing newline over HTTP -----------------------------------
+
+@pytest.mark.parametrize("suffix", ["%0A", "%0D%0A"], ids=["lf", "crlf"])
+def test_path_draft_id_with_newline_is_400(client, url, svc, suffix):
+    d = draft(svc)
+    response = call(client, "GET", f"/api/v1/reservation-drafts/{d['draft_id']}{suffix}", session=login(url))
+    assert error(response) == (400, "INVALID_INPUT", ["INVALID_FORMAT"])

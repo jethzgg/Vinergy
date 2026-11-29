@@ -57,6 +57,18 @@ cd backend
 | P2 | 404 khi đọc nháp người khác thiếu `Cache-Control: no-store`. | `NoStoreRoute` gắn `no-store` cho mọi phản hồi của router đặt pin: thành công, `ApiError` và lỗi 500 bất ngờ. | 9 phản hồi 200/201/400/401/403/404/409/415 và một lỗi 500 giả lập |
 | P2 | Dịch vụ đặt pin chấp nhận `SESSION_SECRET` rỗng hoặc giá trị mẫu. | `ReservationService` gọi `demo_session.require_usable_secret`; có `DATABASE_URL` mà khóa chưa riêng thì ứng dụng dừng ngay lúc khởi động với `SessionSecretError` (không in giá trị khóa). | Rỗng, toàn khoảng trắng, giá trị mẫu; `main._reservation_service()` |
 
+### Sửa theo review ngày 29/11/2026
+
+| # | Lỗi được báo | Cách sửa | Test chứng minh |
+| --- | --- | --- | --- |
+| 1 | Tạo nháp đọc đồng hồ trước khi chờ khóa: đến 08:00:00, chờ khóa dòng trạm tới 08:05:01, vẫn trả `OPEN` hạn 08:05:00 (thực chất đã hết hạn). | Khóa `FOR KEY SHARE` các dòng nháp tham chiếu (người dùng, trạm, nhóm pin) rồi mới đọc `now`. | Giữ `FOR UPDATE` dòng ST-01 từ 08:00, nhả lúc 08:05:01: nháp tạo 08:05:01, hạn 08:10:01, đọc lại ngay vẫn `OPEN`. Trạm bị đóng trong lúc chờ: thử lại trên ảnh chụp mới → `STATION_CLOSED`, không có nháp |
+| 2 | Đọc nháp đúng lúc nó được xác nhận có thể trả `OPEN`, chưa có mã đơn, nhưng tồn kho đã về 0. | `GET` đọc trong một giao dịch `REPEATABLE READ READ ONLY`. | Xác nhận chen vào giữa hai truy vấn của `GET`: kết quả là `OPEN`/không mã đơn/1 pin, lần đọc sau là `USED`/có mã đơn/0 pin |
+| 3 | Nhánh gửi lại khóa tồn kho rồi mới khóa đơn, ngược với hủy/hết hạn (§6.4). | Khóa đơn (`FOR UPDATE OF r`) rồi mới khóa dòng tồn kho của đơn. | Mô phỏng hủy đúng SQL §6.4 song song với gửi lại: code cũ gặp `DeadlockDetected`, code mới trả `200`, đơn `CANCELLED`, kho 6 (hoàn đúng một lần) |
+| 4 | `$` khớp trước ký tự xuống dòng cuối, nên `draft_id`/`station_id` có `\n` ở cuối vẫn hợp lệ. | Dùng `fullmatch()` cho UUID, mã trạm, `Idempotency-Key`, và cả số trong query của API trạm (`lat=21%0A`) cùng mã trạm trong tool adapter, vì chung lỗi này. | Body, path qua HTTP (`%0A`, `%0D%0A`), `/stations/ST-01%0A`, `lat=21\n`, tool `get_station_detail` |
+| 5 | Gửi cả `station_id` và `nearest` thì chỉ báo `MUTUALLY_EXCLUSIVE`, bỏ qua lỗi trong `nearest`. | Luôn kiểm tra `nearest` khi có mặt. | `MUTUALLY_EXCLUSIVE`, `nearest.lat` `OUT_OF_RANGE`, `nearest.radius_km` `NOT_A_NUMBER`, `nearest.x` `UNKNOWN_FIELD` trong một phản hồi |
+
+Kết quả sau khi sửa: `pytest` **417 passed** (394 + 23 mới). Khi đặt lại code trước khi sửa, 11 test mới **trượt**, trong đó test gửi lại/hủy báo đúng `DeadlockDetected`. Chạy thật bằng uvicorn đạt 12/12. `check_seed.py` và `check_reservation_tx.py` ĐẠT.
+
 `tests/conftest.py` đặt `DATABASE_URL` rỗng trước khi import ứng dụng, nên bộ test không bao giờ dùng CSDL dev hay `SESSION_SECRET` trong `.env` của máy chạy.
 
 ### Kết quả ngày 28/11/2026 (sau khi sửa theo review)

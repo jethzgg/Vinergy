@@ -71,7 +71,7 @@ class _Collector:
             return None
         if raw is None:
             return None
-        value = float(raw) if NUMBER_RE.match(raw) else math.nan
+        value = float(raw) if NUMBER_RE.fullmatch(raw) else math.nan
         if not math.isfinite(value):
             self.add(name, "NOT_A_NUMBER", f"{name} phải là số hợp lệ.")
             return None
@@ -181,7 +181,7 @@ DETAIL_PARAMS = ("family_code", "lat", "lng")
 def parse_detail_query(station_id: str, items: list) -> DetailQuery:
     """Validate GET /api/v1/stations/{station_id} path + query (§4.4)."""
     c = _Collector(items, DETAIL_PARAMS)
-    if not STATION_ID_RE.match(station_id):
+    if not STATION_ID_RE.fullmatch(station_id):
         c.add("station_id", "INVALID_FORMAT", "station_id phải khớp ^[A-Z0-9-]{1,32}$.")
 
     family_code = c.enum("family_code", FAMILY_CODES, required=False)

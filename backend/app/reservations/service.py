@@ -87,6 +87,8 @@ class ReservationService:
         REPEATABLE READ snapshot, so a draft never shows a station that was ineligible in
         the data it was chosen from. Stock may still move afterwards: the draft holds
         nothing and confirmation re-checks it on locked rows (BR-06, Reservation_Design §6.2).
+        `created_at` is read after the referenced rows are locked (D-06), and a referenced
+        row changed while we waited forces a retry on a fresh snapshot.
         """
         for attempt in range(DRAFT_SNAPSHOT_ATTEMPTS):
             try:
@@ -97,7 +99,6 @@ class ReservationService:
                     raise
 
     def _create_draft_once(self, user_id: str, req: DraftRequest) -> dict:
-        now = self.clock()
         with self._connect() as conn, conn.transaction():
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             repo = store.station_repository_in_tx(conn)
@@ -124,6 +125,10 @@ class ReservationService:
                 station = repo.get(pick["station_id"])  # same snapshot as the search
                 distance_km, distance_display = pick["distance_km"], pick["distance_display"]
 
+            # The INSERT's foreign-key checks are the only waits here: take those row locks first,
+            # then read the clock, so a draft never starts its 5 minutes before it exists (D-06).
+            store.lock_draft_references(conn, user_id, station.station_id, req.family_code)
+            now = self.clock()
             draft_id = str(uuid.uuid4())
             expires_at = now + self.settings.draft_ttl
             store.insert_draft(conn, draft_id, user_id, station.station_id, req.family_code, now, expires_at)
@@ -132,8 +137,11 @@ class ReservationService:
         )
 
     def get_draft(self, user_id: str, draft_id: str) -> dict:
+        """Status, reservation_id and stock come from ONE snapshot: never OPEN next to the stock
+        that its own confirmation already took (read-only, so no lock and no retry needed)."""
         now = self.clock()
         with self._connect() as conn, conn.transaction():
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             row = store.find_draft(conn, user_id, draft_id)
             if row is None:
                 raise draft_not_found()

@@ -178,3 +178,23 @@ def test_detail_invalid_family_and_id_together():
         ("station_id", "INVALID_FORMAT"),
         ("family_code", "NOT_IN_ENUM"),
     ]
+
+
+# --- whole-string formats: `$` must not accept a trailing newline (fullmatch) -------------------
+
+@pytest.mark.parametrize("bad", ["ST-01\n", "ST-01\r\n", "\nST-01"], ids=["lf", "crlf", "leading"])
+def test_detail_station_id_with_newline_is_invalid(bad):
+    assert details_of([], lambda items: parse_detail_query(bad, items)) == [("station_id", "INVALID_FORMAT")]
+
+
+@pytest.mark.parametrize("bad", ["21\n", "21.005\r\n", "\n21"], ids=["lf", "crlf", "leading"])
+def test_number_with_newline_is_not_a_number(bad):
+    assert details_of(replace(VALID, "lat", bad)) == [("lat", "NOT_A_NUMBER")]
+
+
+def test_tool_adapter_station_id_with_newline_is_invalid():
+    from app.llm.tool_adapter import _validate_detail_params
+
+    errors = _validate_detail_params({"station_id": "ST-01\n"})
+    assert [(e["field"], e["reason"]) for e in errors] == [("station_id", "INVALID_FORMAT")]
+    assert _validate_detail_params({"station_id": "ST-01"}) == []

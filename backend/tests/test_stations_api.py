@@ -165,3 +165,11 @@ def test_internal_error_hides_details(client, monkeypatch):
     response = client.get(AE01)
     assert_error(response, 500, "INTERNAL_ERROR")
     assert "secret" not in response.text
+
+
+@pytest.mark.parametrize("suffix", ["%0A", "%0D%0A"], ids=["lf", "crlf"])
+def test_detail_station_id_with_newline_is_400_not_found(client, suffix):
+    """`$` matches before a final newline; the id is checked with fullmatch() (review 29/11)."""
+    response = client.get(f"/api/v1/stations/ST-01{suffix}")
+    assert response.status_code == 400
+    assert [(d["field"], d["reason"]) for d in response.json()["error"]["details"]] == [("station_id", "INVALID_FORMAT")]

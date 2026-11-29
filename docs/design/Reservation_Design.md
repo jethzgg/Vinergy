@@ -250,7 +250,7 @@ Mọi giao dịch chạy ở mức `READ COMMITTED` (mặc định PostgreSQL). 
 
 ### 6.1 Tạo bản nháp
 
-Không giữ tồn kho nên không cần khóa. Các bước 1–3 chạy trong **một** giao dịch `REPEATABLE READ`, nên việc chọn trạm, dựng phản hồi (`available_batteries`) và ghi nháp dùng cùng một ảnh chụp dữ liệu: không bao giờ trả nháp `OPEN` cho một trạm mà chính dữ liệu dùng để chọn đã cho thấy hết pin. Nếu bước kiểm tra khóa ngoại gặp `serialization_failure` vì dòng trạm vừa bị sửa, giao dịch được thử lại trên ảnh chụp mới (tối đa 3 lần). Tồn kho vẫn có thể thay đổi sau đó, vì vậy bước xác nhận luôn kiểm tra lại trên dòng đã khóa (§6.2).
+Không giữ tồn kho nên không cần khóa. Các bước 1–3 chạy trong **một** giao dịch `REPEATABLE READ`, nên việc chọn trạm, dựng phản hồi (`available_batteries`) và ghi nháp dùng cùng một ảnh chụp dữ liệu: không bao giờ trả nháp `OPEN` cho một trạm mà chính dữ liệu dùng để chọn đã cho thấy hết pin. Trước khi ghi, giao dịch khóa `FOR KEY SHARE` các dòng mà bản nháp tham chiếu (`app_user`, `station`, `battery_family`), cũng là các khóa mà bước kiểm tra khóa ngoại sẽ lấy. Chỉ **sau** bước này mới đọc `:now` cho `created_at` và `expires_at` (D-06), nên thời gian chờ khóa không bị trừ vào 5 phút của bản nháp. Nếu dòng được khóa đã bị sửa sau ảnh chụp, PostgreSQL báo `serialization_failure` và giao dịch được thử lại trên ảnh chụp mới (tối đa 3 lần). Tồn kho vẫn có thể thay đổi sau đó, vì vậy bước xác nhận luôn kiểm tra lại trên dòng đã khóa (§6.2).
 
 1. Xác định trạm:
    - `station_id`: đọc trạm, tính `booking_eligible` bằng chính hàm của Station Service (api_contracts §4.2).
@@ -274,7 +274,7 @@ SET LOCAL lock_timeout = 0;            -- chỉ giới hạn thời gian chờ a
 -- (2) Khóa đã dùng? (trước mọi kiểm tra bản nháp/trạm, BR-08)
 SELECT request_hash, reservation_id FROM idempotency_record
  WHERE user_id = :user AND operation = 'CONFIRM_RESERVATION' AND idempotency_key = :key;
---   có, cùng hash  → khóa nháp → trạm → tồn kho → đơn (cùng thứ tự bước 3–4), đọc :now,
+--   có, cùng hash  → khóa đơn → dòng tồn kho của đơn (đúng thứ tự của hủy/hết hạn §6.4), đọc :now,
 --                    đối soát hết hạn (§6.4) cho reservation_id → COMMIT → 200 + Idempotent-Replayed
 --   có, khác hash  → ROLLBACK → 409 IDEMPOTENCY_KEY_REUSED
 
@@ -325,7 +325,7 @@ Mọi nhánh lỗi là `ROLLBACK`, nên request bị từ chối không đổi t
 | Trạm chuyển `CLOSED` đúng lúc xác nhận | `FOR SHARE` bước (4) | Hoặc xác nhận thấy `CLOSED`, hoặc việc đóng trạm phải chờ xác nhận commit | AE-10 |
 | Chờ advisory lock quá `IDEMPOTENCY_LOCK_TIMEOUT_MS` | Bước (1) | `409 REQUEST_IN_PROGRESS`, `Retry-After: 1`. Client gửi lại **cùng khóa**. Chờ khóa dòng ở bước (3)–(5) không có giới hạn này nên không bao giờ bị báo nhầm là "đang xử lý". | AE-11 |
 
-**Thứ tự lấy khóa cố định** (advisory → bản nháp → trạm → tồn kho → chèn đơn) ở xác nhận; hủy và hết hạn chỉ lấy (đơn → tồn kho). Không có vòng chờ nên không deadlock.
+**Thứ tự lấy khóa cố định** (advisory → bản nháp → trạm → tồn kho → chèn đơn) ở xác nhận. Hủy, hết hạn **và nhánh gửi lại** của xác nhận chỉ lấy (đơn → tồn kho). Xác nhận mới chỉ chèn đơn mới, không bao giờ chờ một dòng đơn đã có, nên không có vòng chờ và không deadlock. Trước v2.3, nhánh gửi lại khóa tồn kho trước rồi mới khóa đơn, nên có thể deadlock với một yêu cầu hủy chính đơn đó.
 
 ### 6.4 Hủy và đối soát hết hạn của một đơn
 
@@ -560,4 +560,4 @@ Bằng chứng chạy thử các câu SQL trên PostgreSQL: [Reservation_Design_
 | v2.0 draft | 2026-11-23 | Bản nháp đầu: trạng thái phiên/bản nháp/đơn/khóa, giao dịch xác nhận/hủy/hết hạn, ERD v2 (không đổi lược đồ), ma trận phân quyền, cấu hình đề xuất chờ 2.1.1. |
 | v2.1 draft | 2026-11-24 | Đối chiếu 2.1.1 (`840319d`): hạn nháp 5 phút, giữ pin 15 phút, cho phép nhiều đơn `ACTIVE`; thêm bảng đối chiếu §8.1 và ghi chú AE-10a ở bước xác nhận. Sửa lỗi: `lock_timeout` chỉ áp dụng cho advisory lock (trước đây chờ khóa dòng tồn kho quá 5 s sẽ bị báo nhầm `REQUEST_IN_PROGRESS`); worker dùng `pg_try_advisory_xact_lock` thay cho khóa cấp phiên. |
 | v2.2 draft | 2026-11-25 | Theo góp ý review: sửa định dạng 10 sơ đồ Mermaid (§3, §5, §7) bị gộp thành một dòng; ghi đúng trạng thái AE-10a là chưa đáp ứng ở bước xác nhận và nêu hai phương án chờ M1/M7 (§8.4); thêm §8.5 đồng bộ với 2.1.2; kiểm chứng thêm câu cuối AE-10b (đổi thời lượng giữ trong cấu hình). |
-| v2.3 draft | 2026-11-28 | Theo review 2.2.1: D-06 đọc `:now` sau lần chờ khóa cuối cùng thay vì ở đầu giao dịch. Trước đây một yêu cầu đến lúc 08:04:59 và chờ khóa tồn kho qua 08:05:00 vẫn tạo được đơn từ bản nháp đã hết hạn. §6.2 chuyển kiểm tra `DRAFT_EXPIRED` xuống sau bước khóa tồn kho; nhánh gửi lại khóa các dòng liên quan trước khi đối soát hết hạn. |
+| v2.3 draft | 2026-11-28 | Theo review 2.2.1: D-06 đọc `:now` sau lần chờ khóa cuối cùng thay vì ở đầu giao dịch. Trước đây một yêu cầu đến lúc 08:04:59 và chờ khóa tồn kho qua 08:05:00 vẫn tạo được đơn từ bản nháp đã hết hạn. §6.2 chuyển kiểm tra `DRAFT_EXPIRED` xuống sau bước khóa tồn kho. Review 29/11: tạo nháp khóa các dòng tham chiếu rồi mới đọc `:now` (§6.1); đọc nháp dùng một ảnh chụp `REPEATABLE READ READ ONLY` để trạng thái, mã đơn và tồn kho khớp nhau; nhánh gửi lại khóa đơn rồi mới khóa tồn kho, giống hủy/hết hạn (§6.3). |
