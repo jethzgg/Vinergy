@@ -8,3 +8,13 @@ export default function DemoSessionBar({ sessionUser, busy, onSelectUser }) {
       <User aria-hidden="true" className="size-3.5 text-slate-500" />
       <label htmlFor="header-demo-user" className="text-slate-600">
         Phiên demo:
+      </label>
+      <select
+        id="header-demo-user"
+        disabled={busy}
+        value={sessionUser ?? ''}
+        onChange={(e) => {
+          if (e.target.value) onSelectUser(e.target.value)
+        }}
+        className="num rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-semibold text-slate-900 disabled:opacity-60"
+      >
