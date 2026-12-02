@@ -63,3 +63,35 @@ export default function ReservationResultModal({
         first.focus()
       }
     }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true)
+      if (previous instanceof HTMLElement) previous.focus()
+    }
+  }, [onClose])
+
+  if (!reservation) return null
+
+  const remaining = formatRemaining(reservation.expires_at, nowMs)
+  const directions = reservation.station?.coordinates
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+        `${reservation.station.coordinates.lat},${reservation.station.coordinates.lng}`,
+      )}`
+    : null
+
+  return (
+    <div
+      className="vg-backdrop fixed inset-0 z-[1300] flex items-center justify-center bg-slate-900/50 p-3"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="vg-rise max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-lg"
+      >
+        <div className="flex items-start justify-between gap-3">
