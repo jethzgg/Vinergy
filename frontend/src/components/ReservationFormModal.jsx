@@ -418,3 +418,44 @@ export default function ReservationFormModal({
                 busy={submitting}
                 onRetrySameKey={() => submitConfirmation({ isRetry: true })}
                 onCreateFreshDraft={() => setDraftAttempt((n) => n + 1)}
+                onFindNearest={onFindNearest}
+                onSelectDemoUser={handleSelectDemoUser}
+                onRefreshSession={handleRefreshSession}
+                onRetry={() => submitConfirmation({ isRetry: false })}
+              />
+            )}
+
+            <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onClose}
+                className="min-h-[42px] rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                disabled={submitting || isUnknownOutcome}
+                onClick={() => submitConfirmation({ isRetry: false })}
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-md bg-swap-600 px-4 py-2 text-sm font-semibold text-white hover:bg-swap-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                    Đang xác nhận…
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck aria-hidden="true" className="size-4" />
+                    Xác nhận đặt 1 pin
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
