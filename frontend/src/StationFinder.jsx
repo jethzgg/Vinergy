@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, BatteryCharging, Clock, Crosshair, Info, Loader2, MapPin, MapPinOff, RotateCcw, Search, Zap } from 'lucide-react'
+import { AlertTriangle, BatteryCharging, Clock, Compass, Crosshair, Info, Loader2, MapPin, MapPinOff, RotateCcw, Search, Zap } from 'lucide-react'
 import DetailDrawer from './DetailDrawer.jsx'
+import StationCard from './StationCard.jsx'
 import DemoSessionBar from './components/DemoSessionBar.jsx'
 import ReservationFormModal from './components/ReservationFormModal.jsx'
 import ReservationResultModal from './components/ReservationResultModal.jsx'
-import StationCard from './StationCard.jsx'
 import { DEFAULT_FORM, FAMILIES, FAMILY_CODES, SAMPLE_ORIGINS } from './lib/searchOptions.js'
 import { validateSearchField } from './lib/formFields.js'
 import { PIN_COLORS } from './lib/pinColor.js'
@@ -50,7 +50,7 @@ function SkeletonList() {
 }
 
 export default function StationFinder({
-  searchStations, getStationDetail, MapView, children,
+  searchStations, getStationDetail, reservationApi = null, MapView, children,
   initialForm = DEFAULT_FORM, initialNotice = null, mapUnavailable = false,
 }) {
   const [form, setForm] = useState(initialForm)
@@ -68,6 +68,10 @@ export default function StationFinder({
   const [sampleOrigin, setSampleOrigin] = useState(() => SAMPLE_ORIGINS.find(
     origin => initialForm.lat && initialForm.lng && origin.lat === Number(initialForm.lat) && origin.lng === Number(initialForm.lng),
   ))
+  const [sessionUser, setSessionUser] = useState(null)
+  const [sessionBusy, setSessionBusy] = useState(false)
+  const [reservationRequest, setReservationRequest] = useState(null)
+  const [createdOrder, setCreatedOrder] = useState(null)
 
   const latRef = useRef(null)
   const cardRefs = useRef(new Map())
@@ -77,6 +81,71 @@ export default function StationFinder({
   const stations = result?.stations ?? EMPTY_STATIONS
   const onMapError = useCallback((reason) => setMapDegraded(reason || true), [])
   const closeDrawer = useCallback(() => setDrawerId(null), [])
+
+  useEffect(() => {
+    if (!reservationApi?.getDemoSession) return
+    let alive = true
+    const controller = new AbortController()
+    reservationApi
+      .getDemoSession({ signal: controller.signal })
+      .then((res) => {
+        if (alive && res.ok && res.body?.session?.demo_user) {
+          setSessionUser(res.body.session.demo_user)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+      controller.abort()
+    }
+  }, [reservationApi])
+
+  const handleSelectDemoUser = useCallback(
+    async (demoUser) => {
+      if (!reservationApi?.createDemoSession) return false
+      setSessionBusy(true)
+      try {
+        const res = await reservationApi.createDemoSession(demoUser)
+        if (res.ok && res.body?.session?.demo_user) {
+          setSessionUser(res.body.session.demo_user)
+          return true
+        }
+        return false
+      } catch {
+        return false
+      } finally {
+        setSessionBusy(false)
+      }
+    },
+    [reservationApi],
+  )
+
+  const handleRefreshSession = useCallback(async () => {
+    if (!reservationApi?.getDemoSession) return false
+    setSessionBusy(true)
+    try {
+      const res = await reservationApi.getDemoSession()
+      if (res.ok && res.body?.session?.demo_user) {
+        setSessionUser(res.body.session.demo_user)
+        return true
+      }
+      return false
+    } catch {
+      return false
+    } finally {
+      setSessionBusy(false)
+    }
+  }, [reservationApi])
+
+  const openNearestReservation = useCallback(() => {
+    if (!query) return
+    const nearest = { lat: query.lat, lng: query.lng }
+    if (query.radius_km !== null && query.radius_km !== undefined) {
+      nearest.radius_km = query.radius_km
+    }
+    setDrawerId(null)
+    setReservationRequest({ family_code: query.family_code, nearest })
+  }, [query])
 
   /* ---------------------------------------------------------------- search */
 
@@ -295,6 +364,13 @@ export default function StationFinder({
               <h1 className="text-base leading-tight font-semibold">Vinergy — Tìm trạm</h1>
             </div>
           </div>
+          {reservationApi && (
+            <DemoSessionBar
+              sessionUser={sessionUser}
+              busy={sessionBusy}
+              onSelectUser={handleSelectDemoUser}
+            />
+          )}
         </div>
         {children}
       </header>
@@ -508,6 +584,17 @@ export default function StationFinder({
               )}
               Tìm trạm
             </button>
+
+            {reservationApi && form.service_type === 'SWAPPING' && query && (
+              <button
+                type="button"
+                onClick={openNearestReservation}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-swap-200 bg-swap-50 px-3 py-2 text-xs font-semibold text-swap-700 transition-colors hover:bg-swap-200/40"
+              >
+                <Compass aria-hidden="true" className="size-3.5" />
+                Đặt tại trạm gần nhất đủ điều kiện
+              </button>
+            )}
           </form>
 
           {/* ------------------------------------------- sidebar: result list */}
@@ -750,6 +837,22 @@ export default function StationFinder({
           stationId={drawerId}
           query={query}
           onClose={closeDrawer}
+          onStartReservation={
+            reservationApi
+              ? (req) => {
+                  setDrawerId(null)
+                  setReservationRequest(req)
+                }
+              : undefined
+          }
+        />
+      )}
+
+      
+        />
+      )}
+
+      
         />
       )}
     </div>
