@@ -334,3 +334,45 @@ export default function ReservationFormModal({
               <div className="rounded-lg border border-slate-200 bg-white p-3">
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
                   <BatteryCharging aria-hidden="true" className="size-3.5 text-swap-600" />
+                  Nhóm pin tương thích
+                </span>
+                <p className="num mt-1 text-sm font-semibold text-slate-900">{draft.family_code}</p>
+                <p className="text-xs text-slate-500">{familyMeta?.label ?? 'Nhóm pin giả lập'}</p>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                  <Lock aria-hidden="true" className="size-3.5 text-slate-500" />
+                  Số lượng (BR-05)
+                </span>
+                <p className="num mt-1 text-sm font-semibold text-slate-900">
+                  {draft.quantity} pin{' '}
+                  <span className="font-sans text-xs font-normal text-slate-500">(cố định)</span>
+                </p>
+                <p className="text-xs text-slate-500">Chỉ cho phép đặt đúng 1 pin mỗi đơn</p>
+              </div>
+            </div>
+
+            {/* Expiry & server hold_minutes (§6.3 — NO hard-coded 15-minute fallback) */}
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                  <Clock aria-hidden="true" className="size-3.5 text-slate-500" />
+                  Thời hạn bản nháp
+                </span>
+                <span
+                  className={`num rounded border px-2 py-0.5 text-xs font-semibold ${
+                    countdown?.expired
+                      ? 'border-stop-200 bg-stop-50 text-stop-700'
+                      : 'border-swap-200 bg-swap-50 text-swap-700'
+                  }`}
+                >
+                  {countdown?.expired ? 'Đã quá hạn' : `Còn ${countdown?.text}`}
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap justify-between gap-1 text-xs text-slate-600">
+                <span>
+                  Hết hạn xác nhận:{' '}
+                  <span className="num font-medium text-slate-800">
+                    {formatUtcTime(draft.expires_at)}
+                  </span>
