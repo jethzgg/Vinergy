@@ -90,3 +90,50 @@ test('AE-09 creates no order before confirmation and displays server hold_minute
   expect(confirmCalls).toBe(0)
 })
 
+test('AE-10 sends exact v2.2 4-field confirm payload and opens backend-created order', async ({ page }) => {
+  let capturedConfirm = null
+  let capturedHeaders = null
+
+  await page.route('**/api/v1/reservation-drafts', async (route) => {
+    await route.fulfill({ status: 201, json: { is_simulated: true, draft: sampleDraft() } })
+  })
+  await page.route('**/api/v1/reservations', async (route) => {
+    capturedConfirm = route.request().postDataJSON()
+    capturedHeaders = route.request().headers()
+    await route.fulfill({
+      status: 201,
+      headers: {
+        Location: `/api/v1/reservations/${ORDER_UUID}`,
+        'Access-Control-Expose-Headers': 'Location, Idempotent-Replayed, Retry-After',
+      },
+      json: { is_simulated: true, reservation: sampleReservation() },
+    })
+  })
+
+  await page.goto('/')
+  await card(page, 'ST-01').click()
+  await dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ }).click()
+  await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+
+  expect(capturedConfirm).toEqual({
+    draft_id: DRAFT_UUID,
+    station_id: 'ST-01',
+    family_code: 'FAM_A',
+    quantity: 1,
+  })
+  expect(capturedConfirm.draft_revision).toBeUndefined()
+  expect(capturedHeaders['idempotency-key']).toMatch(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+  )
+  expect(capturedHeaders['x-csrf-token']).toBe(CSRF_TOKEN)
+
+  await expect(dialog(page)).toContainText('Đơn đặt pin đã được tạo')
+  await expect(dialog(page)).toContainText(ORDER_UUID)
+  await expect(dialog(page)).toContainText('ACTIVE')
+  await expect(dialog(page)).toContainText('ST-01')
+  await expect(dialog(page).getByRole('link', { name: /Chỉ đường/ })).toHaveAttribute(
+    'href',
+    /21\.005%2C105\.8435/,
+  )
+})
+
