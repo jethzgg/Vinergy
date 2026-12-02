@@ -865,7 +865,12 @@ export default function StationFinder({
         />
       )}
 
-      
+      {createdOrder && (
+        <ReservationResultModal
+          reservation={createdOrder.reservation}
+          idempotentReplayed={createdOrder.idempotentReplayed}
+          locationHeader={createdOrder.locationHeader}
+          onClose={() => setCreatedOrder(null)}
         />
       )}
     </div>
