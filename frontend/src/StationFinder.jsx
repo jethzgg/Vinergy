@@ -848,7 +848,20 @@ export default function StationFinder({
         />
       )}
 
-      
+      {reservationApi && reservationRequest && (
+        <ReservationFormModal
+          request={reservationRequest}
+          sessionUser={sessionUser}
+          reservationApi={reservationApi}
+          onSelectDemoUser={handleSelectDemoUser}
+          onRefreshSession={handleRefreshSession}
+          onFindNearest={query ? openNearestReservation : undefined}
+          onOrderCreated={(orderResult) => {
+            setReservationRequest(null)
+            setCreatedOrder(orderResult)
+            runSearch(form)
+          }}
+          onClose={() => setReservationRequest(null)}
         />
       )}
 
