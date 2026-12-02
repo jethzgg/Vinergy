@@ -235,12 +235,26 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
                 <h3 className="text-sm font-semibold text-slate-900">Đặt giữ pin</h3>
                 <p className="mt-1 text-sm text-slate-700">
                   {station.booking_eligible === true
-                    ? `Đủ điều kiện đổi pin ${familyCode}.`
+                    ? `Đủ điều kiện đổi 1 pin ${familyCode}. Bản nháp chưa giữ tồn kho cho tới khi xác nhận.`
                     : INELIGIBILITY_TEXT[station.ineligibility_reason] ?? 'Chưa xét điều kiện đặt.'}
                 </p>
-                <button type="button" disabled className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-500">
-                  Đặt giữ pin · chưa khả dụng (Sprint 2)
-                </button>
+                {station.booking_eligible === true && familyCode && onStartReservation ? (
+                  <button
+                    type="button"
+                    onClick={() => onStartReservation({ station_id: station.station_id, family_code: familyCode })}
+                    className="mt-3 w-full rounded-md bg-swap-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-swap-700"
+                  >
+                    Đặt giữ 1 pin ({familyCode})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-500"
+                  >
+                    Đặt giữ 1 pin · không khả dụng
+                  </button>
+                )}
               </section>
 
               <a
