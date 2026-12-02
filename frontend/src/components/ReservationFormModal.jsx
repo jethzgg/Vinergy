@@ -208,3 +208,45 @@ export default function ReservationFormModal({
   const countdown = draft ? formatCountdown(draft.expires_at, nowMs) : null
   const familyMeta = draft ? FAMILIES.find((f) => f.family_code === draft.family_code) : null
   const hasHoldMinutes =
+    draft && typeof draft.hold_minutes === 'number' && Number.isFinite(draft.hold_minutes)
+  const isUnknownOutcome =
+    error?.code === 'UNKNOWN_OUTCOME' || error?.code === 'REQUEST_IN_PROGRESS'
+
+  return (
+    <div
+      className="vg-backdrop fixed inset-0 z-[1300] flex items-center justify-center bg-slate-900/50 p-3"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose()
+      }}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+        className="vg-rise max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-lg"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id={titleId} className="text-base font-semibold text-slate-900">
+              Xác nhận đặt 1 pin đổi
+            </h2>
+            <p id={descId} className="mt-0.5 text-xs text-slate-500">
+              Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.
+            </p>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            disabled={submitting}
+            onClick={onClose}
+            aria-label="Đóng biểu mẫu đặt pin"
+            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+
+        {phase === 'creating' && (
