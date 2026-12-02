@@ -81,3 +81,46 @@ export default function ReservationFormModal({
     setPendingConfirm(null)
     setError(null)
     setRetryAfter(null)
+
+    const body = request.nearest
+      ? { family_code: request.family_code, quantity: 1, nearest: request.nearest }
+      : { family_code: request.family_code, quantity: 1, station_id: request.station_id }
+
+    reservationApi
+      .createReservationDraft(body, { signal: controller.signal })
+      .then((res) => {
+        if (!alive) return
+        if (!res.ok) {
+          setError(res.body.error)
+          setPhase('draftError')
+          return
+        }
+        setDraft(res.body.draft)
+        setIdempotencyKey(makeIdempotencyKey())
+        setPhase('ready')
+      })
+      .catch((err) => {
+        if (!alive || controller.signal.aborted) return
+        setError({ code: 'INTERNAL_ERROR', message: err.message, details: [] })
+        setPhase('draftError')
+      })
+
+    return () => {
+      alive = false
+      controller.abort()
+    }
+  }, [request, draftAttempt, reservationApi])
+
+  // Focus trap & Escape handling (disabled while submitting an atomic write).
+  useEffect(() => {
+    const previous = document.activeElement
+    closeRef.current?.focus()
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && phase !== 'submitting') {
+        event.stopPropagation()
+        onClose()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const focusables = panelRef.current?.querySelectorAll(
+        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
