@@ -40,3 +40,24 @@ export default function ReservationErrorAlert({
     code === 'DRAFT_ALREADY_USED' ||
     code === 'DRAFT_NOT_FOUND' ||
     code === 'IDEMPOTENCY_KEY_REUSED'
+
+  const tone = isUnknown
+    ? 'border-warn-200 bg-warn-50 text-warn-700'
+    : 'border-stop-200 bg-stop-50 text-stop-700'
+
+  const Icon = isUnknown ? WifiOff : isAuth || isCsrf ? ShieldAlert : AlertTriangle
+
+  const heading =
+    code === 'DRAFT_STALE' && reason === 'DRAFT_EXPIRED'
+      ? 'Bản nháp đã quá hạn xác nhận'
+      : code === 'DRAFT_STALE' && reason === 'CONTENT_MISMATCH'
+        ? 'Nội dung xác nhận không khớp với bản nháp'
+        : ERROR_HEADINGS[code] ?? 'Không thể hoàn tất thao tác'
+
+  return (
+    <div role="alert" className={`vg-rise rounded-lg border p-3.5 text-left ${tone}`}>
+      <p className="flex items-start gap-2 text-sm font-semibold">
+        <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <span>{heading}</span>
+      </p>
+      <p className="mt-1 text-sm text-slate-800">{error.message}</p>
