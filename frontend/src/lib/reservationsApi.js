@@ -68,3 +68,27 @@ async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, i
   if (method !== 'GET' && path !== '/demo-session' && csrfToken) {
     reqHeaders['X-CSRF-Token'] = csrfToken
   }
+
+  try {
+    const response = await fetch(`${apiBase}${path}`, {
+      method,
+      credentials: 'include',
+      headers: reqHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    })
+
+    const parsed =
+      response.status === 204
+        ? null
+        : await response.json().catch((err) => {
+            if (controller.signal.aborted) throw err
+            return null
+          })
+
+    const responseHeaders = {
+      requestId: response.headers.get('X-Request-Id'),
+      location: response.headers.get('Location'),
+      idempotentReplayed: response.headers.get('Idempotent-Replayed') === 'true',
+      retryAfter: response.headers.get('Retry-After'),
+    }
