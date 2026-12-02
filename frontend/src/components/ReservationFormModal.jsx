@@ -166,3 +166,45 @@ export default function ReservationFormModal({
         )
         if (!res.ok) {
           setError(res.body.error)
+          setRetryAfter(res.headers?.retryAfter ?? null)
+          setPhase('ready')
+          return
+        }
+        onOrderCreated({
+          reservation: res.body.reservation,
+          idempotentReplayed: Boolean(res.headers?.idempotentReplayed),
+          locationHeader: res.headers?.location ?? null,
+        })
+      } catch (err) {
+        setError({
+          code: err.isNetworkUnknown ? 'UNKNOWN_OUTCOME' : 'INTERNAL_ERROR',
+          message: err.message,
+          details: [],
+        })
+        setPhase('ready')
+      }
+    },
+    [draft, idempotencyKey, onOrderCreated, pendingConfirm, reservationApi],
+  )
+
+  const handleSelectDemoUser = useCallback(
+    async (user) => {
+      const ok = await onSelectDemoUser(user)
+      if (ok && !draft) setDraftAttempt((n) => n + 1)
+      if (ok && draft) setError(null)
+    },
+    [draft, onSelectDemoUser],
+  )
+
+  const handleRefreshSession = useCallback(async () => {
+    const ok = await onRefreshSession()
+    if (ok && !draft) setDraftAttempt((n) => n + 1)
+    if (ok && draft) setError(null)
+  }, [draft, onRefreshSession])
+
+  if (!request) return null
+
+  const submitting = phase === 'submitting'
+  const countdown = draft ? formatCountdown(draft.expires_at, nowMs) : null
+  const familyMeta = draft ? FAMILIES.find((f) => f.family_code === draft.family_code) : null
+  const hasHoldMinutes =
