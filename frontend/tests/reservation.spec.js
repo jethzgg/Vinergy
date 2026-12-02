@@ -232,3 +232,66 @@ test('AE-11 / AE-21 retries lost response with exact same Idempotency-Key and 4-
   await expect(dialog(page)).toContainText(ORDER_UUID)
 })
 
+test('AE-17 reports DRAFT_EXPIRED and AE-23f recovers from 401 SESSION_REQUIRED', async ({ page }) => {
+  let authed = false
+  await page.unroute('**/api/v1/demo-session')
+  await page.route('**/api/v1/demo-session', async (route) => {
+    if (route.request().method() === 'POST') {
+      authed = true
+      await route.fulfill({
+        status: 201,
+        json: {
+          session: { demo_user: 'USER-A', expires_at: new Date(Date.now() + 3600_000).toISOString() },
+          csrf_token: CSRF_TOKEN,
+        },
+      })
+      return
+    }
+    await route.fulfill({
+      status: 401,
+      json: { error: { code: 'SESSION_REQUIRED', message: 'Vui lòng chọn người dùng demo.', details: [] } },
+    })
+  })
+
+  let draftCount = 0
+  await page.route('**/api/v1/reservation-drafts', async (route) => {
+    if (!authed) {
+      await route.fulfill({
+        status: 401,
+        json: { error: { code: 'SESSION_REQUIRED', message: 'Vui lòng chọn người dùng demo.', details: [] } },
+      })
+      return
+    }
+    draftCount += 1
+    await route.fulfill({ status: 201, json: { is_simulated: true, draft: sampleDraft() } })
+  })
+
+  await page.route('**/api/v1/reservations', async (route) => {
+    await route.fulfill({
+      status: 409,
+      json: {
+        error: {
+          code: 'DRAFT_STALE',
+          message: 'Bản nháp đã quá hạn xác nhận.',
+          details: [{ field: 'draft_id', reason: 'DRAFT_EXPIRED', message: 'Bản nháp đã quá hạn.' }],
+        },
+      },
+    })
+  })
+
+  await page.goto('/')
+  await card(page, 'ST-01').click()
+  await dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ }).click()
+
+  await expect(dialog(page).getByRole('alert')).toContainText('Cần chọn người dùng demo')
+  await dialog(page).getByRole('button', { name: 'Đăng nhập demo USER-A' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' })).toBeVisible()
+  expect(draftCount).toBeGreaterThanOrEqual(1)
+  const countBeforeRefresh = draftCount
+
+  await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Bản nháp đã quá hạn xác nhận')
+  await dialog(page).getByRole('button', { name: 'Tạo bản nháp mới' }).click()
+  await expect(dialog(page).getByRole('alert')).toHaveCount(0)
+  expect(draftCount).toBeGreaterThan(countBeforeRefresh)
+})
