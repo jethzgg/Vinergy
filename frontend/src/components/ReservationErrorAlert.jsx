@@ -19,3 +19,24 @@ const ERROR_HEADINGS = {
 export default function ReservationErrorAlert({
   error,
   retryAfter,
+  busy = false,
+  onRetrySameKey,
+  onCreateFreshDraft,
+  onFindNearest,
+  onSelectDemoUser,
+  onRefreshSession,
+  onRetry,
+}) {
+  if (!error) return null
+
+  const code = error.code ?? 'INTERNAL_ERROR'
+  const reason = error.details?.[0]?.reason ?? null
+  const isUnknown = code === 'UNKNOWN_OUTCOME' || code === 'REQUEST_IN_PROGRESS'
+  const isAuth = code === 'SESSION_EXPIRED' || code === 'SESSION_REQUIRED'
+  const isCsrf = code === 'CSRF_INVALID'
+  const isStock = code === 'STATION_NOT_ELIGIBLE' || code === 'NO_ELIGIBLE_STATION'
+  const isDraft =
+    code === 'DRAFT_STALE' ||
+    code === 'DRAFT_ALREADY_USED' ||
+    code === 'DRAFT_NOT_FOUND' ||
+    code === 'IDEMPOTENCY_KEY_REUSED'
