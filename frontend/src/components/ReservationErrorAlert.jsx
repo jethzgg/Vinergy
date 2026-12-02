@@ -103,3 +103,24 @@ export default function ReservationErrorAlert({
           >
             <Search aria-hidden="true" className="size-3.5" />
             Tìm trạm gần nhất còn pin
+          </button>
+        )}
+
+        {isDraft && onCreateFreshDraft && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCreateFreshDraft}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            <RotateCcw aria-hidden="true" className="size-3.5" />
+            Tạo bản nháp mới
+          </button>
+        )}
+
+        {isAuth && onSelectDemoUser && (
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onSelectDemoUser('USER-A')}
