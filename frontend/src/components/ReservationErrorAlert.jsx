@@ -145,3 +145,24 @@ export default function ReservationErrorAlert({
             disabled={busy}
             onClick={onRefreshSession}
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            <RefreshCw aria-hidden="true" className="size-3.5" />
+            Làm mới phiên
+          </button>
+        )}
+
+        {code === 'INTERNAL_ERROR' && onRetry && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onRetry}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RotateCcw aria-hidden="true" className="size-3.5" />
+            Thử lại
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
