@@ -18,3 +18,13 @@ export default function DemoSessionBar({ sessionUser, busy, onSelectUser }) {
         }}
         className="num rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-semibold text-slate-900 disabled:opacity-60"
       >
+        <option value="">Chưa chọn</option>
+        {DEMO_USERS.map((u) => (
+          <option key={u} value={u}>
+            {u}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
