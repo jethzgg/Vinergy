@@ -159,3 +159,37 @@ export default function ReservationResultModal({
             </p>
           )}
         </div>
+
+        <dl className="mt-3 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3.5 text-xs sm:grid-cols-2">
+          <div>
+            <dt className="flex items-center gap-1 text-slate-500">
+              <MapPin aria-hidden="true" className="size-3.5" />
+              Trạm đổi pin
+            </dt>
+            <dd className="mt-1 font-semibold text-slate-900">
+              <span className="num">{reservation.station.station_id}</span> ·{' '}
+              {reservation.station.name}
+            </dd>
+            <dd className="text-slate-600">{reservation.station.area_label}</dd>
+          </div>
+
+          <div>
+            <dt className="flex items-center gap-1 text-slate-500">
+              <BatteryCharging aria-hidden="true" className="size-3.5" />
+              Nhóm pin &amp; Số lượng
+            </dt>
+            <dd className="num mt-1 font-semibold text-slate-900">
+              {reservation.family_code} · {reservation.quantity} pin
+            </dd>
+            <dd className="text-slate-600">Tồn kho trạm đã giảm đúng 1</dd>
+          </div>
+
+          <div>
+            <dt className="text-slate-500">Thời điểm tạo (máy chủ)</dt>
+            <dd className="num mt-1 font-medium text-slate-900">{formatUtc(reservation.created_at)}</dd>
+          </div>
+
+          <div>
+            <dt className="text-slate-500">Hết hạn giữ pin (expires_at)</dt>
+            <dd className="num mt-1 font-medium text-slate-900">{formatUtc(reservation.expires_at)}</dd>
+          </div>
