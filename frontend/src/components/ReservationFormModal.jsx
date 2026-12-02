@@ -250,3 +250,45 @@ export default function ReservationFormModal({
         </div>
 
         {phase === 'creating' && (
+          <div className="mt-4 space-y-3" role="status" aria-live="polite" aria-busy="true">
+            <p className="flex items-center gap-2 text-sm text-slate-600">
+              <Loader2 aria-hidden="true" className="size-4 animate-spin text-swap-600" />
+              Đang chuẩn bị bản nháp đặt pin (chưa giữ tồn kho)…
+            </p>
+            <div className="vg-skeleton h-20 rounded-lg" />
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="vg-skeleton h-16 rounded-lg" />
+              <div className="vg-skeleton h-16 rounded-lg" />
+            </div>
+          </div>
+        )}
+
+        {phase === 'draftError' && error && (
+          <div className="mt-4 space-y-4">
+            <ReservationErrorAlert
+              error={error}
+              onFindNearest={onFindNearest}
+              onSelectDemoUser={handleSelectDemoUser}
+              onRefreshSession={handleRefreshSession}
+              onRetry={() => setDraftAttempt((n) => n + 1)}
+            />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-[40px] rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Quay lại
+              </button>
+            </div>
+          </div>
+        )}
+
+        {draft && (
+          <div className="mt-3 space-y-3">
+            {/* BR-06 / AE-09 notice */}
+            <div className="flex items-start gap-2 rounded-md border border-charge-200 bg-charge-50 px-3 py-2 text-xs text-charge-700">
+              <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <p>
+                <strong className="font-semibold">Bản nháp chưa giữ tồn kho.</strong> Chưa có đơn
+                nào được tạo cho tới khi bạn nhấn <em>“Xác nhận đặt 1 pin”</em>.
