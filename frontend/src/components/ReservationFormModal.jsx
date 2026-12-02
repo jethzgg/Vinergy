@@ -40,3 +40,44 @@ function buildConfirmPayload(draft) {
     quantity: draft.quantity,
   }
 }
+
+export default function ReservationFormModal({
+  request,
+  sessionUser,
+  reservationApi,
+  onSelectDemoUser,
+  onRefreshSession,
+  onFindNearest,
+  onOrderCreated,
+  onClose,
+}) {
+  const [phase, setPhase] = useState('creating')
+  const [draft, setDraft] = useState(null)
+  const [idempotencyKey, setIdempotencyKey] = useState('')
+  // §6.12 #2: Frozen { payload, idempotencyKey } from first submit, reused verbatim on retry.
+  const [pendingConfirm, setPendingConfirm] = useState(null)
+  const [error, setError] = useState(null)
+  const [retryAfter, setRetryAfter] = useState(null)
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [draftAttempt, setDraftAttempt] = useState(0)
+
+  const panelRef = useRef(null)
+  const closeRef = useRef(null)
+  const titleId = useId()
+  const descId = useId()
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  // Create draft (holds NO stock — BR-06 / AE-09). Never calls POST /reservations automatically.
+  useEffect(() => {
+    if (!request) return
+    let alive = true
+    const controller = new AbortController()
+    setPhase('creating')
+    setDraft(null)
+    setPendingConfirm(null)
+    setError(null)
+    setRetryAfter(null)
