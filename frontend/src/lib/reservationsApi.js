@@ -21,3 +21,27 @@ export function getCsrfToken() {
 export function makeIdempotencyKey() {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
     return globalThis.crypto.randomUUID().toLowerCase()
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16)
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
+function isDraft(draft) {
+  return (
+    draft &&
+    typeof draft.draft_id === 'string' &&
+    typeof draft.station?.station_id === 'string' &&
+    typeof draft.station?.name === 'string' &&
+    typeof draft.family_code === 'string' &&
+    draft.quantity === 1 &&
+    typeof draft.expires_at === 'string'
+  )
+}
+
+function isReservation(reservation) {
+  return (
+    reservation &&
+    typeof reservation.reservation_id === 'string' &&
