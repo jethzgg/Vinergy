@@ -139,3 +139,27 @@ export async function createDemoSession(demoUser, options = {}) {
     method: 'POST',
     body: { demo_user: demoUser },
     signal: options.signal,
+  })
+  if (res.ok && res.body?.csrf_token) {
+    setCsrfToken(res.body.csrf_token)
+  }
+  return res
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reservation drafts & confirmation (§6.4, §6.5, §6.7)                       */
+/* -------------------------------------------------------------------------- */
+
+export async function createReservationDraft(payload, options = {}) {
+  const res = await jsonRequest('/reservation-drafts', {
+    method: 'POST',
+    body: payload,
+    signal: options.signal,
+  })
+  if (res.ok && !isDraft(res.body?.draft)) {
+    throw new Error('Phản hồi bản nháp đặt pin từ máy chủ không hợp lệ.')
+  }
+  return res
+}
+
+export async function getReservationDraft(draftId, options = {}) {
