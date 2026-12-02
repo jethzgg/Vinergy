@@ -124,3 +124,24 @@ export default function ReservationErrorAlert({
               type="button"
               disabled={busy}
               onClick={() => onSelectDemoUser('USER-A')}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            >
+              Đăng nhập demo USER-A
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onSelectDemoUser('USER-B')}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+            >
+              USER-B
+            </button>
+          </>
+        )}
+
+        {isCsrf && onRefreshSession && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onRefreshSession}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
