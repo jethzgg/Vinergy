@@ -376,3 +376,45 @@ export default function ReservationFormModal({
                   <span className="num font-medium text-slate-800">
                     {formatUtcTime(draft.expires_at)}
                   </span>
+                </span>
+                <span>
+                  Thời lượng giữ pin:{' '}
+                  {hasHoldMinutes ? (
+                    <span className="num font-medium text-slate-800">{draft.hold_minutes} phút</span>
+                  ) : (
+                    <span className="font-medium text-warn-700">Chưa có thông tin từ máy chủ</span>
+                  )}
+                </span>
+              </div>
+            </div>
+
+            {/* Metadata & Idempotency-Key */}
+            <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="truncate">
+                  Bản nháp: <span className="num font-medium text-slate-800">{draft.draft_id}</span>
+                </span>
+                {sessionUser && (
+                  <span>
+                    Phiên: <span className="num font-medium text-slate-800">{sessionUser}</span>
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 flex items-center gap-1.5">
+                <KeyRound aria-hidden="true" className="size-3 shrink-0 text-slate-500" />
+                <span className="truncate">
+                  Idempotency-Key:{' '}
+                  <span className="num font-medium text-slate-800">
+                    {pendingConfirm?.idempotencyKey ?? idempotencyKey}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {error && (
+              <ReservationErrorAlert
+                error={error}
+                retryAfter={retryAfter}
+                busy={submitting}
+                onRetrySameKey={() => submitConfirmation({ isRetry: true })}
+                onCreateFreshDraft={() => setDraftAttempt((n) => n + 1)}
