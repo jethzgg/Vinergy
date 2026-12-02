@@ -193,3 +193,35 @@ export default function ReservationResultModal({
             <dt className="text-slate-500">Hết hạn giữ pin (expires_at)</dt>
             <dd className="num mt-1 font-medium text-slate-900">{formatUtc(reservation.expires_at)}</dd>
           </div>
+        </dl>
+
+        {locationHeader && (
+          <p className="mt-2 text-[11px] text-slate-500">
+            Tài nguyên đơn: <span className="num">{locationHeader}</span>
+          </p>
+        )}
+
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          {directions && (
+            <a
+              href={directions}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-50"
+            >
+              <Navigation aria-hidden="true" className="size-4" />
+              Chỉ đường tới trạm
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[42px] rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+          >
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
