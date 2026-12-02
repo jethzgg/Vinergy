@@ -192,3 +192,43 @@ test('AE-10 / AE-13 reports changed stock accurately and offers nearest eligible
   expect(draftBodies.at(-1).nearest).toEqual({ lat: 21.005, lng: 105.8435, radius_km: 2 })
 })
 
+test('AE-11 / AE-21 retries lost response with exact same Idempotency-Key and 4-field payload', async ({ page }) => {
+  const attempts = []
+  await page.route('**/api/v1/reservation-drafts', async (route) => {
+    await route.fulfill({ status: 201, json: { is_simulated: true, draft: sampleDraft() } })
+  })
+  await page.route('**/api/v1/reservations', async (route) => {
+    attempts.push({
+      key: route.request().headers()['idempotency-key'],
+      body: route.request().postDataJSON(),
+    })
+    if (attempts.length === 1) {
+      await route.abort('failed')
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      headers: {
+        'Idempotent-Replayed': 'true',
+        'Access-Control-Expose-Headers': 'Idempotent-Replayed',
+      },
+      json: { is_simulated: true, reservation: sampleReservation() },
+    })
+  })
+
+  await page.goto('/')
+  await card(page, 'ST-01').click()
+  await dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ }).click()
+  await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+
+  await expect(dialog(page).getByRole('alert')).toContainText('Chưa rõ kết quả xác nhận')
+  await dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' }).click()
+
+  expect(attempts).toHaveLength(2)
+  expect(attempts[1].key).toBe(attempts[0].key)
+  expect(attempts[1].body).toEqual(attempts[0].body)
+  await expect(dialog(page)).toContainText('Đơn đặt pin đã được tạo')
+  await expect(dialog(page)).toContainText('Idempotent-Replayed: true')
+  await expect(dialog(page)).toContainText(ORDER_UUID)
+})
+
