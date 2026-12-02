@@ -61,3 +61,24 @@ export default function ReservationErrorAlert({
         <span>{heading}</span>
       </p>
       <p className="mt-1 text-sm text-slate-800">{error.message}</p>
+
+      {Array.isArray(error.details) && error.details.length > 0 && (
+        <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-700">
+          {error.details.map((d, idx) => (
+            <li key={`${d.field}-${d.reason}-${idx}`}>
+              <span className="num font-medium">{d.field}</span>: {d.message}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {isUnknown && (
+        <p className="mt-2 text-xs text-slate-700">
+          Không tự tạo khóa mới hoặc mặc định thất bại (BR-08 / FR-12). Hãy đối soát bằng đúng{' '}
+          <span className="num font-medium">Idempotency-Key</span> và nội dung đã gửi để nhận lại
+          đơn gốc nếu máy chủ đã ghi nhận
+          {retryAfter ? ` (thử lại sau ${retryAfter} giây)` : ''}.
+        </p>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-2">
