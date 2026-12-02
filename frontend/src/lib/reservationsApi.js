@@ -163,3 +163,26 @@ export async function createReservationDraft(payload, options = {}) {
 }
 
 export async function getReservationDraft(draftId, options = {}) {
+  const res = await jsonRequest(`/reservation-drafts/${encodeURIComponent(draftId)}`, {
+    method: 'GET',
+    signal: options.signal,
+  })
+  if (res.ok && !isDraft(res.body?.draft)) {
+    throw new Error('Phản hồi bản nháp đặt pin từ máy chủ không hợp lệ.')
+  }
+  return res
+}
+
+export async function confirmReservation(payload, idempotencyKey, options = {}) {
+  const res = await jsonRequest('/reservations', {
+    method: 'POST',
+    body: payload,
+    headers: { 'Idempotency-Key': idempotencyKey },
+    signal: options.signal,
+    isConfirmWrite: true,
+  })
+  if (res.ok && !isReservation(res.body?.reservation)) {
+    throw new Error('Phản hồi đơn đặt pin từ máy chủ không hợp lệ.')
+  }
+  return res
+}
