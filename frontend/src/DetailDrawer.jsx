@@ -3,7 +3,7 @@ import { AlertTriangle, Loader2, Navigation, X } from 'lucide-react'
 import { ServiceBadges, StatusLine } from './StationCard.jsx'
 import { FAMILIES } from './lib/searchOptions.js'
 import { INELIGIBILITY_TEXT } from './lib/formFields.js'
-export default function DetailDrawer({ stationId, query, onClose, getStationDetail }) {
+export default function DetailDrawer({ stationId, query, onClose, getStationDetail, onStartReservation }) {
   const [state, setState] = useState({ loading: true, station: null, error: null })
   const [attempt, setAttempt] = useState(0)
   const panelRef = useRef(null)
