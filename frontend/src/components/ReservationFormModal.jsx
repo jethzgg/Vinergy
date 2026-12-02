@@ -292,3 +292,45 @@ export default function ReservationFormModal({
               <p>
                 <strong className="font-semibold">Bản nháp chưa giữ tồn kho.</strong> Chưa có đơn
                 nào được tạo cho tới khi bạn nhấn <em>“Xác nhận đặt 1 pin”</em>.
+              </p>
+            </div>
+
+            {/* Station summary (§6.3 nested draft.station) */}
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  <MapPin aria-hidden="true" className="size-3.5" />
+                  Trạm đổi pin
+                </span>
+                <span className="num rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                  {draft.status}
+                </span>
+              </div>
+              <p className="mt-1 text-sm font-semibold text-slate-900">
+                <span className="num">{draft.station.station_id}</span> · {draft.station.name}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                {draft.station.area_label}
+                {draft.station.distance_display ? (
+                  <>
+                    {' · '}
+                    <span className="num font-medium text-slate-800">
+                      {draft.station.distance_display}
+                    </span>{' '}
+                    đường thẳng
+                  </>
+                ) : null}
+              </p>
+              <p className="mt-1.5 text-xs text-slate-600">
+                Tồn kho hiện tại ({draft.family_code}):{' '}
+                <span className="num font-semibold text-swap-700">
+                  {draft.available_batteries ?? '—'} pin khả dụng
+                </span>
+              </p>
+            </div>
+
+            {/* Family & fixed quantity=1 (BR-05) */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                  <BatteryCharging aria-hidden="true" className="size-3.5 text-swap-600" />
