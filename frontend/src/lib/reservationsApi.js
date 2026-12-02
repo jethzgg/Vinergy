@@ -92,3 +92,27 @@ async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, i
       idempotentReplayed: response.headers.get('Idempotent-Replayed') === 'true',
       retryAfter: response.headers.get('Retry-After'),
     }
+
+    if (!response.ok) {
+      const error = parsed?.error ?? {
+        code: response.status >= 500 ? 'INTERNAL_ERROR' : 'HTTP_ERROR',
+        message: `Dịch vụ trả lỗi HTTP ${response.status}.`,
+        details: [],
+      }
+      return { ok: false, status: response.status, headers: responseHeaders, body: { error } }
+    }
+
+    return { ok: true, status: response.status, headers: responseHeaders, body: parsed }
+  } catch (error) {
+    if (signal?.aborted) throw error
+    const wrapped = new Error(
+      controller.signal.aborted
+        ? isConfirmWrite
+          ? 'Quá thời gian chờ phản hồi từ máy chủ sau khi gửi xác nhận.'
+          : 'Hết thời gian chờ dịch vụ đặt pin.'
+        : isConfirmWrite
+          ? 'Mất kết nối mạng khi gửi xác nhận đặt pin.'
+          : 'Không kết nối được dịch vụ đặt pin. Hãy kiểm tra mạng và thử lại.',
+    )
+    wrapped.isNetworkUnknown = isConfirmWrite
+    throw wrapped
