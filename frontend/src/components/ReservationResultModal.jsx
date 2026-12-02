@@ -95,3 +95,36 @@ export default function ReservationResultModal({
         className="vg-rise max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-lg"
       >
         <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-swap-50 text-swap-600">
+              <CheckCircle2 aria-hidden="true" className="size-5" />
+            </span>
+            <div>
+              <h2 id={titleId} className="text-base font-semibold text-slate-900">
+                Đơn đặt pin đã được tạo
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.
+              </p>
+            </div>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng kết quả đơn đặt pin"
+            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+
+        {idempotentReplayed && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-3 flex items-start gap-2 rounded-md border border-charge-200 bg-charge-50 px-3 py-2 text-xs text-charge-700"
+          >
+            <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <p>
+              Đã đối soát thành công bằng <span className="num font-semibold">Idempotency-Key</span>{' '}
