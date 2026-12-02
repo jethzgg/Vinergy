@@ -137,3 +137,58 @@ test('AE-10 sends exact v2.2 4-field confirm payload and opens backend-created o
   )
 })
 
+test('AE-10 / AE-13 reports changed stock accurately and offers nearest eligible station', async ({ page }) => {
+  let draftBodies = []
+  await page.route('**/api/v1/reservation-drafts', async (route) => {
+    const body = route.request().postDataJSON()
+    draftBodies.push(body)
+    if (body.nearest) {
+      await route.fulfill({
+        status: 201,
+        json: {
+          is_simulated: true,
+          draft: sampleDraft({
+            station: {
+              station_id: 'ST-03',
+              name: 'Vinergy Demo Station 03',
+              area_label: 'Hai Ba Trung demo area',
+              coordinates: { lat: 21.0115, lng: 105.8492 },
+              distance_km: 0.934,
+              distance_display: '0.9 km',
+            },
+            available_batteries: 8,
+          }),
+        },
+      })
+      return
+    }
+    await route.fulfill({ status: 201, json: { is_simulated: true, draft: sampleDraft() } })
+  })
+  await page.route('**/api/v1/reservations', async (route) => {
+    await route.fulfill({
+      status: 409,
+      json: {
+        error: {
+          code: 'STATION_NOT_ELIGIBLE',
+          message: 'Trạm không còn đủ điều kiện đặt pin.',
+          details: [{ field: 'station_id', reason: 'OUT_OF_STOCK', message: 'Trạm đã hết pin FAM_A khả dụng.' }],
+        },
+      },
+    })
+  })
+
+  await page.goto('/')
+  await card(page, 'ST-01').click()
+  await dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ }).click()
+  await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+
+  await expect(dialog(page).getByRole('alert')).toContainText('Trạm không còn đủ điều kiện đặt pin')
+  await expect(dialog(page).getByRole('alert')).toContainText('OUT_OF_STOCK'.replace('OUT_OF_STOCK', 'hết pin FAM_A'))
+  await expect(dialog(page)).not.toContainText('Đơn đặt pin đã được tạo')
+
+  await dialog(page).getByRole('button', { name: 'Tìm trạm gần nhất còn pin' }).click()
+  await expect(dialog(page)).toContainText('ST-03')
+  await expect(dialog(page)).toContainText('0.9 km')
+  expect(draftBodies.at(-1).nearest).toEqual({ lat: 21.005, lng: 105.8435, radius_km: 2 })
+})
+
