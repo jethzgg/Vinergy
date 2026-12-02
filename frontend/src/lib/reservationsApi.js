@@ -45,3 +45,26 @@ function isReservation(reservation) {
   return (
     reservation &&
     typeof reservation.reservation_id === 'string' &&
+    ['ACTIVE', 'CANCELLED', 'EXPIRED'].includes(reservation.status) &&
+    typeof reservation.station?.station_id === 'string' &&
+    typeof reservation.station?.name === 'string' &&
+    typeof reservation.family_code === 'string' &&
+    reservation.quantity === 1 &&
+    typeof reservation.expires_at === 'string'
+  )
+}
+
+async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, isConfirmWrite = false } = {}) {
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  signal?.addEventListener('abort', cancel, { once: true })
+  if (signal?.aborted) cancel()
+  const timeout = setTimeout(cancel, 15000)
+
+  const reqHeaders = { ...headers }
+  if (body !== undefined) {
+    reqHeaders['Content-Type'] = 'application/json'
+  }
+  if (method !== 'GET' && path !== '/demo-session' && csrfToken) {
+    reqHeaders['X-CSRF-Token'] = csrfToken
+  }
