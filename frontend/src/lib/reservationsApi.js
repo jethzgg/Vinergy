@@ -116,3 +116,26 @@ async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, i
     )
     wrapped.isNetworkUnknown = isConfirmWrite
     throw wrapped
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Demo session (§3)                                                          */
+/* -------------------------------------------------------------------------- */
+
+export async function getDemoSession(options = {}) {
+  const res = await jsonRequest('/demo-session', { method: 'GET', signal: options.signal })
+  if (res.ok && res.body?.csrf_token) {
+    setCsrfToken(res.body.csrf_token)
+  }
+  return res
+}
+
+export async function createDemoSession(demoUser, options = {}) {
+  const res = await jsonRequest('/demo-session', {
+    method: 'POST',
+    body: { demo_user: demoUser },
+    signal: options.signal,
