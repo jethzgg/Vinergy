@@ -82,3 +82,24 @@ export default function ReservationErrorAlert({
       )}
 
       <div className="mt-3 flex flex-wrap gap-2">
+        {isUnknown && onRetrySameKey && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onRetrySameKey}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            <RefreshCw aria-hidden="true" className="size-3.5" />
+            Đối soát bằng khóa cũ
+          </button>
+        )}
+
+        {isStock && onFindNearest && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onFindNearest}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-swap-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-swap-700 disabled:opacity-60"
+          >
+            <Search aria-hidden="true" className="size-3.5" />
+            Tìm trạm gần nhất còn pin
