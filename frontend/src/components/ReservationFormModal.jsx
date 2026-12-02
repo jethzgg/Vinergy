@@ -124,3 +124,45 @@ export default function ReservationFormModal({
       if (event.key !== 'Tab') return
       const focusables = panelRef.current?.querySelectorAll(
         'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      )
+      if (!focusables?.length) return
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true)
+      if (previous instanceof HTMLElement) previous.focus()
+    }
+  }, [onClose, phase])
+
+  const submitConfirmation = useCallback(
+    async ({ isRetry = false } = {}) => {
+      if (!draft) return
+      setPhase('submitting')
+      setError(null)
+      setRetryAfter(null)
+
+      const submission =
+        isRetry && pendingConfirm
+          ? pendingConfirm
+          : { payload: buildConfirmPayload(draft), idempotencyKey }
+
+      if (!pendingConfirm || !isRetry) {
+        setPendingConfirm(submission)
+      }
+
+      try {
+        const res = await reservationApi.confirmReservation(
+          submission.payload,
+          submission.idempotencyKey,
+        )
+        if (!res.ok) {
+          setError(res.body.error)
