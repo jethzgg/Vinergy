@@ -128,3 +128,34 @@ export default function ReservationResultModal({
             <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <p>
               Đã đối soát thành công bằng <span className="num font-semibold">Idempotency-Key</span>{' '}
+              cũ (<span className="num">Idempotent-Replayed: true</span>) — trả về đúng đơn gốc,
+              không giữ thêm pin.
+            </p>
+          </div>
+        )}
+
+        <div className="mt-4 rounded-lg border border-swap-200 bg-swap-50 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-swap-700">Mã đơn từ máy chủ (UUID)</p>
+              <p className="num mt-0.5 break-all text-sm font-semibold text-slate-900">
+                {reservation.reservation_id}
+              </p>
+            </div>
+            <span className="num inline-flex items-center gap-1 rounded border border-swap-200 bg-white px-2 py-0.5 text-xs font-semibold text-swap-700">
+              {reservation.status}
+            </span>
+          </div>
+          {reservation.status === 'ACTIVE' && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-swap-700">
+              <Clock aria-hidden="true" className="size-3.5" />
+              {remaining.diffSec > 0 ? (
+                <>
+                  Còn lại: <span className="num font-semibold">{remaining.text}</span>
+                </>
+              ) : (
+                <span>Đã tới mốc hết hạn theo đồng hồ trình duyệt</span>
+              )}
+            </p>
+          )}
+        </div>
