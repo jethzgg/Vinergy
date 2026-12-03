@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { FAMILIES } from '../lib/searchOptions.js'
 import { makeIdempotencyKey } from '../lib/reservationsApi.js'
+import { formatCountdown, useDialogFocusTrap } from '../lib/useDialogFocusTrap.js'
 import ReservationErrorAlert from './ReservationErrorAlert.jsx'
 
 function formatUtcTime(iso) {
@@ -22,13 +23,6 @@ function formatUtcTime(iso) {
   const mm = String(d.getUTCMinutes()).padStart(2, '0')
   const ss = String(d.getUTCSeconds()).padStart(2, '0')
   return `${hh}:${mm}:${ss} UTC`
-}
-
-function formatCountdown(expiresAtIso, nowMs) {
-  const diffSec = Math.max(0, Math.floor((Date.parse(expiresAtIso) - nowMs) / 1000))
-  const m = String(Math.floor(diffSec / 60)).padStart(2, '0')
-  const s = String(diffSec % 60).padStart(2, '0')
-  return { diffSec, expired: diffSec <= 0, text: `${m}:${s}` }
 }
 
 /** Build exact API v2.2 4-field confirmation payload (§6.7, §6.12 #1). */
@@ -67,9 +61,11 @@ export default function ReservationFormModal({
   const descId = useId()
 
   useEffect(() => {
+    if (!draft) return undefined
+    setNowMs(Date.now())
     const timer = setInterval(() => setNowMs(Date.now()), 1000)
     return () => clearInterval(timer)
-  }, [])
+  }, [draft])
 
   // Create draft (holds NO stock — BR-06 / AE-09). Never calls POST /reservations automatically.
   useEffect(() => {
@@ -111,37 +107,8 @@ export default function ReservationFormModal({
     }
   }, [request, draftAttempt, reservationApi])
 
-  // Focus trap & Escape handling (disabled while submitting an atomic write).
-  useEffect(() => {
-    const previous = document.activeElement
-    closeRef.current?.focus()
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape' && phase !== 'submitting') {
-        event.stopPropagation()
-        onClose()
-        return
-      }
-      if (event.key !== 'Tab') return
-      const focusables = panelRef.current?.querySelectorAll(
-        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      )
-      if (!focusables?.length) return
-      const first = focusables[0]
-      const last = focusables[focusables.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true)
-      if (previous instanceof HTMLElement) previous.focus()
-    }
-  }, [onClose, phase])
+  // Focus trap & Escape handling (mount-only effect; Escape locked while submitting).
+  useDialogFocusTrap(panelRef, closeRef, onClose, phase !== 'submitting')
 
   const submitConfirmation = useCallback(
     async ({ isRetry = false } = {}) => {
@@ -190,10 +157,14 @@ export default function ReservationFormModal({
   const handleSelectDemoUser = useCallback(
     async (user) => {
       const ok = await onSelectDemoUser(user)
-      if (ok && !draft) setDraftAttempt((n) => n + 1)
-      if (ok && draft) setError(null)
+      if (!ok) return
+      if (!draft || user !== sessionUser) {
+        setDraftAttempt((n) => n + 1)
+      } else {
+        setError(null)
+      }
     },
-    [draft, onSelectDemoUser],
+    [draft, onSelectDemoUser, sessionUser],
   )
 
   const handleRefreshSession = useCallback(async () => {
