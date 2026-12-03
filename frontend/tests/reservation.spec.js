@@ -183,7 +183,7 @@ test('AE-10 / AE-13 reports changed stock accurately and offers nearest eligible
   await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
 
   await expect(dialog(page).getByRole('alert')).toContainText('Trạm không còn đủ điều kiện đặt pin')
-  await expect(dialog(page).getByRole('alert')).toContainText('OUT_OF_STOCK'.replace('OUT_OF_STOCK', 'hết pin FAM_A'))
+  await expect(dialog(page).getByRole('alert')).toContainText('hết pin FAM_A')
   await expect(dialog(page)).not.toContainText('Đơn đặt pin đã được tạo')
 
   await dialog(page).getByRole('button', { name: 'Tìm trạm gần nhất còn pin' }).click()
@@ -294,4 +294,140 @@ test('AE-17 reports DRAFT_EXPIRED and AE-23f recovers from 401 SESSION_REQUIRED'
   await dialog(page).getByRole('button', { name: 'Tạo bản nháp mới' }).click()
   await expect(dialog(page).getByRole('alert')).toHaveCount(0)
   expect(draftCount).toBeGreaterThan(countBeforeRefresh)
+})
+
+test('403 CSRF_INVALID refreshes session token and 409 REQUEST_IN_PROGRESS honors Retry-After', async ({ page }) => {
+  let csrf = 'csrf_old_token'
+  const confirmCalls = []
+
+  await page.unroute('**/api/v1/demo-session')
+  await page.route('**/api/v1/demo-session', async (route) => {
+    csrf = 'csrf_refreshed_token'
+    await route.fulfill({
+      status: 200,
+      json: {
+        session: { demo_user: 'USER-A', expires_at: new Date(Date.now() + 3600_000).toISOString() },
+        csrf_token: csrf,
+      },
+    })
+  })
+  await page.route('**/api/v1/reservation-drafts', async (route) => {
+    await route.fulfill({ status: 201, json: { is_simulated: true, draft: sampleDraft() } })
+  })
+  await page.route('**/api/v1/reservations', async (route) => {
+    const callIndex = confirmCalls.length
+    confirmCalls.push({
+      csrf: route.request().headers()['x-csrf-token'],
+      key: route.request().headers()['idempotency-key'],
+      body: route.request().postDataJSON(),
+    })
+    if (callIndex === 0) {
+      await route.fulfill({
+        status: 403,
+        json: { error: { code: 'CSRF_INVALID', message: 'Mã CSRF không hợp lệ.', details: [] } },
+      })
+      return
+    }
+    if (callIndex === 1) {
+      await route.fulfill({
+        status: 409,
+        headers: { 'Retry-After': '1', 'Access-Control-Expose-Headers': 'Retry-After' },
+        json: { error: { code: 'REQUEST_IN_PROGRESS', message: 'Yêu cầu đang xử lý.', details: [] } },
+      })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      headers: { 'Idempotent-Replayed': 'true', 'Access-Control-Expose-Headers': 'Idempotent-Replayed' },
+      json: { is_simulated: true, reservation: sampleReservation() },
+    })
+  })
+
+  await page.goto('/')
+  await card(page, 'ST-01').click()
+  await dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ }).click()
+  await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+
+  // 403 CSRF_INVALID -> refresh session -> resubmit with refreshed CSRF token
+  await expect(dialog(page).getByRole('alert')).toContainText('Mã bảo vệ phiên không hợp lệ')
+  await dialog(page).getByRole('button', { name: 'Làm mới phiên' }).click()
+  await expect(dialog(page).getByRole('alert')).toHaveCount(0)
+
+  // 409 REQUEST_IN_PROGRESS with Retry-After: 1 -> reconcile with exact same key & body
+  await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Yêu cầu xác nhận đang được xử lý')
+  await expect(dialog(page).getByRole('alert')).toContainText('thử lại sau 1 giây')
+  await dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' }).click()
+
+  expect(confirmCalls).toHaveLength(3)
+  expect(confirmCalls[1].csrf).toBe('csrf_refreshed_token')
+  expect(confirmCalls[2].key).toBe(confirmCalls[1].key)
+  expect(confirmCalls[2].body).toEqual(confirmCalls[1].body)
+  await expect(dialog(page)).toContainText('Đơn đặt pin đã được tạo')
+})
+
+test('truncated 201 JSON triggers UNKNOWN_OUTCOME and switching user on 401 creates a new draft', async ({ page }) => {
+  const SECOND_DRAFT_UUID = '11111111-2222-4333-8444-555555555555'
+  let activeUser = 'USER-A'
+  let draftCalls = 0
+  let confirmCalls = 0
+
+  await page.unroute('**/api/v1/demo-session')
+  await page.route('**/api/v1/demo-session', async (route) => {
+    if (route.request().method() === 'POST') {
+      activeUser = route.request().postDataJSON().demo_user
+    }
+    await route.fulfill({
+      status: 200,
+      json: {
+        session: { demo_user: activeUser, expires_at: new Date(Date.now() + 3600_000).toISOString() },
+        csrf_token: `csrf_${activeUser}`,
+      },
+    })
+  })
+  await page.route('**/api/v1/reservation-drafts', async (route) => {
+    draftCalls += 1
+    const id = activeUser === 'USER-B' ? SECOND_DRAFT_UUID : DRAFT_UUID
+    await route.fulfill({ status: 201, json: { is_simulated: true, draft: sampleDraft({ draft_id: id }) } })
+  })
+  await page.route('**/api/v1/reservations', async (route) => {
+    confirmCalls += 1
+    if (confirmCalls === 1) {
+      await route.fulfill({
+        status: 401,
+        json: { error: { code: 'SESSION_EXPIRED', message: 'Phiên demo đã hết hạn.', details: [] } },
+      })
+      return
+    }
+    if (confirmCalls === 2) {
+      // Truncated / malformed JSON on 201 response
+      await route.fulfill({ status: 201, contentType: 'application/json', body: '{"is_simulated":true,' })
+      return
+    }
+    expect(route.request().postDataJSON().draft_id).toBe(SECOND_DRAFT_UUID)
+    await route.fulfill({
+      status: 200,
+      headers: { 'Idempotent-Replayed': 'true', 'Access-Control-Expose-Headers': 'Idempotent-Replayed' },
+      json: { is_simulated: true, reservation: sampleReservation({ draft_id: SECOND_DRAFT_UUID }) },
+    })
+  })
+
+  await page.goto('/')
+  await card(page, 'ST-01').click()
+  await dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ }).click()
+  await expect(dialog(page)).toContainText(DRAFT_UUID)
+  const draftsBeforeSwitch = draftCalls
+
+  // Confirm hits 401 SESSION_EXPIRED -> switch from USER-A to USER-B -> must create a fresh draft
+  await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Phiên demo đã hết hạn')
+  await dialog(page).getByRole('button', { name: 'USER-B', exact: true }).click()
+  await expect(dialog(page)).toContainText(SECOND_DRAFT_UUID)
+  expect(draftCalls).toBeGreaterThan(draftsBeforeSwitch)
+
+  // Confirm hits truncated 201 JSON -> UNKNOWN_OUTCOME (not INTERNAL_ERROR) -> same-key retry succeeds
+  await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Chưa rõ kết quả xác nhận')
+  await dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' }).click()
+  await expect(dialog(page)).toContainText('Đơn đặt pin đã được tạo')
 })
