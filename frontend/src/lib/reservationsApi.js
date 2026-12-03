@@ -13,10 +13,6 @@ export function setCsrfToken(token) {
   csrfToken = typeof token === 'string' && token.length > 0 ? token : null
 }
 
-export function getCsrfToken() {
-  return csrfToken
-}
-
 /** Generate standard lowercase UUID v4 for Idempotency-Key (§6.2). */
 export function makeIdempotencyKey() {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
@@ -94,6 +90,9 @@ async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, i
     }
 
     if (!response.ok) {
+      if (response.status === 401) {
+        setCsrfToken(null)
+      }
       const error = parsed?.error ?? {
         code: response.status >= 500 ? 'INTERNAL_ERROR' : 'HTTP_ERROR',
         message: `Dịch vụ trả lỗi HTTP ${response.status}.`,
@@ -130,6 +129,8 @@ export async function getDemoSession(options = {}) {
   const res = await jsonRequest('/demo-session', { method: 'GET', signal: options.signal })
   if (res.ok && res.body?.csrf_token) {
     setCsrfToken(res.body.csrf_token)
+  } else if (res.status === 401) {
+    setCsrfToken(null)
   }
   return res
 }
@@ -162,17 +163,6 @@ export async function createReservationDraft(payload, options = {}) {
   return res
 }
 
-export async function getReservationDraft(draftId, options = {}) {
-  const res = await jsonRequest(`/reservation-drafts/${encodeURIComponent(draftId)}`, {
-    method: 'GET',
-    signal: options.signal,
-  })
-  if (res.ok && !isDraft(res.body?.draft)) {
-    throw new Error('Phản hồi bản nháp đặt pin từ máy chủ không hợp lệ.')
-  }
-  return res
-}
-
 export async function confirmReservation(payload, idempotencyKey, options = {}) {
   const res = await jsonRequest('/reservations', {
     method: 'POST',
@@ -182,7 +172,11 @@ export async function confirmReservation(payload, idempotencyKey, options = {}) 
     isConfirmWrite: true,
   })
   if (res.ok && !isReservation(res.body?.reservation)) {
-    throw new Error('Phản hồi đơn đặt pin từ máy chủ không hợp lệ.')
+    // BR-08 / FR-12: 201/200 with truncated/invalid JSON means the server may have committed;
+    // classify as UNKNOWN_OUTCOME so the UI guides same-key reconciliation.
+    const err = new Error('Phản hồi đơn đặt pin từ máy chủ bị gián đoạn hoặc không hợp lệ.')
+    err.isNetworkUnknown = true
+    throw err
   }
   return res
 }
