@@ -46,7 +46,7 @@ test('AE-01 list and map share order, selection, stock and directions', async ({
   expect(Object.fromEntries(params)).toEqual({ family_code: 'FAM_A', lat: '21.005', lng: '105.8435' })
   await expect(pins(page).filter({ hasText: 'ST-05' })).toHaveClass(/vg-pin--selected/)
   await expect(dialog(page)).toContainText('Hết pin khả dụng')
-  await expect(dialog(page).getByRole('button', { name: /Sprint 2/ })).toBeDisabled()
+  await expect(dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ })).toBeDisabled()
   await expect(dialog(page).getByRole('listitem').filter({ hasText: 'đang chọn' })).toHaveText(/FAM_A.*0$/)
   const link = dialog(page).getByRole('link', { name: /Chỉ đường/ })
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer')

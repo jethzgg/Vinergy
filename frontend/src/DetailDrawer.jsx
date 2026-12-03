@@ -3,7 +3,8 @@ import { AlertTriangle, Loader2, Navigation, X } from 'lucide-react'
 import { ServiceBadges, StatusLine } from './StationCard.jsx'
 import { FAMILIES } from './lib/searchOptions.js'
 import { INELIGIBILITY_TEXT } from './lib/formFields.js'
-export default function DetailDrawer({ stationId, query, onClose, getStationDetail }) {
+import { useDialogFocusTrap } from './lib/useDialogFocusTrap.js'
+export default function DetailDrawer({ stationId, query, onClose, getStationDetail, onStartReservation }) {
   const [state, setState] = useState({ loading: true, station: null, error: null })
   const [attempt, setAttempt] = useState(0)
   const panelRef = useRef(null)
@@ -34,37 +35,7 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
     }
   }, [stationId, query, attempt, getStationDetail])
 
-  // Focus moves into the panel, is trapped while open, and returns on close.
-  useEffect(() => {
-    const previous = document.activeElement
-    closeRef.current?.focus()
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        onClose()
-        return
-      }
-      if (event.key !== 'Tab') return
-      const focusables = panelRef.current?.querySelectorAll(
-        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      )
-      if (!focusables?.length) return
-      const first = focusables[0]
-      const last = focusables[focusables.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true)
-      if (previous instanceof HTMLElement) previous.focus()
-    }
-  }, [onClose])
+  useDialogFocusTrap(panelRef, closeRef, onClose)
 
   const station = state.station
   const familyCode = query?.family_code
@@ -235,12 +206,26 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
                 <h3 className="text-sm font-semibold text-slate-900">Đặt giữ pin</h3>
                 <p className="mt-1 text-sm text-slate-700">
                   {station.booking_eligible === true
-                    ? `Đủ điều kiện đổi pin ${familyCode}.`
+                    ? `Đủ điều kiện đổi 1 pin ${familyCode}. Bản nháp chưa giữ tồn kho cho tới khi xác nhận.`
                     : INELIGIBILITY_TEXT[station.ineligibility_reason] ?? 'Chưa xét điều kiện đặt.'}
                 </p>
-                <button type="button" disabled className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-500">
-                  Đặt giữ pin · chưa khả dụng (Sprint 2)
-                </button>
+                {station.booking_eligible === true && familyCode && onStartReservation ? (
+                  <button
+                    type="button"
+                    onClick={() => onStartReservation({ station_id: station.station_id, family_code: familyCode })}
+                    className="mt-3 w-full rounded-md bg-swap-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-swap-700"
+                  >
+                    Đặt giữ 1 pin ({familyCode})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-500"
+                  >
+                    Đặt giữ 1 pin · không khả dụng
+                  </button>
+                )}
               </section>
 
               <a
