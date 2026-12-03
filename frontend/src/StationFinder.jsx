@@ -81,6 +81,8 @@ export default function StationFinder({
   const stations = result?.stations ?? EMPTY_STATIONS
   const onMapError = useCallback((reason) => setMapDegraded(reason || true), [])
   const closeDrawer = useCallback(() => setDrawerId(null), [])
+  const closeReservationModal = useCallback(() => setReservationRequest(null), [])
+  const closeResultModal = useCallback(() => setCreatedOrder(null), [])
 
   useEffect(() => {
     if (!reservationApi?.getDemoSession) return
@@ -89,8 +91,11 @@ export default function StationFinder({
     reservationApi
       .getDemoSession({ signal: controller.signal })
       .then((res) => {
-        if (alive && res.ok && res.body?.session?.demo_user) {
+        if (!alive) return
+        if (res.ok && res.body?.session?.demo_user) {
           setSessionUser(res.body.session.demo_user)
+        } else if (res.status === 401) {
+          setSessionUser(null)
         }
       })
       .catch(() => {})
@@ -128,6 +133,9 @@ export default function StationFinder({
       if (res.ok && res.body?.session?.demo_user) {
         setSessionUser(res.body.session.demo_user)
         return true
+      }
+      if (res.status === 401) {
+        setSessionUser(null)
       }
       return false
     } catch {
@@ -861,7 +869,7 @@ export default function StationFinder({
             setCreatedOrder(orderResult)
             runSearch(form)
           }}
-          onClose={() => setReservationRequest(null)}
+          onClose={closeReservationModal}
         />
       )}
 
@@ -870,7 +878,7 @@ export default function StationFinder({
           reservation={createdOrder.reservation}
           idempotentReplayed={createdOrder.idempotentReplayed}
           locationHeader={createdOrder.locationHeader}
-          onClose={() => setCreatedOrder(null)}
+          onClose={closeResultModal}
         />
       )}
     </div>

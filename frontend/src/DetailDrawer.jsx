@@ -3,6 +3,7 @@ import { AlertTriangle, Loader2, Navigation, X } from 'lucide-react'
 import { ServiceBadges, StatusLine } from './StationCard.jsx'
 import { FAMILIES } from './lib/searchOptions.js'
 import { INELIGIBILITY_TEXT } from './lib/formFields.js'
+import { useDialogFocusTrap } from './lib/useDialogFocusTrap.js'
 export default function DetailDrawer({ stationId, query, onClose, getStationDetail, onStartReservation }) {
   const [state, setState] = useState({ loading: true, station: null, error: null })
   const [attempt, setAttempt] = useState(0)
@@ -34,37 +35,7 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
     }
   }, [stationId, query, attempt, getStationDetail])
 
-  // Focus moves into the panel, is trapped while open, and returns on close.
-  useEffect(() => {
-    const previous = document.activeElement
-    closeRef.current?.focus()
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        onClose()
-        return
-      }
-      if (event.key !== 'Tab') return
-      const focusables = panelRef.current?.querySelectorAll(
-        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      )
-      if (!focusables?.length) return
-      const first = focusables[0]
-      const last = focusables[focusables.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true)
-      if (previous instanceof HTMLElement) previous.focus()
-    }
-  }, [onClose])
+  useDialogFocusTrap(panelRef, closeRef, onClose)
 
   const station = state.station
   const familyCode = query?.family_code
