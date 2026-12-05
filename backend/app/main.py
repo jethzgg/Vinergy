@@ -8,8 +8,9 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import errors
+from app import demo_session, errors
 from app.core.config import get_settings
+from app.demo_session_router import router as demo_session_router
 from app.llm.spike_router import router as spike_router
 from app.reservations.config import ReservationSettings
 from app.reservations.router import router as reservations_router
@@ -54,10 +55,26 @@ def _reservation_service():
     return ReservationService(database_url, ReservationSettings.from_env(), get_settings().session_secret)
 
 
+def _demo_session_service():
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    if not database_url:
+        return None
+    settings = get_settings()
+    return demo_session.DemoSessionService(
+        database_url=database_url,
+        session_secret=settings.session_secret,
+        ttl_minutes=settings.session_ttl_minutes,
+        demo_login_enabled=settings.demo_login_enabled,
+        cookie_secure=settings.cookie_secure,
+    )
+
+
 # Tests can swap these services (see tests/conftest.py, tests/test_reservations_postgres.py).
 app.state.station_service = StationService(_station_repository())
 app.state.reservation_service = _reservation_service()
+app.state.demo_session_service = _demo_session_service()
 app.include_router(stations_router)
+app.include_router(demo_session_router)
 app.include_router(reservations_router)
 app.include_router(spike_router)
 
