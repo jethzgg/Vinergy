@@ -32,11 +32,11 @@ def test_parse_demo_session_valid() -> None:
     ("body", "query", "expected_reason"),
     [
         ({}, (), "REQUIRED"),
-        ({"demo_user": 123}, (), "INVALID_TYPE"),
-        ({"demo_user": True}, (), "INVALID_TYPE"),
-        ({"demo_user": None}, (), "INVALID_TYPE"),
-        ({"demo_user": "USER-C"}, (), "INVALID_VALUE"),
-        ({"demo_user": ""}, (), "INVALID_VALUE"),
+        ({"demo_user": 123}, (), "INVALID_FORMAT"),
+        ({"demo_user": True}, (), "INVALID_FORMAT"),
+        ({"demo_user": None}, (), "INVALID_FORMAT"),
+        ({"demo_user": "USER-C"}, (), "NOT_IN_ENUM"),
+        ({"demo_user": ""}, (), "NOT_IN_ENUM"),
         ({"demo_user": "USER-A", "extra": 1}, (), "UNKNOWN_FIELD"),
         ({"demo_user": "USER-A"}, ("owner",), "UNKNOWN_PARAM"),
     ],
@@ -84,7 +84,15 @@ class _FakeDemoSessionService:
             "csrf_token": demo_session.csrf_token_for(SECRET, raw_sid),
         }
 
-    def delete_session(self, raw_sid: str | None, csrf_token: str | None) -> None:
+    def delete_session(self, raw_sid: str | None, csrf_token: str | None, query_keys=()) -> None:
+        if not raw_sid:
+            raise demo_session.session_required()
+        demo_session.require_csrf(SECRET, raw_sid, csrf_token)
+        params = list(query_keys)
+        if params:
+            raise ApiError.invalid_input(
+                [{"field": k, "reason": "UNKNOWN_PARAM", "message": f"Tham số {k} không được hỗ trợ."} for k in params]
+            )
         self.deleted_calls.append((raw_sid, csrf_token))
 
 
@@ -130,14 +138,32 @@ def test_http_post_sets_cookie_and_delete_clears_it(fake_session_client) -> None
     del_res = client.delete("/api/v1/demo-session", headers={"X-CSRF-Token": csrf})
     assert del_res.status_code == 204
     assert del_res.headers.get("cache-control") == "no-store"
+    del_cookie = del_res.headers.get("set-cookie", "")
+    assert "vinergy_sid=" in del_cookie
+    assert "Max-Age=0" in del_cookie
     assert fake.deleted_calls == [("fake-sid-user-a", csrf)]
 
 
-def test_http_get_rejects_query_params(fake_session_client) -> None:
-    client, _ = fake_session_client
-    res = client.get("/api/v1/demo-session?demo_user=USER-B")
-    assert res.status_code == 400
-    assert res.json()["error"]["details"][0]["reason"] == "UNKNOWN_PARAM"
+def test_http_get_and_delete_check_order_and_query_params(fake_session_client) -> None:
+    client, fake = fake_session_client
+
+    # Unauthenticated GET with query param must return 401 before 400
+    unauth = client.get("/api/v1/demo-session?x=1")
+    assert unauth.status_code == 401
+    assert unauth.json()["error"]["code"] == "SESSION_REQUIRED"
+
+    # Authenticated GET with query param returns 400 UNKNOWN_PARAM
+    created = client.post("/api/v1/demo-session", json={"demo_user": "USER-A"})
+    csrf = created.json()["csrf_token"]
+    bad_get = client.get("/api/v1/demo-session?demo_user=USER-B")
+    assert bad_get.status_code == 400
+    assert bad_get.json()["error"]["details"][0]["reason"] == "UNKNOWN_PARAM"
+
+    # Authenticated DELETE with valid CSRF and query param returns 400 UNKNOWN_PARAM without revoking
+    bad_del = client.delete("/api/v1/demo-session?user_id=USER-B", headers={"X-CSRF-Token": csrf})
+    assert bad_del.status_code == 400
+    assert bad_del.json()["error"]["details"][0]["reason"] == "UNKNOWN_PARAM"
+    assert fake.deleted_calls == []
 
 
 # --- PostgreSQL integration tests (skipped unless TEST_DATABASE_URL is set) ------------------
@@ -152,7 +178,7 @@ def _prepare_pg(url: str) -> None:
         if conn.execute("SELECT to_regclass('public.station')").fetchone()[0] is None:
             for migration in sorted(MIGRATIONS_DIR.glob("*.sql")):
                 conn.execute(migration.read_text(encoding="utf-8"))
-        elif conn.execute("SELECT 1 FROM pg_constraint WHERE conname = 'fk_draft_battery_stock'").fetchone() is None:
+        elif conn.execute("SELECT 1 FROM pg_constraint WHERE conname = 'fk_draft_battery_stock'").fetchone() is not None:
             conn.execute((MIGRATIONS_DIR / "002_reservation_stock.sql").read_text(encoding="utf-8"))
         conn.execute(RESET_SQL.read_text(encoding="utf-8"))
         conn.execute(SEED_SQL.read_text(encoding="utf-8"))
@@ -162,6 +188,11 @@ def _prepare_pg(url: str) -> None:
 def pg_clients():
     if not TEST_DATABASE_URL:
         pytest.skip("TEST_DATABASE_URL not set")
+    import psycopg
+
+    dbname = psycopg.conninfo.conninfo_to_dict(TEST_DATABASE_URL).get("dbname", "")
+    if not dbname.endswith("_test"):
+        pytest.fail(f"Refusing to run destructive reset on database {dbname!r}: TEST_DATABASE_URL must end in '_test'")
     _prepare_pg(TEST_DATABASE_URL)
 
     now = [T0]
@@ -215,6 +246,7 @@ def test_pg_demo_session_lifecycle_and_revocation(pg_clients) -> None:
     assert client.get("/api/v1/demo-session").status_code == 401
 
     # Reusing revoked cookie is rejected as 401 SESSION_REQUIRED
+    client.cookies.clear()
     client.cookies.set(demo_session.SESSION_COOKIE, old_sid)
     reused = client.get("/api/v1/demo-session")
     assert reused.status_code == 401
@@ -235,21 +267,29 @@ def test_pg_switch_user_revokes_previous_session(pg_clients) -> None:
     sid_b = client.cookies.get(demo_session.SESSION_COOKIE)
     assert sid_b != sid_a
 
+    client.cookies.clear()
     client.cookies.set(demo_session.SESSION_COOKIE, sid_a)
     assert client.get("/api/v1/demo-session").status_code == 401
 
+    client.cookies.clear()
     client.cookies.set(demo_session.SESSION_COOKIE, sid_b)
     assert client.get("/api/v1/demo-session").json()["session"]["demo_user"] == "USER-B"
 
 
 def test_pg_expired_session_returns_session_expired(pg_clients) -> None:
     client, _, now = pg_clients
-    assert client.post("/api/v1/demo-session", json={"demo_user": "USER-A"}).status_code == 201
+    created = client.post("/api/v1/demo-session", json={"demo_user": "USER-A"})
+    assert created.status_code == 201
+    csrf = created.json()["csrf_token"]
 
     now[0] = T0 + timedelta(minutes=480)
     res = client.get("/api/v1/demo-session")
     assert res.status_code == 401
     assert res.json()["error"]["code"] == "SESSION_EXPIRED"
+
+    del_res = client.delete("/api/v1/demo-session", headers={"X-CSRF-Token": csrf})
+    assert del_res.status_code == 401
+    assert del_res.json()["error"]["code"] == "SESSION_EXPIRED"
 
 
 def test_pg_ownership_and_idempotency_across_real_sessions(pg_clients) -> None:

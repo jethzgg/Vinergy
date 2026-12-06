@@ -90,7 +90,7 @@ def resolve_user(conn, secret: str, raw_sid: str | None, now: datetime) -> str:
 def require_csrf(secret: str, raw_sid: str, token: str | None) -> None:
     """403 CSRF_INVALID unless X-CSRF-Token matches the token derived from this session."""
     expected = csrf_token_for(secret, raw_sid)
-    if not token or not hmac.compare_digest(token.encode("utf-8"), expected.encode("ascii")):
+    if not token or not hmac.compare_digest(token.encode("utf-8"), expected.encode("utf-8")):
         raise ApiError(403, "CSRF_INVALID", "Thiếu hoặc sai mã chống giả mạo yêu cầu (X-CSRF-Token).")
 
 
@@ -106,12 +106,12 @@ def parse_demo_session_request(body: dict, query_keys: Iterable[str] = ()) -> st
     else:
         val = body["demo_user"]
         if not isinstance(val, str):
-            issues.append({"field": "demo_user", "reason": "INVALID_TYPE", "message": "demo_user phải là chuỗi."})
+            issues.append({"field": "demo_user", "reason": "INVALID_FORMAT", "message": "demo_user phải là chuỗi."})
         elif val not in DEMO_USERS:
             issues.append(
                 {
                     "field": "demo_user",
-                    "reason": "INVALID_VALUE",
+                    "reason": "NOT_IN_ENUM",
                     "message": "demo_user phải là USER-A hoặc USER-B.",
                 }
             )
@@ -154,7 +154,7 @@ class DemoSessionService:
     def _connect(self):
         import psycopg
 
-        return psycopg.connect(self._url, autocommit=False)
+        return psycopg.connect(self._url, autocommit=False, connect_timeout=5)
 
     def create_session(self, demo_user: str, previous_raw_sid: Optional[str] = None) -> tuple[str, dict]:
         """Revoke any previous cookie session, issue a new session & CSRF token."""
@@ -191,13 +191,23 @@ class DemoSessionService:
             "csrf_token": csrf_token_for(self._secret, raw_sid),
         }
 
-    def delete_session(self, raw_sid: Optional[str], csrf_token: Optional[str]) -> None:
-        """Authenticate, verify X-CSRF-Token, and revoke the active session."""
+    def delete_session(
+        self, raw_sid: Optional[str], csrf_token: Optional[str], query_keys: Iterable[str] = ()
+    ) -> None:
+        """Authenticate, verify X-CSRF-Token, reject unknown query params, and revoke the active session."""
         with self._connect() as conn:
             with conn.transaction():
                 now = self._clock()
                 resolve_user(conn, self._secret, raw_sid, now)
                 require_csrf(self._secret, raw_sid, csrf_token)
+                params = list(query_keys)
+                if params:
+                    raise ApiError.invalid_input(
+                        [
+                            {"field": k, "reason": "UNKNOWN_PARAM", "message": f"Tham số {k} không được hỗ trợ."}
+                            for k in params
+                        ]
+                    )
                 conn.execute(
                     "UPDATE user_session SET revoked_at = %s "
                     "WHERE session_token_hash = %s AND revoked_at IS NULL",

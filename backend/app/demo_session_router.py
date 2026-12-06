@@ -49,14 +49,14 @@ async def create_demo_session(request: Request) -> JsonUtf8Response:
 async def get_demo_session(request: Request) -> JsonUtf8Response:
     """Return active demo user and CSRF token for the current session cookie."""
     service = _service(request)
+    raw_sid = request.cookies.get(demo_session.SESSION_COOKIE)
+    payload = await run_in_threadpool(service.get_session, raw_sid)
     if request.query_params:
         issues = [
             {"field": k, "reason": "UNKNOWN_PARAM", "message": f"Tham số {k} không được hỗ trợ."}
             for k in request.query_params.keys()
         ]
         raise ApiError.invalid_input(issues)
-    raw_sid = request.cookies.get(demo_session.SESSION_COOKIE)
-    payload = await run_in_threadpool(service.get_session, raw_sid)
     return JsonUtf8Response(payload, status_code=200)
 
 
@@ -66,7 +66,7 @@ async def delete_demo_session(request: Request) -> Response:
     service = _service(request)
     raw_sid = request.cookies.get(demo_session.SESSION_COOKIE)
     csrf_token = request.headers.get(demo_session.CSRF_HEADER)
-    await run_in_threadpool(service.delete_session, raw_sid, csrf_token)
+    await run_in_threadpool(service.delete_session, raw_sid, csrf_token, list(request.query_params.keys()))
     response = Response(status_code=204)
     response.delete_cookie(
         key=demo_session.SESSION_COOKIE,
