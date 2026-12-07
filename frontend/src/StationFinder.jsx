@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, BatteryCharging, Clock, Compass, Crosshair, Info, Loader2, MapPin, MapPinOff, RotateCcw, Search, Zap } from 'lucide-react'
 import DetailDrawer from './DetailDrawer.jsx'
 import StationCard from './StationCard.jsx'
+import OrderManagement from './components/OrderManagement.jsx'
 import DemoSessionBar from './components/DemoSessionBar.jsx'
 import ReservationFormModal from './components/ReservationFormModal.jsx'
 import ReservationResultModal from './components/ReservationResultModal.jsx'
@@ -69,7 +70,13 @@ export default function StationFinder({
     origin => initialForm.lat && initialForm.lng && origin.lat === Number(initialForm.lat) && origin.lng === Number(initialForm.lng),
   ))
   const [sessionUser, setSessionUser] = useState(null)
-  const [sessionBusy, setSessionBusy] = useState(false)
+  const [sessionBusy, setSessionBusy] = useState(Boolean(reservationApi))
+  const [sessionError, setSessionError] = useState('')
+  const sessionRequest = useRef(null)
+  const sessionOwner = useRef(null)
+  const [pageHash, setPageHash] = useState(() => window.location.hash)
+  const ordersOpen = reservationApi && (pageHash === '#orders' || pageHash.startsWith('#orders/'))
+  const orderId = ordersOpen && pageHash.startsWith('#orders/') ? pageHash.slice(8) || null : null
   const [reservationRequest, setReservationRequest] = useState(null)
   const [createdOrder, setCreatedOrder] = useState(null)
 
@@ -85,65 +92,73 @@ export default function StationFinder({
   const closeResultModal = useCallback(() => setCreatedOrder(null), [])
 
   useEffect(() => {
-    if (!reservationApi?.getDemoSession) return
-    let alive = true
-    const controller = new AbortController()
-    reservationApi
-      .getDemoSession({ signal: controller.signal })
-      .then((res) => {
-        if (!alive) return
-        if (res.ok && res.body?.session?.demo_user) {
-          setSessionUser(res.body.session.demo_user)
-        } else if (res.status === 401) {
-          setSessionUser(null)
-        }
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-      controller.abort()
+    const readHash = () => setPageHash(window.location.hash)
+    window.addEventListener('hashchange', readHash)
+    return () => window.removeEventListener('hashchange', readHash)
+  }, [])
+
+  const clearOrderSelection = useCallback(() => {
+    if (window.location.hash.startsWith('#orders/')) {
+      window.history.replaceState(null, '', '#orders')
+      setPageHash('#orders')
     }
-  }, [reservationApi])
+  }, [])
 
-  const handleSelectDemoUser = useCallback(
-    async (demoUser) => {
-      if (!reservationApi?.createDemoSession) return false
-      setSessionBusy(true)
-      try {
-        const res = await reservationApi.createDemoSession(demoUser)
-        if (res.ok && res.body?.session?.demo_user) {
-          setSessionUser(res.body.session.demo_user)
-          return true
-        }
-        return false
-      } catch {
-        return false
-      } finally {
-        setSessionBusy(false)
-      }
-    },
-    [reservationApi],
-  )
+  const handleUnauthorized = useCallback(() => {
+    sessionOwner.current = null
+    setSessionUser(null)
+    setCreatedOrder(null)
+    clearOrderSelection()
+    setSessionError('Phiên demo không còn hiệu lực. Hãy chọn lại người dùng demo.')
+  }, [clearOrderSelection])
 
-  const handleRefreshSession = useCallback(async () => {
-    if (!reservationApi?.getDemoSession) return false
+  const syncSession = useCallback(async (demoUser) => {
+    if (!reservationApi) return false
+    sessionRequest.current?.abort()
+    const controller = new AbortController()
+    sessionRequest.current = controller
+    const options = { signal: controller.signal }
     setSessionBusy(true)
+    setSessionError('')
+    if (demoUser) {
+      clearOrderSelection()
+      setSessionUser(null)
+      setCreatedOrder(null)
+    }
     try {
-      const res = await reservationApi.getDemoSession()
-      if (res.ok && res.body?.session?.demo_user) {
-        setSessionUser(res.body.session.demo_user)
-        return true
-      }
-      if (res.status === 401) {
+      const res = demoUser
+        ? await reservationApi.createDemoSession(demoUser, options)
+        : await reservationApi.getDemoSession(options)
+      if (controller.signal.aborted) return false
+      const user = res.ok && res.body?.session?.demo_user
+      if (!user) throw new Error(res.body?.error?.message || 'Không xác định được phiên demo.')
+      if (sessionOwner.current && sessionOwner.current !== user) clearOrderSelection()
+      sessionOwner.current = user
+      setSessionUser(user)
+      return true
+    } catch (error) {
+      if (!controller.signal.aborted) {
         setSessionUser(null)
+        setSessionError(error.message)
       }
-      return false
-    } catch {
       return false
     } finally {
-      setSessionBusy(false)
+      if (!controller.signal.aborted) setSessionBusy(false)
     }
-  }, [reservationApi])
+  }, [reservationApi, clearOrderSelection])
+
+  const handleSelectDemoUser = syncSession
+  const handleRefreshSession = useCallback(() => syncSession(), [syncSession])
+
+  useEffect(() => {
+    handleRefreshSession()
+    return () => sessionRequest.current?.abort()
+  }, [handleRefreshSession])
+
+  const viewOrder = (id) => {
+    setCreatedOrder(null)
+    window.location.hash = 'orders/' + encodeURIComponent(id)
+  }
 
   const openNearestReservation = useCallback(() => {
     if (!query) return
@@ -227,6 +242,17 @@ export default function StationFinder({
       locationRequest.current += 1
     }
   }, [runSearch, initialForm, initialNotice])
+
+  const wasInOrders = useRef(false)
+  useEffect(() => {
+    if (wasInOrders.current && !ordersOpen) runSearch(form)
+    if (ordersOpen && !wasInOrders.current) {
+      setDrawerId(null)
+      setReservationRequest(null)
+      setCreatedOrder(null)
+    }
+    wasInOrders.current = ordersOpen
+  }, [ordersOpen, form, runSearch])
 
   const onSubmit = (event) => {
     event.preventDefault()
@@ -344,12 +370,12 @@ export default function StationFinder({
 
   return (
     <div className="flex min-h-full flex-col bg-slate-100 text-slate-900 lg:h-full lg:overflow-hidden">
-      <a
+      {!ordersOpen && <a
         href="#station-list"
         className="sr-only focus:not-sr-only focus:absolute focus:z-[1300] focus:m-2 focus:rounded focus:bg-slate-900 focus:px-3 focus:py-2 focus:text-sm focus:text-white"
       >
         Bỏ qua tới danh sách trạm
-      </a>
+      </a>}
 
       {/* BR-01 — simulation disclaimer, always visible. */}
       <div className="sticky top-0 z-[1100] flex shrink-0 items-center gap-2 bg-slate-900 px-4 py-2 text-xs text-slate-200">
@@ -369,21 +395,39 @@ export default function StationFinder({
               <BatteryCharging aria-hidden="true" className="size-4 text-white" />
             </span>
             <div>
-              <h1 className="text-base leading-tight font-semibold">Vinergy — Tìm trạm</h1>
+              <h1 className="text-base leading-tight font-semibold">Vinergy — {ordersOpen ? 'Đơn của tôi' : 'Tìm trạm'}</h1>
             </div>
           </div>
           {reservationApi && (
-            <DemoSessionBar
-              sessionUser={sessionUser}
-              busy={sessionBusy}
-              onSelectUser={handleSelectDemoUser}
-            />
+            <div className="flex flex-wrap items-center gap-3">
+              <a href={ordersOpen ? '#stations' : '#orders'}
+                className="rounded border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">
+                {ordersOpen ? 'Tìm trạm' : 'Đơn của tôi'}
+              </a>
+              <DemoSessionBar
+                sessionUser={sessionUser}
+                busy={sessionBusy}
+                onSelectUser={handleSelectDemoUser}
+              />
+            </div>
           )}
         </div>
         {children}
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      {ordersOpen && (sessionUser && !sessionBusy ? (
+        <OrderManagement key={sessionUser} api={reservationApi} selectedId={orderId} onSelect={viewOrder}
+          onUnauthorized={handleUnauthorized} onRefreshSession={handleRefreshSession} />
+      ) : (
+        <main className="mx-auto w-full max-w-xl p-5">
+          <h2 className="text-lg font-semibold">Đơn của tôi</h2>
+          {sessionBusy ? <p role="status">Đang kiểm tra phiên demo…</p> : <>
+            <p role="alert" className="my-3">{sessionError || 'Hãy chọn người dùng ở mục Phiên demo để xem đơn.'}</p>
+            <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={handleRefreshSession}>Làm mới phiên</button>
+          </>}
+        </main>
+      ))}
+      {!ordersOpen && <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* ------------------------------------------------ sidebar: filters */}
         <aside className="flex min-h-0 flex-col overflow-y-auto border-slate-200 bg-white lg:h-full lg:w-[440px] lg:shrink-0 lg:border-r">
           <form onSubmit={onSubmit} noValidate className="shrink-0 border-b border-slate-200 p-4">
@@ -836,9 +880,9 @@ export default function StationFinder({
             </>
           )}
         </section>
-      </main>
+      </main>}
 
-      {drawerId && (
+      {!ordersOpen && drawerId && (
         <DetailDrawer
           key={drawerId}
           getStationDetail={getStationDetail}
@@ -856,7 +900,7 @@ export default function StationFinder({
         />
       )}
 
-      {reservationApi && reservationRequest && (
+      {!ordersOpen && reservationApi && reservationRequest && (
         <ReservationFormModal
           request={reservationRequest}
           sessionUser={sessionUser}
@@ -873,8 +917,9 @@ export default function StationFinder({
         />
       )}
 
-      {createdOrder && (
+      {!ordersOpen && createdOrder && (
         <ReservationResultModal
+          onViewOrder={viewOrder}
           reservation={createdOrder.reservation}
           idempotentReplayed={createdOrder.idempotentReplayed}
           locationHeader={createdOrder.locationHeader}

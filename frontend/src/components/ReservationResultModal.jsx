@@ -10,17 +10,13 @@ import {
 } from 'lucide-react'
 import { formatCountdown, useDialogFocusTrap } from '../lib/useDialogFocusTrap.js'
 
-function formatUtc(iso) {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toISOString().replace('T', ' ').replace('.000Z', ' UTC').replace('Z', ' UTC')
-}
+import { formatUtc } from '../lib/formatUtc.js'
 
 export default function ReservationResultModal({
   reservation,
   idempotentReplayed = false,
   locationHeader = null,
+  onViewOrder,
   onClose,
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -169,6 +165,10 @@ export default function ReservationResultModal({
         )}
 
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={() => onViewOrder(reservation.reservation_id)}
+            className="min-h-[42px] rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold">
+            Xem đơn của tôi
+          </button>
           {directions && (
             <a
               href={directions}

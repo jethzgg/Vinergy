@@ -135,6 +135,17 @@ test('AE-10 sends exact v2.2 4-field confirm payload and opens backend-created o
     'href',
     /21\.005%2C105\.8435/,
   )
+  const saved = sampleReservation()
+  await page.route('**/api/v1/reservations', route => route.fulfill({
+    json: { is_simulated: true, query: { status: null }, total: 1, reservations: [saved] },
+  }))
+  await page.route('**/api/v1/reservations/' + ORDER_UUID, route => route.fulfill({
+    json: { is_simulated: true, reservation: saved },
+  }))
+  await dialog(page).getByRole('button', { name: 'Xem đơn của tôi' }).click()
+  const detail = page.getByRole('region', { name: 'Chi tiết đơn đặt pin' })
+  await expect(detail).toContainText(ORDER_UUID)
+  await expect(detail).toContainText('ACTIVE')
 })
 
 test('AE-10 / AE-13 reports changed stock accurately and offers nearest eligible station', async ({ page }) => {
