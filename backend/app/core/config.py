@@ -41,6 +41,9 @@ class Settings(BaseSettings):
 
     # --- Session ---
     session_secret: str = DEFAULT_SESSION_SECRET
+    demo_login_enabled: bool = True
+    session_ttl_minutes: PositiveInt = 480
+    cookie_secure: bool = False
 
     # --- LLM Provider (server-side only) ---
     llm_provider: str = ""          # e.g. "google", "openai", "mock"
