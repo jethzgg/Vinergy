@@ -17,6 +17,17 @@ const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
   window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true
 
+function decodeOrderId(hash) {
+  if (!hash.startsWith('#orders/')) return null
+  const raw = hash.slice(8)
+  if (!raw) return null
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
+  }
+}
+
 function FieldError({ message, id }) {
   if (!message) return null
   return (
@@ -78,7 +89,7 @@ export default function StationFinder({
   const sessionOwner = useRef(null)
   const [pageHash, setPageHash] = useState(() => window.location.hash)
   const ordersOpen = reservationApi && (pageHash === '#orders' || pageHash.startsWith('#orders/'))
-  const orderId = ordersOpen && pageHash.startsWith('#orders/') ? pageHash.slice(8) || null : null
+  const orderId = ordersOpen ? decodeOrderId(pageHash) : null
   const [reservationRequest, setReservationRequest] = useState(null)
   const [createdOrder, setCreatedOrder] = useState(null)
 

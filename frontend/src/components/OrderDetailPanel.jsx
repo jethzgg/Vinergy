@@ -29,7 +29,7 @@ export function OrderDetailPanel({ id, order, loading, error, notice, onRefresh,
         <div className="my-3"><OrderStatusBadge status={order.status} showCode /></div>
         <dl className="grid gap-4 rounded-lg border border-slate-200 p-3 text-sm sm:grid-cols-2">
           <div><dt>Trạm đổi pin</dt><dd className="font-semibold">{order.station.station_id} · {order.station.name}</dd>
-            <dd>{order.station.area_label}</dd>
+            {order.station.area_label && <dd>{order.station.area_label}</dd>}
             {order.station.coordinates && <dd className="num">{order.station.coordinates.lat}, {order.station.coordinates.lng}</dd>}
           </div>
           <div><dt>Nhóm pin và số lượng</dt><dd className="font-semibold">{order.family_code} · {order.quantity} pin</dd></div>

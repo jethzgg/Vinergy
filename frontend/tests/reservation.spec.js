@@ -444,3 +444,41 @@ test('truncated 201 JSON triggers UNKNOWN_OUTCOME and switching user on 401 crea
   await dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' }).click()
   await expect(dialog(page)).toContainText('Đơn đặt pin đã được tạo')
 })
+
+test('409 DRAFT_ALREADY_USED navigates to #orders via Xem Đơn của tôi', async ({ page }) => {
+  await page.route('**/api/v1/reservation-drafts', async (route) => {
+    await route.fulfill({ status: 201, json: { is_simulated: true, draft: sampleDraft() } })
+  })
+  await page.route('**/api/v1/reservations', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({
+        status: 409,
+        json: {
+          error: {
+            code: 'DRAFT_ALREADY_USED',
+            message: 'Bản nháp này đã được xác nhận tạo đơn trước đó.',
+            details: [],
+          },
+        },
+      })
+      return
+    }
+    await route.fulfill({
+      json: { is_simulated: true, query: { status: null }, total: 1, reservations: [sampleReservation()] },
+    })
+  })
+
+  await page.goto('/')
+  await card(page, 'ST-01').click()
+  await dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ }).click()
+  await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+
+  await expect(dialog(page).getByRole('alert')).toContainText('Bản nháp này đã được sử dụng')
+  await dialog(page).getByRole('button', { name: 'Xem Đơn của tôi' }).click()
+
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/#orders$/)
+  const ordersRegion = page.getByRole('region', { name: 'Đơn của tôi' })
+  await expect(ordersRegion).toBeVisible()
+  await expect(ordersRegion).toContainText(ORDER_UUID)
+})
