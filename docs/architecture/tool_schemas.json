@@ -1,7 +1,7 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "api_version": "v1",
-  "description": "Sprint 1 LLM tool calling schemas and canonical JSON result schemas for Vinergy (Task 1.1.2 / 1.3.2 spike). Backed by the shared Station Service.",
+  "description": "Sprint 1-3 LLM tool calling schemas and canonical JSON result schemas for Vinergy (Tasks 1.1.2 / 1.3.2 / 3.1.1). Backed by the shared Station and Reservation Services.",
   "provider_notes": "Parameter schemas follow JSON Schema Draft 2020-12 as the canonical contract (AD-06). Provider-specific adapters wrap these declarations into SDK formats (e.g. functionDeclarations or type='function') and may strip keywords unsupported by a provider SDK (such as default or exclusiveMinimum), while the server tool adapter always enforces all constraints.",
   "tools": [
     {
@@ -57,6 +57,47 @@
           }
         }
       }
+    },
+    {
+      "name": "prepare_reservation_draft",
+      "description": "Create a user-bound, immutable, non-stock-holding reservation draft for exactly one compatible swap battery (BR-05, BR-06, D-01, D-03). Never holds stock and never confirms an order; the user must explicitly confirm the draft in the UI. Provide either station_id OR use_nearest=true (mutually exclusive). Coordinates and user identity are injected server-side from trusted session/context; NEVER pass lat, lng, user_id, owner, or demo_user.",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["quantity"],
+        "oneOf": [
+          { "required": ["station_id"] },
+          { "required": ["use_nearest"] }
+        ],
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "pattern": "^[A-Z0-9-]{1,32}$",
+            "description": "Specific swapping station ID to prepare a draft for (e.g. ST-01). Mutually exclusive with use_nearest."
+          },
+          "use_nearest": {
+            "type": "boolean",
+            "const": true,
+            "description": "Set to true to select the nearest eligible OPEN swapping station around the user's app location without widening radius_km. Mutually exclusive with station_id."
+          },
+          "family_code": {
+            "type": "string",
+            "enum": ["FAM_A", "FAM_B"],
+            "description": "Optional override when the user explicitly states FAM_A or FAM_B in the conversation. Omit to use context.family_code. Never infer from real-world vehicle brands."
+          },
+          "quantity": {
+            "type": "integer",
+            "const": 1,
+            "description": "Fixed quantity of batteries to reserve. Must always be integer 1 (BR-05)."
+          },
+          "radius_km": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Optional maximum straight-line distance in km (only valid when use_nearest is true). Never widened silently."
+          }
+        }
+      }
     }
   ],
   "result_schemas": {
@@ -99,7 +140,10 @@
           "DUPLICATE_PARAM",
           "UNKNOWN_PARAM",
           "UNKNOWN_FIELD",
-          "MISSING_PAIR"
+          "MISSING_PAIR",
+          "MUST_BE_ONE",
+          "ONE_OF_REQUIRED",
+          "MUTUALLY_EXCLUSIVE"
         ]
       },
       "ErrorDetail": {
@@ -131,6 +175,14 @@
                   "CSRF_INVALID",
                   "STATION_NOT_FOUND",
                   "ROUTE_NOT_FOUND",
+                  "STATION_NOT_ELIGIBLE",
+                  "NO_ELIGIBLE_STATION",
+                  "DRAFT_NOT_FOUND",
+                  "DRAFT_STALE",
+                  "DRAFT_ALREADY_USED",
+                  "IDEMPOTENCY_KEY_REUSED",
+                  "REQUEST_IN_PROGRESS",
+                  "RESERVATION_NOT_FOUND",
                   "UNSUPPORTED_MEDIA_TYPE",
                   "RATE_LIMITED",
                   "INTERNAL_ERROR",
@@ -266,6 +318,127 @@
           "station": { "$ref": "#/$defs/Station" }
         }
       },
+      "ReservationDraftStation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "station_id",
+          "name",
+          "area_label",
+          "coordinates",
+          "distance_km",
+          "distance_display"
+        ],
+        "properties": {
+          "station_id": { "type": "string", "pattern": "^[A-Z0-9-]{1,32}$" },
+          "name": { "type": "string", "minLength": 1 },
+          "area_label": { "type": "string", "minLength": 1 },
+          "coordinates": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lat", "lng"],
+            "properties": {
+              "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+              "lng": { "type": "number", "minimum": -180, "maximum": 180 }
+            }
+          },
+          "distance_km": { "type": ["number", "null"], "minimum": 0 },
+          "distance_display": { "type": ["string", "null"], "pattern": "^\\d+\\.\\d km$" }
+        }
+      },
+      "ReservationDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "draft_id",
+          "status",
+          "station",
+          "family_code",
+          "quantity",
+          "available_batteries",
+          "hold_minutes",
+          "created_at",
+          "expires_at",
+          "reservation_id"
+        ],
+        "properties": {
+          "draft_id": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["OPEN", "USED", "EXPIRED"] },
+          "station": { "$ref": "#/$defs/ReservationDraftStation" },
+          "family_code": { "$ref": "#/$defs/FamilyCode" },
+          "quantity": { "type": "integer", "const": 1 },
+          "available_batteries": { "type": ["integer", "null"], "minimum": 0 },
+          "hold_minutes": { "type": "integer", "minimum": 1 },
+          "created_at": { "type": "string", "format": "date-time" },
+          "expires_at": { "type": "string", "format": "date-time" },
+          "reservation_id": { "type": ["string", "null"], "format": "uuid" }
+        }
+      },
+      "ReservationDraftData": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["is_simulated", "draft"],
+        "properties": {
+          "is_simulated": { "const": true },
+          "draft": { "$ref": "#/$defs/ReservationDraft" }
+        }
+      },
+      "ReservationStation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["station_id", "name", "area_label", "coordinates"],
+        "properties": {
+          "station_id": { "type": "string", "pattern": "^[A-Z0-9-]{1,32}$" },
+          "name": { "type": "string", "minLength": 1 },
+          "area_label": { "type": "string", "minLength": 1 },
+          "coordinates": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lat", "lng"],
+            "properties": {
+              "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+              "lng": { "type": "number", "minimum": -180, "maximum": 180 }
+            }
+          }
+        }
+      },
+      "Reservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reservation_id",
+          "status",
+          "draft_id",
+          "station",
+          "family_code",
+          "quantity",
+          "created_at",
+          "expires_at",
+          "cancelled_at",
+          "expired_at"
+        ],
+        "properties": {
+          "reservation_id": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["ACTIVE", "CANCELLED", "EXPIRED"] },
+          "draft_id": { "type": "string", "format": "uuid" },
+          "station": { "$ref": "#/$defs/ReservationStation" },
+          "family_code": { "$ref": "#/$defs/FamilyCode" },
+          "quantity": { "type": "integer", "const": 1 },
+          "created_at": { "type": "string", "format": "date-time" },
+          "expires_at": { "type": "string", "format": "date-time" },
+          "cancelled_at": { "type": ["string", "null"], "format": "date-time" },
+          "expired_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "ReservationData": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["is_simulated", "reservation"],
+        "properties": {
+          "is_simulated": { "const": true },
+          "reservation": { "$ref": "#/$defs/Reservation" }
+        }
+      },
       "ToolError": {
         "type": "object",
         "additionalProperties": false,
@@ -277,7 +450,14 @@
               "INVALID_INPUT",
               "LOCATION_REQUIRED",
               "FAMILY_REQUIRED",
+              "SESSION_REQUIRED",
+              "SESSION_EXPIRED",
               "STATION_NOT_FOUND",
+              "STATION_NOT_ELIGIBLE",
+              "NO_ELIGIBLE_STATION",
+              "DRAFT_NOT_FOUND",
+              "DRAFT_STALE",
+              "DRAFT_ALREADY_USED",
               "TOOL_NOT_ALLOWED",
               "INTERNAL_ERROR"
             ]
@@ -300,7 +480,8 @@
               "data": {
                 "oneOf": [
                   { "$ref": "#/$defs/SearchStationsData" },
-                  { "$ref": "#/$defs/StationDetailData" }
+                  { "$ref": "#/$defs/StationDetailData" },
+                  { "$ref": "#/$defs/ReservationDraftData" }
                 ]
               }
             }
@@ -348,12 +529,13 @@
                   "additionalProperties": false,
                   "required": ["tool", "ok", "data"],
                   "properties": {
-                    "tool": { "type": "string", "enum": ["search_stations", "get_station_detail"] },
+                    "tool": { "type": "string", "enum": ["search_stations", "get_station_detail", "prepare_reservation_draft"] },
                     "ok": { "const": true },
                     "data": {
                       "oneOf": [
                         { "$ref": "#/$defs/SearchStationsData" },
-                        { "$ref": "#/$defs/StationDetailData" }
+                        { "$ref": "#/$defs/StationDetailData" },
+                        { "$ref": "#/$defs/ReservationDraftData" }
                       ]
                     }
                   }

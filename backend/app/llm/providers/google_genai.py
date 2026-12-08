@@ -26,10 +26,10 @@ def _strip_unsupported_keywords(schema: dict) -> dict:
     """Remove JSON Schema keywords unsupported by the Gemini SDK.
 
     The canonical tool_schemas.json uses Draft 2020-12 keywords like
-    `$schema`, `default`, `exclusiveMinimum`, and `additionalProperties`.
-    The Gemini SDK does not support all of these.
+    `$schema`, `default`, `exclusiveMinimum`, `additionalProperties`, `oneOf`,
+    and `const`. The Gemini SDK does not support all of these.
     """
-    unsupported = {"$schema", "default", "exclusiveMinimum", "additionalProperties"}
+    unsupported = {"$schema", "default", "exclusiveMinimum", "additionalProperties", "oneOf", "const"}
     cleaned: dict[str, Any] = {}
     for key, value in schema.items():
         if key in unsupported:
