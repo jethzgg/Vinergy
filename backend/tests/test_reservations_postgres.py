@@ -623,10 +623,20 @@ def test_replay_reaching_hold_expiry_while_queued_expires_once(svc, url, clock):
     """A retry that waits across the hold deadline (08:15) reports EXPIRED and returns the battery."""
     d = draft(svc)
     status, reservation = svc.confirm("USER-A", confirm_req(d, KEY_A1))
+    rid = reservation["reservation_id"]
     assert (status, stock(url)) == (201, 5)
-    got = run_behind_stock_lock(url, clock, svc.confirm, ("USER-A", confirm_req(d, KEY_A1)),
-                                wait_from=T0 + 15 * MIN - timedelta(seconds=1), release_at=T0 + 15 * MIN)
-    assert got == (200, reservation["reservation_id"])
+    result = {}
+    with psycopg.connect(url, autocommit=True) as holder, holder.transaction():
+        holder.execute("SELECT 1 FROM reservation WHERE reservation_id = %s FOR UPDATE", (rid,)).fetchall()
+        clock.now = T0 + 15 * MIN - timedelta(seconds=1)
+        worker = threading.Thread(
+            target=lambda: result.setdefault("r", outcome(svc.confirm, "USER-A", confirm_req(d, KEY_A1)))
+        )
+        worker.start()
+        wait_until_blocked(url)
+        clock.now = T0 + 15 * MIN
+    worker.join(timeout=30)
+    assert result["r"] == (200, rid)
     assert scalar(url, "SELECT status FROM reservation") == "EXPIRED"
     assert stock(url) == 6
 
