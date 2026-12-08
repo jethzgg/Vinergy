@@ -158,8 +158,7 @@ def _unknown_fields(issues: _Issues, body: dict, allowed: tuple) -> None:
 
 
 def _unknown_params(issues: _Issues, query_names) -> None:
-    """None of the reservation endpoints declares a query parameter (§3.4, §1.2): every one is
-    UNKNOWN_PARAM, so `?owner=USER-B` fails before anything is written. Listed last, once each."""
+    """Reject undeclared query parameters, listed last and once each."""
     for name in dict.fromkeys(query_names):
         issues.add(name, "UNKNOWN_PARAM", f"Tham số {name} không được hỗ trợ.")
 
@@ -247,3 +246,37 @@ def parse_draft_id(draft_id: str, query_names=()) -> str:
     _unknown_params(issues, query_names)
     issues.raise_if_any()
     return draft_id
+
+
+def parse_reservation_id(reservation_id: str, query_names=()) -> str:
+    issues = _Issues()
+    if not UUID_RE.fullmatch(reservation_id):
+        issues.add("reservation_id", "INVALID_FORMAT", "reservation_id phải là UUID chữ thường.")
+    _unknown_params(issues, query_names)
+    issues.raise_if_any()
+    return reservation_id
+
+
+def parse_cancel_request(reservation_id: str, body: dict, query_names=()) -> str:
+    """POST /api/v1/reservations/{reservation_id}/cancel: path, unknown body fields, unknown query params."""
+    issues = _Issues()
+    if not UUID_RE.fullmatch(reservation_id):
+        issues.add("reservation_id", "INVALID_FORMAT", "reservation_id phải là UUID chữ thường.")
+    _unknown_fields(issues, body, ())
+    _unknown_params(issues, query_names)
+    issues.raise_if_any()
+    return reservation_id
+
+
+def parse_reservation_list_query(items: list[tuple[str, str]]) -> Optional[str]:
+    issues = _Issues()
+    values = [value for name, value in items if name == "status"]
+    if len(values) > 1:
+        issues.add("status", "DUPLICATE_PARAM", "status chỉ được xuất hiện một lần.")
+    elif values and not values[0]:
+        issues.add("status", "EMPTY", "status không được để trống.")
+    elif values and values[0] not in ("ACTIVE", "CANCELLED", "EXPIRED"):
+        issues.add("status", "NOT_IN_ENUM", "status không hợp lệ.")
+    _unknown_params(issues, (name for name, _ in items if name != "status"))
+    issues.raise_if_any()
+    return values[0] if values else None

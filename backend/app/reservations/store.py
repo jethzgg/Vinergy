@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Callable, Optional
 
 from app.stations.domain import Station
 from app.stations.repository import SqlStationRepository
@@ -142,52 +142,16 @@ def insert_reservation(conn, reservation_id: str, draft_id: str, created_at: dat
     )
 
 
-def lock_reservation_rows(conn, reservation_id: str) -> None:
-    """Replay path: lock what expire_if_due may change in the SAME order as cancel and expiry
-    (Reservation_Design §6.4): the order first, then its stock row. Taking stock first would
-    let a replay and a cancel of one order each hold what the other waits for (deadlock).
-    The caller reads `now` only after this returns."""
-    station_id, family_code = conn.execute(
-        "SELECT d.station_id, d.family_code FROM reservation r JOIN reservation_draft d ON d.draft_id = r.draft_id"
-        " WHERE r.reservation_id = %s FOR UPDATE OF r",
-        (reservation_id,),
-    ).fetchone()
-    conn.execute(
-        "SELECT 1 FROM station_battery_stock WHERE station_id = %s AND family_code = %s FOR UPDATE",
-        (station_id, family_code),
-    ).fetchall()
+_RESERVATION_SELECT = (
+    "SELECT r.reservation_id, r.status, r.draft_id, d.station_id, s.name, s.area_label, s.lat, s.lng,"
+    "       d.family_code, d.quantity, r.created_at, r.expires_at, r.cancelled_at, r.expired_at"
+    "  FROM reservation r"
+    "  JOIN reservation_draft d ON d.draft_id = r.draft_id"
+    "  JOIN station s ON s.station_id = d.station_id"
+)
 
 
-def expire_if_due(conn, reservation_id: str, now: datetime) -> bool:
-    """BR-09 reconciliation used on replay: ACTIVE and due -> EXPIRED, release the battery once.
-
-    One statement, conditional on status = 'ACTIVE', so it is safe against concurrent
-    cancel/expiry (Reservation_Design §6.4). 2.2.5 (M6) owns the shared release routine;
-    replace this with it once available.
-    """
-    cur = conn.execute(
-        "WITH e AS (UPDATE reservation SET status = 'EXPIRED', expired_at = %s"
-        "            WHERE reservation_id = %s AND status = 'ACTIVE' AND %s >= expires_at"
-        "        RETURNING draft_id)"
-        " UPDATE station_battery_stock s SET available_batteries = s.available_batteries + 1"
-        "   FROM e JOIN reservation_draft d ON d.draft_id = e.draft_id"
-        "  WHERE s.station_id = d.station_id AND s.family_code = d.family_code",
-        (now, reservation_id, now),
-    )
-    return cur.rowcount == 1
-
-
-def reservation_view(conn, reservation_id: str) -> dict:
-    """The `reservation` object of api_contracts §6.6."""
-    row = conn.execute(
-        "SELECT r.reservation_id, r.status, r.draft_id, d.station_id, s.name, s.area_label, s.lat, s.lng,"
-        "       d.family_code, d.quantity, r.created_at, r.expires_at, r.cancelled_at, r.expired_at"
-        "  FROM reservation r"
-        "  JOIN reservation_draft d ON d.draft_id = r.draft_id"
-        "  JOIN station s ON s.station_id = d.station_id"
-        " WHERE r.reservation_id = %s",
-        (reservation_id,),
-    ).fetchone()
+def _reservation_from_row(row: tuple) -> dict:
     (rid, status, draft_id, station_id, name, area, lat, lng,
      family, quantity, created_at, expires_at, cancelled_at, expired_at) = row
     return {
@@ -207,3 +171,94 @@ def reservation_view(conn, reservation_id: str) -> dict:
         "cancelled_at": iso(cancelled_at),
         "expired_at": iso(expired_at),
     }
+
+
+def reservation_view(conn, reservation_id: str) -> dict:
+    """The `reservation` object of api_contracts §6.6."""
+    row = conn.execute(f"{_RESERVATION_SELECT} WHERE r.reservation_id = %s", (reservation_id,)).fetchone()
+    return _reservation_from_row(row)
+
+
+def reservation_views(conn, reservation_ids: list[str], user_id: str, status: Optional[str] = None) -> list[dict]:
+    """Fetch filtered, sorted reservation objects for a user in one query."""
+    if not reservation_ids:
+        return []
+    rows = conn.execute(
+        f"{_RESERVATION_SELECT}"
+        " WHERE r.reservation_id = ANY(%s::uuid[]) AND d.user_id = %s AND (%s::text IS NULL OR r.status = %s)"
+        " ORDER BY r.created_at DESC, r.reservation_id ASC",
+        (reservation_ids, user_id, status, status),
+    ).fetchall()
+    return [_reservation_from_row(row) for row in rows]
+
+
+def lock_lifecycle_rows(
+    conn,
+    reservation_ids: list[str],
+    *,
+    user_id: Optional[str] = None,
+    clock: Optional[Callable[[], datetime]] = None,
+    due_out: Optional[list[str]] = None,
+) -> list[str]:
+    """Lock reservations first and distinct stock rows second in deterministic order.
+
+    When `clock` is provided (read/replay/sweep paths), only stock rows for ACTIVE
+    reservations already due at `clock()` (read after locking `r`) are locked, and
+    their IDs are appended to `due_out` if provided.
+    """
+    if not reservation_ids:
+        return []
+    rows = conn.execute(
+        "SELECT r.reservation_id, r.status, r.expires_at, d.station_id, d.family_code"
+        " FROM reservation r JOIN reservation_draft d ON d.draft_id = r.draft_id"
+        " WHERE r.reservation_id = ANY(%s::uuid[]) AND (%s::text IS NULL OR d.user_id = %s)"
+        " ORDER BY r.reservation_id FOR UPDATE OF r",
+        (reservation_ids, user_id, user_id),
+    ).fetchall()
+    if clock is None:
+        stock_pairs = sorted({(r[3], r[4]) for r in rows if r[1] == "ACTIVE"})
+    else:
+        now = clock()
+        due_rows = [r for r in rows if r[1] == "ACTIVE" and r[2] <= now]
+        stock_pairs = sorted({(r[3], r[4]) for r in due_rows})
+        if due_out is not None:
+            due_out.extend(str(r[0]) for r in due_rows)
+    for station_id, family_code in stock_pairs:
+        if not conn.execute(
+            "SELECT 1 FROM station_battery_stock WHERE station_id = %s AND family_code = %s FOR UPDATE",
+            (station_id, family_code),
+        ).fetchone():
+            raise RuntimeError('Active reservation has no stock row')
+    return [str(r[0]) for r in rows]
+
+
+def transition_and_release(conn, reservation_ids: list[str], now: datetime, *, cancel: bool = False) -> int:
+    """Transition previously locked rows and restore stock within the caller transaction."""
+    if not reservation_ids:
+        return 0
+    rows = conn.execute(
+        "UPDATE reservation SET status = CASE WHEN expires_at <= %s THEN 'EXPIRED' ELSE 'CANCELLED' END,"
+        " expired_at = CASE WHEN expires_at <= %s THEN %s ELSE NULL END,"
+        " cancelled_at = CASE WHEN expires_at > %s THEN %s ELSE NULL END"
+        " WHERE reservation_id = ANY(%s::uuid[]) AND status = 'ACTIVE' AND (expires_at <= %s OR %s)"
+        " RETURNING draft_id",
+        (now, now, now, now, now, reservation_ids, now, cancel),
+    ).fetchall()
+    if not rows:
+        return 0
+    groups = conn.execute(
+        "SELECT station_id, family_code, count(*) FROM reservation_draft"
+        " WHERE draft_id = ANY(%s::uuid[]) GROUP BY station_id, family_code ORDER BY station_id, family_code",
+        ([str(row[0]) for row in rows],),
+    ).fetchall()
+    if sum(row[2] for row in groups) != len(rows):
+        raise RuntimeError('Reservation draft missing during stock release')
+    for station_id, family_code, count in groups:
+        cur = conn.execute(
+            "UPDATE station_battery_stock SET available_batteries = available_batteries + %s"
+            " WHERE station_id = %s AND family_code = %s",
+            (count, station_id, family_code),
+        )
+        if cur.rowcount != 1:
+            raise RuntimeError('Stock missing during release')
+    return len(rows)

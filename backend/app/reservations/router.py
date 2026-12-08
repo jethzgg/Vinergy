@@ -22,10 +22,13 @@ from app.errors import ApiError, JsonUtf8Response, error_response
 from app.reservations.service import ReservationService
 from app.reservations.validation import (
     check_content_type,
+    parse_cancel_request,
     parse_confirm_request,
     parse_draft_id,
     parse_draft_request,
     parse_json_object,
+    parse_reservation_id,
+    parse_reservation_list_query,
 )
 
 NO_STORE = {"Cache-Control": "no-store"}
@@ -115,3 +118,34 @@ async def confirm_reservation(request: Request) -> JsonUtf8Response:
     else:
         headers["Idempotent-Replayed"] = "true"
     return JsonUtf8Response({"is_simulated": True, "reservation": reservation}, status_code=status, headers=headers)
+
+
+@router.get("/reservations", response_class=JsonUtf8Response)
+async def list_reservations(request: Request) -> JsonUtf8Response:
+    service = _service(request)
+    user_id, _ = await _session(request, service)
+    status = parse_reservation_list_query(list(request.query_params.multi_items()))
+    result = await run_in_threadpool(service.list_reservations, user_id, status)
+    return JsonUtf8Response(result)
+
+
+@router.get("/reservations/{reservation_id}", response_class=JsonUtf8Response)
+async def get_reservation(reservation_id: str, request: Request) -> JsonUtf8Response:
+    service = _service(request)
+    user_id, _ = await _session(request, service)
+    reservation_id = parse_reservation_id(reservation_id, request.query_params.keys())
+    result = await run_in_threadpool(service.get_reservation, user_id, reservation_id)
+    return JsonUtf8Response({"is_simulated": True, "reservation": result})
+
+
+@router.post("/reservations/{reservation_id}/cancel", response_class=JsonUtf8Response)
+async def cancel_reservation(reservation_id: str, request: Request) -> JsonUtf8Response:
+    service = _service(request)
+    user_id, sid = await _session(request, service)
+    raw = await request.body()
+    check_content_type(request.headers.get("content-type"), has_body=bool(raw))
+    service.check_csrf(sid, request.headers.get(demo_session.CSRF_HEADER))
+    body = parse_json_object(raw) if raw else {}
+    reservation_id = parse_cancel_request(reservation_id, body, request.query_params.keys())
+    result = await run_in_threadpool(service.cancel, user_id, reservation_id)
+    return JsonUtf8Response({"is_simulated": True, "reservation": result})

@@ -8,6 +8,7 @@ order together with its idempotency key; every rejection rolls back (BR-07, BR-0
 from __future__ import annotations
 
 import uuid
+import logging
 from datetime import datetime
 from typing import Callable, Optional
 
@@ -21,6 +22,8 @@ from app.reservations.validation import ConfirmRequest, DraftRequest
 from app.stations.domain import Station, booking_eligibility
 from app.stations.service import StationService
 from app.stations.validation import SearchQuery
+
+EXPIRY_LOGGER = logging.getLogger("vinergy.expiry")
 
 
 def station_not_eligible(reason: str) -> ApiError:
@@ -206,8 +209,10 @@ class ReservationService:
                         "IDEMPOTENCY_KEY_REUSED",
                         "Khóa chống xử lý trùng đã được dùng cho một yêu cầu khác.",
                     )
-                store.lock_reservation_rows(conn, reservation_id)
-                store.expire_if_due(conn, reservation_id, self.clock())  # read after the locks
+                due_ids: list[str] = []
+                store.lock_lifecycle_rows(conn, [reservation_id], clock=self.clock, due_out=due_ids)
+                if due_ids:
+                    store.transition_and_release(conn, due_ids, self.clock())  # read after the locks
                 return 200, store.reservation_view(conn, reservation_id)
 
             # (3) The caller's own draft, locked.
@@ -256,3 +261,97 @@ class ReservationService:
             store.insert_reservation(conn, reservation_id, req.draft_id, now, now + self.settings.hold)
             store.insert_idempotency(conn, user_id, req.idempotency_key, request_hash, reservation_id, now)
             return 201, store.reservation_view(conn, reservation_id)
+
+    def _owned_lifecycle(self, user_id: str, reservation_id: str, *, cancel: bool = False) -> dict:
+        with self._connect() as conn, conn.transaction():
+            if cancel:
+                ids = store.lock_lifecycle_rows(conn, [reservation_id], user_id=user_id)
+                if not ids:
+                    raise ApiError(404, "RESERVATION_NOT_FOUND", "Không tìm thấy đơn đặt pin.")
+                store.transition_and_release(conn, ids, self.clock(), cancel=True)
+            else:
+                due_ids: list[str] = []
+                ids = store.lock_lifecycle_rows(conn, [reservation_id], user_id=user_id, clock=self.clock, due_out=due_ids)
+                if not ids:
+                    raise ApiError(404, "RESERVATION_NOT_FOUND", "Không tìm thấy đơn đặt pin.")
+                if due_ids:
+                    store.transition_and_release(conn, due_ids, self.clock())
+            return store.reservation_view(conn, reservation_id)
+
+    def cancel(self, user_id: str, reservation_id: str) -> dict:
+        return self._owned_lifecycle(user_id, reservation_id, cancel=True)
+
+    def get_reservation(self, user_id: str, reservation_id: str) -> dict:
+        return self._owned_lifecycle(user_id, reservation_id)
+
+    def list_reservations(self, user_id: str, status: Optional[str] = None) -> dict:
+        with self._connect() as conn, conn.transaction():
+            rows = conn.execute(
+                "SELECT r.reservation_id, r.status FROM reservation r"
+                " JOIN reservation_draft d ON d.draft_id = r.draft_id WHERE d.user_id = %s",
+                (user_id,),
+            ).fetchall()
+            if not rows:
+                return {"is_simulated": True, "query": {"status": status}, "total": 0, "reservations": []}
+            all_ids = [str(r[0]) for r in rows]
+            active_ids = [str(r[0]) for r in rows if r[1] == "ACTIVE"]
+            if active_ids:
+                due_ids: list[str] = []
+                store.lock_lifecycle_rows(conn, active_ids, user_id=user_id, clock=self.clock, due_out=due_ids)
+                if due_ids:
+                    store.transition_and_release(conn, due_ids, self.clock())
+            reservations = store.reservation_views(conn, all_ids, user_id, status)
+            return {"is_simulated": True, "query": {"status": status}, "total": len(reservations), "reservations": reservations}
+
+    def expire_due(self) -> Optional[int]:
+        total_count = 0
+        oldest_expiry = None
+        last_lock_err = None
+        with self._connect() as conn, conn.transaction():
+            locked = conn.execute("SELECT pg_try_advisory_xact_lock(hashtextextended('EXPIRY_WORKER', 0))").fetchone()[0]
+            if not locked:
+                return None
+            # A stalled lock must not prevent all later sweeps or shutdown indefinitely.
+            store.set_lock_timeout(conn, self.settings.expiry_lock_timeout_ms)
+            # Lock due reservations in global reservation_id order without waiting on active requests;
+            # skipping locked rows avoids any lock-order cycle with list_reservations/cancel.
+            candidates = conn.execute(
+                "SELECT r.reservation_id, d.station_id, d.family_code, r.expires_at"
+                " FROM reservation r JOIN reservation_draft d ON d.draft_id = r.draft_id"
+                " WHERE r.status = 'ACTIVE' AND r.expires_at <= %s"
+                " ORDER BY r.reservation_id FOR UPDATE OF r SKIP LOCKED",
+                (self.clock(),),
+            ).fetchall()
+            grouped: dict[tuple[str, str], list[tuple[str, datetime]]] = {}
+            for rid, station_id, family_code, expires_at in candidates:
+                grouped.setdefault((station_id, family_code), []).append((str(rid), expires_at))
+            for station_id, family_code in sorted(grouped):
+                items = grouped[(station_id, family_code)]
+                group_ids = [rid for rid, _ in items]
+                try:
+                    with conn.transaction():
+                        if not conn.execute(
+                            "SELECT 1 FROM station_battery_stock WHERE station_id = %s AND family_code = %s FOR UPDATE",
+                            (station_id, family_code),
+                        ).fetchone():
+                            raise RuntimeError("Active reservation has no stock row")
+                        count = store.transition_and_release(conn, group_ids, self.clock())
+                except psycopg.errors.LockNotAvailable as exc:
+                    last_lock_err = exc
+                    continue
+                if count:
+                    total_count += count
+                    group_oldest = min(exp for _, exp in items)
+                    oldest_expiry = group_oldest if oldest_expiry is None else min(oldest_expiry, group_oldest)
+        if last_lock_err is not None and total_count == 0:
+            raise last_lock_err
+        if last_lock_err is not None:
+            EXPIRY_LOGGER.warning("Expiry sweep deferred some station/family groups due to lock timeout")
+        # The transaction has committed; do not report a release on rollback.
+        if total_count and oldest_expiry is not None:
+            delay = max(0.0, (self.clock() - oldest_expiry).total_seconds())
+            if delay > self.settings.expiry_max_release_delay_seconds:
+                EXPIRY_LOGGER.warning("Expiry release delay %.3fs exceeded target %ss", delay, self.settings.expiry_max_release_delay_seconds)
+            else:
+                EXPIRY_LOGGER.info("Expiry release delay %.3fs (target %ss)", delay, self.settings.expiry_max_release_delay_seconds)
+        return total_count
