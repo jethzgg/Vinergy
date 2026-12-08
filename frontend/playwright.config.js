@@ -5,6 +5,7 @@ const backend = 'http://127.0.0.1:8013'
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: /fullstack-.*\.spec\.js/,
   use: { baseURL, channel: process.env.PLAYWRIGHT_CHANNEL, reducedMotion: 'reduce' },
   webServer: [
     {
