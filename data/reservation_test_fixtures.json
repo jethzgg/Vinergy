@@ -1,0 +1,455 @@
+{
+  "schema_version": "0.1",
+  "wbs": "2.3.1",
+  "owner": "M7 — Le Nguyen Truong Thanh",
+  "status": "READY_FOR_2_3_2",
+  "data_notice": "FICTIONAL_SIMULATED_DATA_FOR_ACADEMIC_DEMO_ONLY",
+  "base_seed": "data/seed_stations_v0.json",
+  "base_clock_utc": "2026-11-25T08:00:00Z",
+  "default_settings": {
+    "draft_ttl_minutes": 5,
+    "hold_minutes": 15,
+    "session_ttl_minutes": 480,
+    "expiry_sweep_interval_seconds": 30,
+    "expiry_max_release_delay_seconds": 60,
+    "idempotency_lock_timeout_ms": 5000,
+    "max_active_reservations_per_user": 0,
+    "demo_users": ["USER-A", "USER-B"]
+  },
+  "last_battery": [
+    {
+      "id": "FIX-LB-01",
+      "ae": "AE-13",
+      "description": "Two authenticated users hold drafts for ST-01/FAM_A after stock is reduced to 1 and confirm concurrently with distinct idempotency keys.",
+      "station_id": "ST-01",
+      "family_code": "FAM_A",
+      "seed_stock": 6,
+      "override_stock": 1,
+      "contenders": [
+        { "user_id": "USER-A", "idempotency_key": "qa-231-lb01-user-a-0001" },
+        { "user_id": "USER-B", "idempotency_key": "qa-231-lb01-user-b-0001" }
+      ],
+      "expected": {
+        "success_count": 1,
+        "failure_count": 1,
+        "failure_http_status": 409,
+        "failure_code": "STATION_NOT_ELIGIBLE",
+        "failure_reason": "OUT_OF_STOCK",
+        "final_stock": 0,
+        "reservation_count": 1
+      }
+    },
+    {
+      "id": "FIX-LB-02",
+      "ae": "AE-13",
+      "description": "Six contenders compete concurrently for ST-01/FAM_A when override stock is 2.",
+      "station_id": "ST-01",
+      "family_code": "FAM_A",
+      "seed_stock": 6,
+      "override_stock": 2,
+      "contenders": [
+        { "user_id": "USER-A", "idempotency_key": "qa-231-lb02-user-a-0001" },
+        { "user_id": "USER-B", "idempotency_key": "qa-231-lb02-user-b-0001" },
+        { "user_id": "USER-C", "idempotency_key": "qa-231-lb02-user-c-0001" },
+        { "user_id": "USER-D", "idempotency_key": "qa-231-lb02-user-d-0001" },
+        { "user_id": "USER-E", "idempotency_key": "qa-231-lb02-user-e-0001" },
+        { "user_id": "USER-F", "idempotency_key": "qa-231-lb02-user-f-0001" }
+      ],
+      "expected": {
+        "success_count": 2,
+        "failure_count": 4,
+        "failure_http_status": 409,
+        "failure_code": "STATION_NOT_ELIGIBLE",
+        "failure_reason": "OUT_OF_STOCK",
+        "final_stock": 0,
+        "reservation_count": 2
+      }
+    },
+    {
+      "id": "FIX-LB-03",
+      "ae": "AE-13 / AE-15",
+      "description": "Last battery (1 -> 0) taken by winner, winner cancels before deadline (0 -> 1), loser creates a fresh draft and confirms (1 -> 0).",
+      "station_id": "ST-01",
+      "family_code": "FAM_A",
+      "seed_stock": 6,
+      "override_stock": 1,
+      "expected": {
+        "winner_after_confirm_stock": 0,
+        "after_cancel_stock": 1,
+        "after_rebook_stock": 0,
+        "total_reservations": 2,
+        "statuses": ["CANCELLED", "ACTIVE"]
+      }
+    }
+  ],
+  "charge_only_stations": [
+    {
+      "id": "FIX-CO-01",
+      "ae": "AE-03 / AE-10a",
+      "station_id": "ST-02",
+      "family_code": "FAM_A",
+      "services": ["CHARGING"],
+      "supported_families": ["FAM_A", "FAM_B"],
+      "charging_ports_in_seed": 5,
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "CHARGING_ONLY"
+    },
+    {
+      "id": "FIX-CO-02",
+      "ae": "AE-03",
+      "station_id": "ST-02",
+      "family_code": "FAM_B",
+      "services": ["CHARGING"],
+      "supported_families": ["FAM_A", "FAM_B"],
+      "charging_ports_in_seed": 4,
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "CHARGING_ONLY"
+    },
+    {
+      "id": "FIX-CO-03",
+      "ae": "AE-03",
+      "station_id": "ST-07",
+      "family_code": "FAM_B",
+      "services": ["CHARGING"],
+      "supported_families": ["FAM_B"],
+      "charging_ports_in_seed": 4,
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "CHARGING_ONLY"
+    },
+    {
+      "id": "FIX-CO-04",
+      "ae": "AE-03",
+      "station_id": "ST-17",
+      "family_code": "FAM_A",
+      "services": ["CHARGING"],
+      "supported_families": ["FAM_A"],
+      "charging_ports_in_seed": 4,
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "CHARGING_ONLY"
+    },
+    {
+      "id": "FIX-CO-05",
+      "ae": "AE-10a",
+      "description": "Draft created while ST-01 supports SWAPPING, then all swap stock rows are removed before confirm -> rejected as CHARGING_ONLY with zero DB mutation.",
+      "station_id": "ST-01",
+      "family_code": "FAM_A",
+      "stage": "CONFIRM_AFTER_STATION_MUTATION",
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "CHARGING_ONLY"
+    }
+  ],
+  "incompatible_families": [
+    {
+      "id": "FIX-IF-01",
+      "ae": "AE-02 / AE-10a",
+      "station_id": "ST-04",
+      "requested_family": "FAM_A",
+      "supported_families": ["FAM_B"],
+      "other_family_stock_in_seed": { "FAM_B": 5 },
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "UNSUPPORTED_FAMILY"
+    },
+    {
+      "id": "FIX-IF-02",
+      "ae": "AE-02",
+      "station_id": "ST-12",
+      "requested_family": "FAM_A",
+      "supported_families": ["FAM_B"],
+      "other_family_stock_in_seed": { "FAM_B": 7 },
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "UNSUPPORTED_FAMILY"
+    },
+    {
+      "id": "FIX-IF-03",
+      "ae": "AE-02",
+      "station_id": "ST-03",
+      "requested_family": "FAM_B",
+      "supported_families": ["FAM_A"],
+      "other_family_stock_in_seed": { "FAM_A": 8 },
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "UNSUPPORTED_FAMILY"
+    },
+    {
+      "id": "FIX-IF-04",
+      "ae": "AE-02",
+      "station_id": "ST-15",
+      "requested_family": "FAM_B",
+      "supported_families": ["FAM_A"],
+      "other_family_stock_in_seed": { "FAM_A": 4 },
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "UNSUPPORTED_FAMILY"
+    },
+    {
+      "id": "FIX-IF-05",
+      "ae": "AE-10a",
+      "description": "Draft created for ST-01/FAM_A, then FAM_A support is removed before confirm while FAM_B remains -> rejected as UNSUPPORTED_FAMILY.",
+      "station_id": "ST-01",
+      "requested_family": "FAM_A",
+      "stage": "CONFIRM_AFTER_STATION_MUTATION",
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "UNSUPPORTED_FAMILY"
+    }
+  ],
+  "station_ineligibility_and_nearest": [
+    {
+      "id": "FIX-ST-01",
+      "ae": "AE-10a",
+      "station_id": "ST-09",
+      "family_code": "FAM_A",
+      "opening_status": "CLOSED",
+      "stock_in_seed": 4,
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "STATION_CLOSED"
+    },
+    {
+      "id": "FIX-ST-02",
+      "ae": "AE-10a",
+      "station_id": "ST-13",
+      "family_code": "FAM_A",
+      "opening_status": "MAINTENANCE",
+      "stock_in_seed": 0,
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "STATION_MAINTENANCE"
+    },
+    {
+      "id": "FIX-ST-03",
+      "ae": "AE-10a",
+      "station_id": "ST-05",
+      "family_code": "FAM_A",
+      "opening_status": "OPEN",
+      "stock_in_seed": 0,
+      "expected_http_status": 409,
+      "expected_code": "STATION_NOT_ELIGIBLE",
+      "expected_reason": "OUT_OF_STOCK"
+    },
+    {
+      "id": "FIX-ST-04",
+      "ae": "AE-07 / §6.4",
+      "station_id": "ST-99",
+      "family_code": "FAM_A",
+      "expected_http_status": 404,
+      "expected_code": "STATION_NOT_FOUND",
+      "expected_reason": null
+    },
+    {
+      "id": "FIX-NR-01",
+      "ae": "AE-18",
+      "description": "Nearest eligible swap station for FAM_A from ST-05 coordinates skips ST-05 (0.0 km, 0 stock) and selects ST-03 (1.161907 km).",
+      "origin": { "lat": 21.0032, "lng": 105.856 },
+      "family_code": "FAM_A",
+      "radius_km": null,
+      "expected_http_status": 201,
+      "expected_station_id": "ST-03",
+      "expected_distance_km": 1.1619073809919698,
+      "expected_distance_display": "1.2 km"
+    },
+    {
+      "id": "FIX-NR-02",
+      "ae": "AE-18",
+      "description": "Nearest from ST-05 with radius_km=0.5 does not widen radius to ST-03 (1.16 km) and returns NO_ELIGIBLE_STATION.",
+      "origin": { "lat": 21.0032, "lng": 105.856 },
+      "family_code": "FAM_A",
+      "radius_km": 0.5,
+      "expected_http_status": 409,
+      "expected_code": "NO_ELIGIBLE_STATION"
+    },
+    {
+      "id": "FIX-NR-03",
+      "ae": "AE-18",
+      "description": "When all FAM_A swapping stock is 0, nearest from LOC-01 without radius returns 409 NO_ELIGIBLE_STATION while station search still returns compatible 0-stock stations.",
+      "origin": { "lat": 21.005, "lng": 105.8435 },
+      "family_code": "FAM_A",
+      "radius_km": null,
+      "expected_http_status": 409,
+      "expected_code": "NO_ELIGIBLE_STATION"
+    }
+  ],
+  "invalid_quantities": [
+    { "id": "FIX-QTY-01", "ae": "AE-08", "label": "missing", "present": false, "value": null, "expected_reason": "REQUIRED" },
+    { "id": "FIX-QTY-02", "ae": "AE-08", "label": "zero", "present": true, "value": 0, "expected_reason": "MUST_BE_ONE" },
+    { "id": "FIX-QTY-03", "ae": "AE-08", "label": "negative", "present": true, "value": -1, "expected_reason": "MUST_BE_ONE" },
+    { "id": "FIX-QTY-04", "ae": "AE-08", "label": "two", "present": true, "value": 2, "expected_reason": "MUST_BE_ONE" },
+    { "id": "FIX-QTY-05", "ae": "AE-08", "label": "float_1_5", "present": true, "value": 1.5, "expected_reason": "MUST_BE_ONE" },
+    { "id": "FIX-QTY-06", "ae": "AE-08", "label": "float_1_0", "present": true, "value": 1.0, "expected_reason": "MUST_BE_ONE" },
+    { "id": "FIX-QTY-07", "ae": "AE-08", "label": "string_1", "present": true, "value": "1", "expected_reason": "NOT_A_NUMBER" },
+    { "id": "FIX-QTY-08", "ae": "AE-08", "label": "bool_true", "present": true, "value": true, "expected_reason": "NOT_A_NUMBER" },
+    { "id": "FIX-QTY-09", "ae": "AE-08", "label": "array", "present": true, "value": [1], "expected_reason": "NOT_A_NUMBER" },
+    { "id": "FIX-QTY-10", "ae": "AE-08", "label": "null", "present": true, "value": null, "expected_reason": "NOT_A_NUMBER" }
+  ],
+  "invalid_users_and_sessions": {
+    "invalid_demo_user_requests": [
+      { "id": "FIX-USR-01", "body": {}, "query": [], "expected_reason": "REQUIRED" },
+      { "id": "FIX-USR-02", "body": { "demo_user": "USER-C" }, "query": [], "expected_reason": "NOT_IN_ENUM" },
+      { "id": "FIX-USR-03", "body": { "demo_user": "" }, "query": [], "expected_reason": "NOT_IN_ENUM" },
+      { "id": "FIX-USR-04", "body": { "demo_user": 123 }, "query": [], "expected_reason": "INVALID_FORMAT" },
+      { "id": "FIX-USR-05", "body": { "demo_user": true }, "query": [], "expected_reason": "INVALID_FORMAT" },
+      { "id": "FIX-USR-06", "body": { "demo_user": null }, "query": [], "expected_reason": "INVALID_FORMAT" },
+      { "id": "FIX-USR-07", "body": { "demo_user": "USER-A", "owner": "USER-B" }, "query": [], "expected_reason": "UNKNOWN_FIELD" },
+      { "id": "FIX-USR-08", "body": { "demo_user": "USER-A" }, "query": ["owner"], "expected_reason": "UNKNOWN_PARAM" }
+    ],
+    "session_and_ownership_cases": [
+      {
+        "id": "FIX-AUTH-01",
+        "ae": "AE-23f",
+        "case": "unauthenticated_cookie_absent",
+        "expected_http_status": 401,
+        "expected_code": "SESSION_REQUIRED"
+      },
+      {
+        "id": "FIX-AUTH-02",
+        "ae": "AE-23f",
+        "case": "revoked_session_after_logout",
+        "expected_http_status": 401,
+        "expected_code": "SESSION_REQUIRED"
+      },
+      {
+        "id": "FIX-AUTH-03",
+        "ae": "AE-23f",
+        "case": "expired_session_at_exact_expires_at",
+        "session_ttl_minutes": 480,
+        "expected_http_status": 401,
+        "expected_code": "SESSION_EXPIRED"
+      },
+      {
+        "id": "FIX-AUTH-04",
+        "ae": "AE-14",
+        "case": "user_b_reads_or_confirms_user_a_draft",
+        "expected_http_status": 404,
+        "expected_code": "DRAFT_NOT_FOUND"
+      },
+      {
+        "id": "FIX-AUTH-05",
+        "ae": "AE-14",
+        "case": "user_b_reads_or_cancels_user_a_reservation",
+        "expected_http_status": 404,
+        "expected_code": "RESERVATION_NOT_FOUND"
+      },
+      {
+        "id": "FIX-AUTH-06",
+        "ae": "AE-14 / BR-10",
+        "case": "identity_spoofing_fields_or_query_params",
+        "spoof_fields": ["user_id", "owner", "demo_user"],
+        "expected_http_status": 400,
+        "expected_code": "INVALID_INPUT",
+        "expected_reasons": ["UNKNOWN_FIELD", "UNKNOWN_PARAM"]
+      },
+      {
+        "id": "FIX-AUTH-07",
+        "ae": "NFR-03",
+        "case": "missing_or_cross_session_csrf_on_post",
+        "expected_http_status": 403,
+        "expected_code": "CSRF_INVALID"
+      }
+    ]
+  },
+  "expiry_and_lifecycle": [
+    {
+      "id": "FIX-EXP-01",
+      "ae": "AE-09a",
+      "description": "Draft created at T0 (08:00:00Z, TTL=5m) is valid at T0+4m59s and rejected at exact T0+5m00s (08:05:00Z).",
+      "draft_created_offset_seconds": 0,
+      "confirm_at_exact_expiry_offset_seconds": 300,
+      "expected_http_status": 409,
+      "expected_code": "DRAFT_STALE",
+      "expected_reason": "DRAFT_EXPIRED"
+    },
+    {
+      "id": "FIX-EXP-02",
+      "ae": "AE-10b",
+      "description": "Confirmed at T0+4m (08:04:00Z) with hold=15m -> expires_at=08:19:00Z; at 08:05:00Z draft expires but order stays ACTIVE; at 08:19:00Z order reconciles to EXPIRED and restores stock 5 -> 6.",
+      "confirm_offset_seconds": 240,
+      "hold_minutes": 15,
+      "expected_expires_at": "2026-11-25T08:19:00Z",
+      "at_draft_expiry_offset_seconds": 300,
+      "at_hold_expiry_offset_seconds": 1140
+    },
+    {
+      "id": "FIX-EXP-03",
+      "ae": "AE-16a",
+      "description": "Cancel at T0+14m59s transitions ACTIVE -> CANCELLED and restores stock 5 -> 6; later worker sweep past E returns 0 and leaves CANCELLED unchanged.",
+      "confirm_offset_seconds": 0,
+      "cancel_offset_seconds": 899,
+      "sweep_offset_seconds": 1200,
+      "expected_status": "CANCELLED",
+      "expected_stock": 6
+    },
+    {
+      "id": "FIX-EXP-04",
+      "ae": "AE-16b",
+      "description": "With worker paused at exact E (T0+15m), cancel endpoint and list endpoint reconcile ACTIVE -> EXPIRED (never CANCELLED) and restore stock once.",
+      "confirm_offset_seconds": 0,
+      "action_offset_seconds": 900,
+      "expected_status": "EXPIRED",
+      "expected_expired_at": "2026-11-25T08:15:00Z"
+    },
+    {
+      "id": "FIX-EXP-05",
+      "ae": "AE-16d",
+      "description": "Four-way simultaneous race at E (cancel, expire_due, confirm replay, get_reservation) releases stock exactly once.",
+      "confirm_offset_seconds": 0,
+      "race_offset_seconds": 900,
+      "expected_status": "EXPIRED",
+      "expected_stock": 6
+    }
+  ],
+  "retries_idempotency_and_stale_drafts": [
+    {
+      "id": "FIX-IDEM-01",
+      "ae": "AE-11",
+      "description": "Lost response retry with identical user, Idempotency-Key, and body (even with reordered JSON keys and after draft TTL) returns 200 Idempotent-Replayed: true with the same reservation_id.",
+      "expected_http_status": 200,
+      "expected_header": "Idempotent-Replayed: true"
+    },
+    {
+      "id": "FIX-IDEM-02",
+      "ae": "AE-11",
+      "description": "Four concurrent retries with identical (USER-A, draft_id, Idempotency-Key, body) yield one 201 and three 200 responses, all referencing one reservation row and decrementing stock once.",
+      "concurrency": 4,
+      "expected_201_count": 1,
+      "expected_200_count": 3,
+      "expected_reservation_count": 1
+    },
+    {
+      "id": "FIX-IDEM-03",
+      "ae": "AE-12",
+      "description": "Reusing an already-bound Idempotency-Key with a different station_id/draft_id returns 409 IDEMPOTENCY_KEY_REUSED without mutating stock or orders.",
+      "expected_http_status": 409,
+      "expected_code": "IDEMPOTENCY_KEY_REUSED"
+    },
+    {
+      "id": "FIX-IDEM-04",
+      "ae": "AE-17",
+      "description": "Confirming an already-used draft with a new Idempotency-Key returns 409 DRAFT_ALREADY_USED whether the linked order is ACTIVE, CANCELLED, or EXPIRED.",
+      "expected_http_status": 409,
+      "expected_code": "DRAFT_ALREADY_USED"
+    },
+    {
+      "id": "FIX-IDEM-05",
+      "ae": "AE-17 / D-02",
+      "description": "Confirm payload with station_id, family_code, or quantity differing from stored draft returns 409 DRAFT_STALE (CONTENT_MISMATCH).",
+      "expected_http_status": 409,
+      "expected_code": "DRAFT_STALE",
+      "expected_reason": "CONTENT_MISMATCH"
+    },
+    {
+      "id": "FIX-IDEM-06",
+      "ae": "AE-11 / §6.3",
+      "description": "Waiting longer than IDEMPOTENCY_LOCK_TIMEOUT_MS behind an active request with the same key returns 409 REQUEST_IN_PROGRESS and Retry-After: 1.",
+      "expected_http_status": 409,
+      "expected_code": "REQUEST_IN_PROGRESS",
+      "expected_header": "Retry-After: 1"
+    }
+  ]
+}
