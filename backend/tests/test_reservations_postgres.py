@@ -848,3 +848,209 @@ def test_path_draft_id_with_newline_is_400(client, url, svc, suffix):
     d = draft(svc)
     response = call(client, "GET", f"/api/v1/reservation-drafts/{d['draft_id']}{suffix}", session=login(url))
     assert error(response) == (400, "INVALID_INPUT", ["INVALID_FORMAT"])
+
+
+def test_lifecycle_cancel_and_replay_release_once(svc, url, clock):
+    d = svc.create_draft('USER-A', DraftRequest('FAM_A', station_id='ST-01'))
+    _, reservation = svc.confirm('USER-A', confirm_req(d, KEY_A1))
+    rid = reservation['reservation_id']
+    assert stock(url) == 5
+    assert svc.cancel('USER-A', rid)['status'] == 'CANCELLED'
+    assert svc.cancel('USER-A', rid)['status'] == 'CANCELLED'
+    assert svc.confirm('USER-A', confirm_req(d, KEY_A1))[1]['status'] == 'CANCELLED'
+    assert stock(url) == 6
+
+
+def test_lifecycle_expiry_on_read_and_sweep(svc, url, clock):
+    d = svc.create_draft('USER-A', DraftRequest('FAM_A', station_id='ST-01'))
+    _, reservation = svc.confirm('USER-A', confirm_req(d, KEY_A1))
+    clock.now = T0 + 15 * MIN
+    assert svc.get_reservation('USER-A', reservation['reservation_id'])['status'] == 'EXPIRED'
+    assert svc.expire_due() == 0
+    assert stock(url) == 6
+
+
+def test_concurrent_cancellations_restore_once(svc, url):
+    d = draft(svc)
+    _, reservation = svc.confirm('USER-A', confirm_req(d, KEY_A1))
+    rid = reservation['reservation_id']
+    barrier = threading.Barrier(2)
+    results = []
+    failures = []
+    def cancel():
+        try:
+            barrier.wait(timeout=5)
+            results.append(svc.cancel('USER-A', rid)['status'])
+        except Exception as exc:
+            failures.append(exc)
+    threads = [threading.Thread(target=cancel) for _ in range(2)]
+    for thread in threads: thread.start()
+    for thread in threads: thread.join(timeout=10)
+    assert not any(thread.is_alive() for thread in threads)
+    assert not failures
+    assert results == ['CANCELLED', 'CANCELLED']
+    assert stock(url) == 6
+
+
+def test_non_owner_cannot_cancel_or_expire(svc, url, clock):
+    d = draft(svc)
+    _, reservation = svc.confirm('USER-A', confirm_req(d, KEY_A1))
+    clock.now = T0 + 15 * MIN
+    with pytest.raises(ApiError) as exc:
+        svc.cancel('USER-B', reservation['reservation_id'])
+    assert exc.value.code == 'RESERVATION_NOT_FOUND'
+    assert stock(url) == 5
+    assert scalar(url, 'SELECT status FROM reservation WHERE reservation_id = %s', (reservation['reservation_id'],)) == 'ACTIVE'
+
+
+def test_cancel_waiting_past_expiry_expires(svc, url, clock):
+    d = draft(svc)
+    _, reservation = svc.confirm('USER-A', confirm_req(d, KEY_A1))
+    result = []
+    with psycopg.connect(url, autocommit=True) as holder, holder.transaction():
+        holder.execute("SELECT 1 FROM station_battery_stock WHERE station_id = 'ST-01' FOR UPDATE").fetchall()
+        clock.now = T0 + 15 * MIN - timedelta(seconds=1)
+        thread = threading.Thread(target=lambda: result.append(svc.cancel('USER-A', reservation['reservation_id'])))
+        thread.start()
+        wait_until_blocked(url)
+        clock.now = T0 + 15 * MIN
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert result[0]['status'] == 'EXPIRED'
+    assert stock(url) == 6
+
+
+def test_release_transaction_rolls_back_on_failure(svc, url, clock):
+    d = draft(svc)
+    _, reservation = svc.confirm('USER-A', confirm_req(d, KEY_A1))
+    rid = reservation['reservation_id']
+    with pytest.raises(RuntimeError):
+        with psycopg.connect(url, autocommit=True) as conn, conn.transaction():
+            ids = store.lock_lifecycle_rows(conn, [rid], user_id='USER-A')
+            assert store.transition_and_release(conn, ids, clock(), cancel=True) == 1
+            raise RuntimeError('simulate failure before commit')
+    assert stock(url) == 5
+    assert scalar(url, 'SELECT status FROM reservation WHERE reservation_id = %s', (rid,)) == 'ACTIVE'
+    assert svc.cancel('USER-A', rid)['status'] == 'CANCELLED'
+    assert stock(url) == 6
+
+
+def test_sweep_lock_timeout_rolls_back_and_recovers(url, clock):
+    from dataclasses import replace
+    service = ReservationService(url, replace(ReservationSettings(), expiry_lock_timeout_ms=100), SECRET, clock)
+    d = draft(service)
+    _, reservation = service.confirm('USER-A', confirm_req(d, KEY_A1))
+    clock.now = T0 + 15 * MIN
+    with psycopg.connect(url, autocommit=True) as holder, holder.transaction():
+        holder.execute("SELECT 1 FROM station_battery_stock WHERE station_id='ST-01' AND family_code='FAM_A' FOR UPDATE")
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            service.expire_due()
+    assert stock(url) == 5
+    assert scalar(url, 'SELECT status FROM reservation WHERE reservation_id = %s', (reservation['reservation_id'],)) == 'ACTIVE'
+    assert service.expire_due() == 1
+    assert stock(url) == 6
+
+
+def test_cancel_and_expiry_race_releases_once(svc, url, clock):
+    d = draft(svc)
+    _, reservation = svc.confirm('USER-A', confirm_req(d, KEY_A1))
+    rid = reservation['reservation_id']
+    clock.now = T0 + 15 * MIN
+    barrier = threading.Barrier(2)
+    errors = []
+    def run(fn):
+        try:
+            barrier.wait(timeout=5)
+            fn()
+        except Exception as exc:
+            errors.append(exc)
+    threads = [threading.Thread(target=run, args=(lambda: svc.cancel('USER-A', rid),)),
+               threading.Thread(target=run, args=(svc.expire_due,))]
+    for t in threads: t.start()
+    for t in threads: t.join(timeout=10)
+    assert not any(t.is_alive() for t in threads)
+    assert not errors
+    assert svc.get_reservation('USER-A', rid)['status'] == 'EXPIRED'
+    assert stock(url) == 6
+    assert svc.expire_due() == 0
+    assert stock(url) == 6
+
+
+def test_list_does_not_return_orders_created_after_its_selection(svc, url, clock, monkeypatch):
+    first_draft = draft(svc)
+    svc.confirm('USER-A', confirm_req(first_draft, KEY_A1))
+    second_draft = draft(svc)
+    selected = threading.Event()
+    resume = threading.Event()
+    original = store.lock_lifecycle_rows
+    def paused_lock(conn, ids, **kwargs):
+        if kwargs.get('user_id') == 'USER-A' and len(ids) == 1:
+            selected.set()
+            assert resume.wait(10)
+        return original(conn, ids, **kwargs)
+    monkeypatch.setattr(store, 'lock_lifecycle_rows', paused_lock)
+    results = []
+    thread = threading.Thread(target=lambda: results.append(svc.list_reservations('USER-A')))
+    thread.start()
+    assert selected.wait(10)
+    _, second = svc.confirm('USER-A', confirm_req(second_draft, KEY_A2))
+    clock.now = T0 + 15 * MIN
+    resume.set()
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert results[0]['total'] == 1
+    assert results[0]['reservations'][0]['status'] == 'EXPIRED'
+    assert second['reservation_id'] not in [r['reservation_id'] for r in results[0]['reservations']]
+
+
+def test_cancel_http_session_csrf_and_ownership(client, svc, url):
+    d = draft(svc)
+    _, reservation = svc.confirm('USER-A', confirm_req(d, KEY_A1))
+    path = '/api/v1/reservations/' + reservation['reservation_id'] + '/cancel'
+    a, b = login(url, 'USER-A'), login(url, 'USER-B')
+    assert call(client, 'POST', path).status_code == 401
+    assert call(client, 'POST', path, session=a, csrf=False).status_code == 403
+    assert call(client, 'POST', path, session=b).status_code == 404
+    assert stock(url) == 5
+    first = call(client, 'POST', path, session=a)
+    assert first.status_code == 200
+    assert first.json()['reservation']['status'] == 'CANCELLED'
+    assert call(client, 'POST', path, session=a).json()['reservation']['status'] == 'CANCELLED'
+    assert stock(url) == 6
+
+
+def test_sweep_groups_multiple_reservations_and_families(svc, url, clock):
+    requests = [('USER-A', 'ST-01', 'FAM_A'), ('USER-B', 'ST-01', 'FAM_A'),
+                ('USER-A', 'ST-01', 'FAM_B'), ('USER-B', 'ST-03', 'FAM_A')]
+    for idx, (user, station, family) in enumerate(requests):
+        d = draft(svc, user, station, family)
+        svc.confirm(user, confirm_req(d, f'grouped-key-{idx:020d}'))
+    assert (stock(url, 'ST-01', 'FAM_A'), stock(url, 'ST-01', 'FAM_B'), stock(url, 'ST-03', 'FAM_A')) == (4, 3, 7)
+    clock.now = T0 + 15 * MIN
+    assert svc.expire_due() == 4
+    assert svc.expire_due() == 0
+    assert (stock(url, 'ST-01', 'FAM_A'), stock(url, 'ST-01', 'FAM_B'), stock(url, 'ST-03', 'FAM_A')) == (6, 4, 8)
+
+
+def test_cancel_and_confirmation_replay_race(svc, url):
+    d = draft(svc)
+    request = confirm_req(d, KEY_A1)
+    _, reservation = svc.confirm('USER-A', request)
+    rid = reservation['reservation_id']
+    barrier = threading.Barrier(2)
+    errors = []
+    def run(fn):
+        try:
+            barrier.wait(timeout=5)
+            fn()
+        except Exception as exc:
+            errors.append(exc)
+    threads = [threading.Thread(target=run, args=(lambda: svc.cancel('USER-A', rid),)),
+               threading.Thread(target=run, args=(lambda: svc.confirm('USER-A', request),))]
+    for t in threads: t.start()
+    for t in threads: t.join(timeout=10)
+    assert not any(t.is_alive() for t in threads)
+    assert not errors
+    assert svc.confirm('USER-A', request)[1]['status'] == 'CANCELLED'
+    assert stock(url) == 6
+    assert scalar(url, 'SELECT count(*) FROM reservation') == 1

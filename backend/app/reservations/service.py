@@ -8,6 +8,7 @@ order together with its idempotency key; every rejection rolls back (BR-07, BR-0
 from __future__ import annotations
 
 import uuid
+import logging
 from datetime import datetime
 from typing import Callable, Optional
 
@@ -206,8 +207,8 @@ class ReservationService:
                         "IDEMPOTENCY_KEY_REUSED",
                         "Khóa chống xử lý trùng đã được dùng cho một yêu cầu khác.",
                     )
-                store.lock_reservation_rows(conn, reservation_id)
-                store.expire_if_due(conn, reservation_id, self.clock())  # read after the locks
+                store.lock_lifecycle_rows(conn, [reservation_id])
+                store.transition_and_release(conn, [reservation_id], self.clock())  # read after the locks
                 return 200, store.reservation_view(conn, reservation_id)
 
             # (3) The caller's own draft, locked.
@@ -256,3 +257,53 @@ class ReservationService:
             store.insert_reservation(conn, reservation_id, req.draft_id, now, now + self.settings.hold)
             store.insert_idempotency(conn, user_id, req.idempotency_key, request_hash, reservation_id, now)
             return 201, store.reservation_view(conn, reservation_id)
+
+    def _owned_lifecycle(self, user_id: str, reservation_id: str, *, cancel: bool = False) -> dict:
+        with self._connect() as conn, conn.transaction():
+            ids = store.lock_lifecycle_rows(conn, [reservation_id], user_id=user_id)
+            if not ids:
+                raise ApiError(404, "RESERVATION_NOT_FOUND", "Không tìm thấy đơn đặt pin.")
+            store.transition_and_release(conn, ids, self.clock(), cancel=cancel)
+            return store.reservation_view(conn, reservation_id)
+
+    def cancel(self, user_id: str, reservation_id: str) -> dict:
+        return self._owned_lifecycle(user_id, reservation_id, cancel=True)
+
+    def get_reservation(self, user_id: str, reservation_id: str) -> dict:
+        return self._owned_lifecycle(user_id, reservation_id)
+
+    def list_reservations(self, user_id: str, status: Optional[str] = None) -> dict:
+        with self._connect() as conn, conn.transaction():
+            rows = conn.execute("SELECT r.reservation_id FROM reservation r JOIN reservation_draft d ON d.draft_id = r.draft_id WHERE d.user_id = %s", (user_id,)).fetchall()
+            ids = store.lock_lifecycle_rows(conn, [str(r[0]) for r in rows], user_id=user_id)
+            store.transition_and_release(conn, ids, self.clock())
+            rows = conn.execute("SELECT r.reservation_id FROM reservation r JOIN reservation_draft d ON d.draft_id = r.draft_id WHERE r.reservation_id = ANY(%s::uuid[]) AND d.user_id = %s AND (%s::text IS NULL OR r.status = %s) ORDER BY r.created_at DESC, r.reservation_id ASC", (ids, user_id, status, status)).fetchall()
+            reservations = [store.reservation_view(conn, str(r[0])) for r in rows]
+            return {"is_simulated": True, "query": {"status": status}, "total": len(reservations), "reservations": reservations}
+
+    def expire_due(self) -> Optional[int]:
+        oldest_expiry = None
+        with self._connect() as conn, conn.transaction():
+            locked = conn.execute("SELECT pg_try_advisory_xact_lock(hashtextextended('EXPIRY_WORKER', 0))").fetchone()[0]
+            if not locked:
+                return None
+            # A stalled lock must not prevent all later sweeps or shutdown indefinitely.
+            store.set_lock_timeout(conn, self.settings.expiry_lock_timeout_ms)
+            candidates = conn.execute("SELECT reservation_id FROM reservation WHERE status = 'ACTIVE' AND expires_at <= %s", (self.clock(),)).fetchall()
+            ids = store.lock_lifecycle_rows(conn, [str(r[0]) for r in candidates])
+            decision_time = self.clock()
+            if ids:
+                oldest_expiry = conn.execute(
+                    "SELECT min(expires_at) FROM reservation WHERE reservation_id = ANY(%s::uuid[]) AND status = 'ACTIVE' AND expires_at <= %s",
+                    (ids, decision_time),
+                ).fetchone()[0]
+            count = store.transition_and_release(conn, ids, decision_time)
+        # The transaction has committed; do not report a release on rollback.
+        if count and oldest_expiry is not None:
+            delay = max(0.0, (self.clock() - oldest_expiry).total_seconds())
+            logger = logging.getLogger("vinergy.expiry")
+            if delay > self.settings.expiry_max_release_delay_seconds:
+                logger.warning("Expiry release delay %.3fs exceeded target %ss", delay, self.settings.expiry_max_release_delay_seconds)
+            else:
+                logger.info("Expiry release delay %.3fs (target %ss)", delay, self.settings.expiry_max_release_delay_seconds)
+        return count

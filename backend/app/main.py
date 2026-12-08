@@ -1,6 +1,8 @@
 """Vinergy FastAPI app: health check (1.3.1) and station search/detail (Sprint 1)."""
 
 import logging
+import asyncio
+from contextlib import asynccontextmanager
 import os
 from pathlib import Path
 
@@ -22,7 +24,24 @@ from app.stations.service import StationService
 # Secrets live in the repo-root .env (never committed, see .env.example). Real env vars win.
 load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
 
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    from app.reservations.expiry_worker import run_expiry_loop
+    service = application.state.reservation_service
+    stop = asyncio.Event()
+    task = None
+    if service is not None and service.settings.expiry_worker_enabled:
+        task = asyncio.create_task(run_expiry_loop(service, stop, service.settings.expiry_sweep_interval_seconds))
+    try:
+        yield
+    finally:
+        stop.set()
+        if task is not None:
+            await task
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Vinergy API",
     version="0.1.0",
     description="Academic demo API for charging/swapping station discovery and battery reservation.",
