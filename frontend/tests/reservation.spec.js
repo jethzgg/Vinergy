@@ -233,6 +233,7 @@ test('AE-11 / AE-21 retries lost response with exact same Idempotency-Key and 4-
   await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
 
   await expect(dialog(page).getByRole('alert')).toContainText('Chưa rõ kết quả xác nhận')
+  await expect(dialog(page).getByRole('button', { name: 'Kiểm tra Đơn của tôi' })).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' }).click()
 
   expect(attempts).toHaveLength(2)
@@ -439,6 +440,7 @@ test('truncated 201 JSON triggers UNKNOWN_OUTCOME and switching user on 401 crea
   // Confirm hits truncated 201 JSON -> UNKNOWN_OUTCOME (not INTERNAL_ERROR) -> same-key retry succeeds
   await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
   await expect(dialog(page).getByRole('alert')).toContainText('Chưa rõ kết quả xác nhận')
+  await expect(dialog(page).getByRole('button', { name: 'Kiểm tra Đơn của tôi' })).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' }).click()
   await expect(dialog(page)).toContainText('Đơn đặt pin đã được tạo')
 })

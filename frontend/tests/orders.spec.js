@@ -307,3 +307,83 @@ test('reaching the displayed deadline triggers a read and preserves ACTIVE until
   await expect(panel(page)).toContainText('EXPIRED')
   await expect(row(page, ids[0])).toContainText('Hết hạn')
 })
+
+test('cancel returning 401 closes dialog, clears private data and surfaces session alert', async ({ page }) => {
+  await setup(page, [order(0)])
+  await page.route(ordersPath + '/*/cancel', route => failure(route, 401, 'SESSION_EXPIRED', 'Phiên đã hết hạn.'))
+  await openCancellation(page)
+  await dialog(page).getByRole('button', { name: 'Xác nhận hủy đơn' }).click()
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page.getByRole('alert')).toContainText('Phiên demo không còn hiệu lực')
+  await expect(page.getByText(ids[0], { exact: true })).toHaveCount(0)
+  await expect(page).toHaveURL(/#orders$/)
+})
+
+test('cold-loading #orders skips station search and returning to #stations guards invalid edits', async ({ page }) => {
+  let stationCalls = 0
+  await setup(page, [order(0)])
+  await page.route('**/api/v1/stations?**', async route => {
+    stationCalls++
+    await route.continue()
+  })
+  await page.goto('/#orders')
+  await expect(page.getByRole('region', { name: 'Đơn của tôi' })).toBeVisible()
+  expect(stationCalls).toBe(0)
+  await page.getByRole('link', { name: 'Tìm trạm' }).click()
+  await expect(page.locator('#station-list')).toBeVisible()
+  await expect.poll(() => stationCalls).toBe(1)
+  await page.getByRole('button', { name: 'Đổi vị trí' }).click()
+  await page.locator('#lat').fill('')
+  await page.getByRole('link', { name: 'Đơn của tôi' }).click()
+  await expect(page.getByRole('region', { name: 'Đơn của tôi' })).toBeVisible()
+  await page.getByRole('link', { name: 'Tìm trạm' }).click()
+  await expect(page.locator('#lat')).toHaveValue('')
+  await expect(page.getByText('Hãy sửa các trường được đánh dấu.')).toHaveCount(0)
+  expect(stationCalls).toBe(1)
+})
+
+test('selecting an ACTIVE row whose detail returns EXPIRED syncs the OrderList badge', async ({ page }) => {
+  const state = await setup(page, [order(0)])
+  await page.goto('/#orders')
+  await expect(row(page, ids[0])).toContainText('Đang giữ pin')
+  state.orders['USER-A'][0] = order(0, 'EXPIRED')
+  await row(page, ids[0]).click()
+  await expect(panel(page)).toContainText('EXPIRED')
+  await expect(row(page, ids[0])).toContainText('Hết hạn')
+})
+
+test('deadline expiry while CancelOrderDialog is open keeps dialog open and preserves focus', async ({ page }) => {
+  const item = order(0)
+  const now = new Date()
+  item.expires_at = new Date(now.getTime() + 60_000).toISOString()
+  await page.clock.install({ time: now })
+  const state = await setup(page, [item])
+  await page.route(ordersPath + '/*/cancel', async route => {
+    state.orders['USER-A'][0] = order(0, 'EXPIRED')
+    await route.fulfill({ json: response(state.orders['USER-A'][0]) })
+  })
+  await openCancellation(page)
+  await expect(dialog(page).getByRole('button', { name: 'Giữ lại đơn' })).toBeFocused()
+  await page.clock.fastForward(61_000)
+  await expect(dialog(page)).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: 'Giữ lại đơn' })).toBeFocused()
+  await dialog(page).getByRole('button', { name: 'Xác nhận hủy đơn' }).click()
+  await expect(panel(page)).toContainText('EXPIRED')
+  await expect(panel(page)).toContainText('hết hạn theo giờ máy chủ')
+})
+
+test('reconciled uncertain notice stays settled on later failed refreshes', async ({ page }) => {
+  const state = await setup(page, [order(0)])
+  await openCancellation(page)
+  await page.route(ordersPath + '/*/cancel', async route => {
+    state.orders['USER-A'][0] = order(0, 'CANCELLED')
+    await route.abort()
+  })
+  await dialog(page).getByRole('button', { name: 'Xác nhận hủy đơn' }).click()
+  await expect(panel(page)).toContainText('Đã đối soát với máy chủ. Trạng thái hiện tại: đã hủy.')
+  await page.route(ordersPath + '/' + ids[0], route => route.abort(), { times: 1 })
+  await panel(page).getByRole('button', { name: 'Làm mới chi tiết' }).click()
+  await expect(panel(page).getByRole('alert')).toBeVisible()
+  await expect(panel(page)).toContainText('Đã đối soát với máy chủ')
+  await expect(panel(page)).not.toContainText('Chưa rõ kết quả hủy')
+})

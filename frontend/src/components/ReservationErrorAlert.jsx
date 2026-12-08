@@ -1,4 +1,4 @@
-import { AlertTriangle, RefreshCw, RotateCcw, Search, ShieldAlert, WifiOff } from 'lucide-react'
+import { AlertTriangle, ClipboardList, RefreshCw, RotateCcw, Search, ShieldAlert, WifiOff } from 'lucide-react'
 
 const ERROR_HEADINGS = {
   STATION_NOT_ELIGIBLE: 'Trạm không còn đủ điều kiện đặt pin',
@@ -23,6 +23,7 @@ export default function ReservationErrorAlert({
   onRetrySameKey,
   onCreateFreshDraft,
   onFindNearest,
+  onViewOrders,
   onSelectDemoUser,
   onRefreshSession,
   onRetry,
@@ -115,6 +116,18 @@ export default function ReservationErrorAlert({
           >
             <RotateCcw aria-hidden="true" className="size-3.5" />
             Tạo bản nháp mới
+          </button>
+        )}
+
+        {(isUnknown || code === 'DRAFT_ALREADY_USED') && onViewOrders && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onViewOrders}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+          >
+            <ClipboardList aria-hidden="true" className="size-3.5" />
+            {isUnknown ? 'Kiểm tra Đơn của tôi' : 'Xem Đơn của tôi'}
           </button>
         )}
 

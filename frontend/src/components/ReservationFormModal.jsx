@@ -42,6 +42,7 @@ export default function ReservationFormModal({
   onSelectDemoUser,
   onRefreshSession,
   onFindNearest,
+  onViewOrders,
   onOrderCreated,
   onClose,
 }) {
@@ -390,6 +391,7 @@ export default function ReservationFormModal({
                 onRetrySameKey={() => submitConfirmation({ isRetry: true })}
                 onCreateFreshDraft={() => setDraftAttempt((n) => n + 1)}
                 onFindNearest={onFindNearest}
+                onViewOrders={onViewOrders}
                 onSelectDemoUser={handleSelectDemoUser}
                 onRefreshSession={handleRefreshSession}
                 onRetry={() => submitConfirmation({ isRetry: false })}

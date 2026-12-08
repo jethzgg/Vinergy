@@ -57,6 +57,8 @@ export default function StationFinder({
   const [form, setForm] = useState(initialForm)
   const [fieldErrors, setFieldErrors] = useState({})
   const [phase, setPhase] = useState('loading')
+  const phaseRef = useRef(phase)
+  phaseRef.current = phase
   const [result, setResult] = useState(null)
   const [apiError, setApiError] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
@@ -90,6 +92,12 @@ export default function StationFinder({
   const closeDrawer = useCallback(() => setDrawerId(null), [])
   const closeReservationModal = useCallback(() => setReservationRequest(null), [])
   const closeResultModal = useCallback(() => setCreatedOrder(null), [])
+  const openOrders = useCallback(() => {
+    setReservationRequest(null)
+    setCreatedOrder(null)
+    window.location.hash = 'orders'
+  }, [])
+  const initialOrdersOpen = useRef(Boolean(ordersOpen))
 
   useEffect(() => {
     const readHash = () => setPageHash(window.location.hash)
@@ -236,16 +244,18 @@ export default function StationFinder({
 
   useEffect(() => {
     if (initialNotice) setPhase('noLocation')
-    else runSearch(initialForm)
+    else if (!initialOrdersOpen.current) runSearch(initialForm)
     return () => {
       searchRequest.current?.abort()
       locationRequest.current += 1
     }
   }, [runSearch, initialForm, initialNotice])
 
-  const wasInOrders = useRef(false)
+  const wasInOrders = useRef(Boolean(ordersOpen))
   useEffect(() => {
-    if (wasInOrders.current && !ordersOpen) runSearch(form)
+    if (wasInOrders.current && !ordersOpen && phaseRef.current !== 'noLocation' && phaseRef.current !== 'editing') {
+      runSearch(form)
+    }
     if (ordersOpen && !wasInOrders.current) {
       setDrawerId(null)
       setReservationRequest(null)
@@ -908,6 +918,7 @@ export default function StationFinder({
           onSelectDemoUser={handleSelectDemoUser}
           onRefreshSession={handleRefreshSession}
           onFindNearest={query ? openNearestReservation : undefined}
+          onViewOrders={openOrders}
           onOrderCreated={(orderResult) => {
             setReservationRequest(null)
             setCreatedOrder(orderResult)
