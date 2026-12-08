@@ -17,6 +17,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.config import get_settings
+from app.llm.errors import (
+    FALLBACK_MANUAL_FORM,
+    SAFE_FALLBACK_MESSAGES,
+    make_tool_error,
+    should_offer_manual_form_fallback,
+)
 from app.llm.limits import RateLimitExceeded
 from app.llm.providers.base import BaseLLMProvider, LLMResponse, is_transport_timeout
 from app.llm.schemas import load_tool_schemas
@@ -168,6 +174,7 @@ class LLMOrchestrator:
         system_prompt = _build_system_prompt(context)
         tools = self._get_tool_declarations()
         max_rounds = self._settings.llm_max_tool_rounds
+        max_tool_calls = self._settings.llm_max_tool_calls_per_turn
 
         # Conversation history for this turn
         messages: list[dict[str, Any]] = [
@@ -175,6 +182,7 @@ class LLMOrchestrator:
         ]
 
         all_tool_results: list[dict[str, Any]] = []
+        total_tool_calls = 0
         final_reply = ""
         fallback = None
 
@@ -248,12 +256,8 @@ class LLMOrchestrator:
             # --- Check round limit ---
             if round_num >= max_rounds:
                 logger.warning("Max tool rounds (%d) exceeded", max_rounds)
-                final_reply = (
-                    response.text or
-                    "Xin lỗi, tôi không thể hoàn tất yêu cầu. "
-                    "Vui lòng sử dụng form tìm kiếm thủ công."
-                )
-                fallback = "MANUAL_FORM"
+                final_reply = SAFE_FALLBACK_MESSAGES["MAX_TOOL_ROUNDS"]
+                fallback = FALLBACK_MANUAL_FORM
                 break
 
             # --- Execute tool calls ---
@@ -267,9 +271,25 @@ class LLMOrchestrator:
                 ],
             })
 
+            tool_call_cap_hit = False
             for tc in response.tool_calls:
+                if total_tool_calls >= max_tool_calls:
+                    logger.warning("Max tool calls per turn (%d) exceeded", max_tool_calls)
+                    final_reply = SAFE_FALLBACK_MESSAGES["MAX_TOOL_CALLS"]
+                    fallback = FALLBACK_MANUAL_FORM
+                    tool_call_cap_hit = True
+                    break
+
+                total_tool_calls += 1
                 tool_start = time.perf_counter()
-                tool_result = execute_tool(tc.name, tc.args, context)
+                try:
+                    tool_result = execute_tool(tc.name, tc.args, context)
+                except Exception as exc:
+                    logger.error("Unexpected tool exception (%s): %s", tc.name, type(exc).__name__)
+                    tool_result = make_tool_error(
+                        "INTERNAL_ERROR",
+                        SAFE_FALLBACK_MESSAGES["TOOL_INTERNAL_ERROR"],
+                    )
                 tool_elapsed = (time.perf_counter() - tool_start) * 1000
                 metrics.tool_durations_ms.append(tool_elapsed)
 
@@ -277,6 +297,9 @@ class LLMOrchestrator:
                     "Tool %s executed in %.2f ms — ok=%s",
                     tc.name, tool_elapsed, tool_result.get("ok"),
                 )
+
+                if should_offer_manual_form_fallback(tool_result):
+                    fallback = FALLBACK_MANUAL_FORM
 
                 # Record for the response
                 result_entry = {"tool": tc.name, **tool_result}
@@ -288,6 +311,9 @@ class LLMOrchestrator:
                     "tool_name": tc.name,
                     "content": sanitize_tool_result_for_llm(tool_result),
                 })
+
+            if tool_call_cap_hit:
+                break
 
         metrics.total_ms = (time.perf_counter() - total_start) * 1000
         logger.info("Orchestration complete: %s", metrics.summary())

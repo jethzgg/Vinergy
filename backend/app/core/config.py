@@ -11,7 +11,7 @@ from pathlib import Path
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import PositiveInt
+from pydantic import Field, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -50,9 +50,10 @@ class Settings(BaseSettings):
     llm_model: str = ""             # e.g. "gemini-2.5-flash"
     llm_api_key: str = ""           # NEVER log this value
 
-    # --- LLM Orchestrator limits ---
-    llm_timeout_ms: int = 15_000
-    llm_max_tool_rounds: int = 3
+    # --- LLM Orchestrator limits (WBS 3.2.1) ---
+    llm_timeout_ms: int = Field(default=15_000, ge=1_000, le=60_000)
+    llm_max_tool_rounds: int = Field(default=3, ge=1, le=10)
+    llm_max_tool_calls_per_turn: int = Field(default=6, ge=1, le=20)
     llm_rate_limit_per_minute: PositiveInt = 10
     llm_provider_calls_per_minute: PositiveInt | None = None
 
@@ -73,6 +74,7 @@ class Settings(BaseSettings):
             "llm_api_key": "***" if self.llm_api_key else "(not set)",
             "llm_timeout_ms": self.llm_timeout_ms,
             "llm_max_tool_rounds": self.llm_max_tool_rounds,
+            "llm_max_tool_calls_per_turn": self.llm_max_tool_calls_per_turn,
             "llm_rate_limit_per_minute": self.llm_rate_limit_per_minute,
         }
 
