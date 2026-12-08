@@ -57,6 +57,7 @@ async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, i
   if (signal?.aborted) cancel()
   const timeout = setTimeout(cancel, 15000)
 
+  const requestToken = csrfToken
   const reqHeaders = { ...headers }
   if (body !== undefined) {
     reqHeaders['Content-Type'] = 'application/json'
@@ -69,6 +70,7 @@ async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, i
     const response = await fetch(`${apiBase}${path}`, {
       method,
       credentials: 'include',
+      cache: 'no-store',
       headers: reqHeaders,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
@@ -90,7 +92,7 @@ async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, i
     }
 
     if (!response.ok) {
-      if (response.status === 401) {
+      if (response.status === 401 && !signal?.aborted && csrfToken === requestToken) {
         setCsrfToken(null)
       }
       const error = parsed?.error ?? {
@@ -127,10 +129,8 @@ async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, i
 
 export async function getDemoSession(options = {}) {
   const res = await jsonRequest('/demo-session', { method: 'GET', signal: options.signal })
-  if (res.ok && res.body?.csrf_token) {
+  if (!options.signal?.aborted && res.ok && res.body?.csrf_token) {
     setCsrfToken(res.body.csrf_token)
-  } else if (res.status === 401) {
-    setCsrfToken(null)
   }
   return res
 }
@@ -141,7 +141,7 @@ export async function createDemoSession(demoUser, options = {}) {
     body: { demo_user: demoUser },
     signal: options.signal,
   })
-  if (res.ok && res.body?.csrf_token) {
+  if (!options.signal?.aborted && res.ok && res.body?.csrf_token) {
     setCsrfToken(res.body.csrf_token)
   }
   return res
@@ -179,4 +179,53 @@ export async function confirmReservation(payload, idempotencyKey, options = {}) 
     throw err
   }
   return res
+}
+
+// Order history endpoints (§6.8–6.10). Ownership comes from the session cookie.
+async function orderRequest(path, options) {
+  const res = await jsonRequest(path, options)
+  if (!res.ok) {
+    const code = res.body.error.code
+    let message = res.body.error.message
+    if (code === 'ROUTE_NOT_FOUND' || res.status === 405) message = 'Dịch vụ quản lý đơn chưa khả dụng.'
+    else if (res.status === 404) message = 'Không tìm thấy đơn đặt pin trong phiên hiện tại.'
+    else if (res.status === 403) message = 'Yêu cầu bị từ chối. Hãy làm mới phiên demo.'
+    throw Object.assign(new Error(message), { status: res.status, code })
+  }
+  return res.body
+}
+
+function isOrder(order) {
+  const stringOrAbsent = value => value == null || typeof value === 'string'
+  const coords = order?.station?.coordinates
+  return isReservation(order) && typeof order.created_at === 'string'
+    && stringOrAbsent(order.station.area_label)
+    && (coords == null || (Number.isFinite(coords.lat) && Number.isFinite(coords.lng)))
+    && stringOrAbsent(order.cancelled_at) && stringOrAbsent(order.expired_at)
+}
+
+export async function listReservations(options = {}) {
+  const body = await orderRequest('/reservations', { signal: options.signal })
+  if (!Array.isArray(body?.reservations) || body.total !== body.reservations.length || !body.reservations.every(isOrder)) {
+    throw new Error('Danh sách đơn từ máy chủ không hợp lệ.')
+  }
+  return body.reservations
+}
+
+async function requestOrder(id, cancel, signal) {
+  const path = '/reservations/' + encodeURIComponent(id)
+  const body = await orderRequest(cancel ? path + '/cancel' : path, { method: cancel ? 'POST' : 'GET', signal })
+  if (!isOrder(body?.reservation) || body.reservation.reservation_id !== id ||
+      (cancel && body.reservation.status === 'ACTIVE')) {
+    throw new Error('Phản hồi đơn đặt pin không hợp lệ.')
+  }
+  return body.reservation
+}
+
+export function getReservation(id, { signal } = {}) {
+  return requestOrder(id, false, signal)
+}
+
+export function cancelReservation(id, { signal } = {}) {
+  return requestOrder(id, true, signal)
 }
