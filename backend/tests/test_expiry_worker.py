@@ -48,3 +48,51 @@ async def test_shutdown_waits_for_inflight_sweep():
     finally:
         release.set()
         await asyncio.wait_for(task, 2)
+
+
+def test_expiry_settings_validation(monkeypatch):
+    from app.reservations.config import ReservationSettings
+    monkeypatch.setenv('EXPIRY_WORKER_ENABLED', '')
+    assert ReservationSettings.from_env().expiry_worker_enabled is True
+    monkeypatch.setenv('EXPIRY_WORKER_ENABLED', 'false')
+    assert ReservationSettings.from_env().expiry_worker_enabled is False
+    monkeypatch.setenv('EXPIRY_WORKER_ENABLED', 'yes')
+    with pytest.raises(ValueError):
+        ReservationSettings.from_env()
+    with pytest.raises(ValueError):
+        ReservationSettings(expiry_worker_enabled='false')
+    with pytest.raises(ValueError):
+        ReservationSettings(expiry_sweep_interval_seconds=61, expiry_max_release_delay_seconds=60)
+
+
+@pytest.mark.asyncio
+async def test_worker_logs_skipped_lock_at_debug_and_retries_quickly_on_failure(caplog, monkeypatch):
+    from app.reservations import expiry_worker
+    waits = []
+    real_wait_for = asyncio.wait_for
+
+    async def capture_wait_for(awaitable, timeout):
+        waits.append(timeout)
+        return await real_wait_for(awaitable, min(timeout, 0.01))
+
+    monkeypatch.setattr(expiry_worker.asyncio, 'wait_for', capture_wait_for)
+    stop = asyncio.Event()
+
+    class Service:
+        calls = 0
+
+        def expire_due(self):
+            self.calls += 1
+            if self.calls == 1:
+                return None
+            if self.calls == 2:
+                raise RuntimeError('db hiccup')
+            stop.set()
+            return 0
+
+    with caplog.at_level('DEBUG', logger='vinergy.expiry'):
+        await real_wait_for(run_expiry_loop(Service(), stop, 30), 2)
+
+    assert any(r.levelname == 'DEBUG' and 'skipped' in r.message for r in caplog.records)
+    assert not any('transitioned=None' in r.message for r in caplog.records)
+    assert waits[1] == expiry_worker.RETRY_DELAY_SECONDS

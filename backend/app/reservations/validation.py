@@ -257,6 +257,17 @@ def parse_reservation_id(reservation_id: str, query_names=()) -> str:
     return reservation_id
 
 
+def parse_cancel_request(reservation_id: str, body: dict, query_names=()) -> str:
+    """POST /api/v1/reservations/{reservation_id}/cancel: path, unknown body fields, unknown query params."""
+    issues = _Issues()
+    if not UUID_RE.fullmatch(reservation_id):
+        issues.add("reservation_id", "INVALID_FORMAT", "reservation_id phải là UUID chữ thường.")
+    _unknown_fields(issues, body, ())
+    _unknown_params(issues, query_names)
+    issues.raise_if_any()
+    return reservation_id
+
+
 def parse_reservation_list_query(items: list[tuple[str, str]]) -> Optional[str]:
     issues = _Issues()
     values = [value for name, value in items if name == "status"]

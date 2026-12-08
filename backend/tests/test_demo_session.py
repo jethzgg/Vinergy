@@ -203,7 +203,7 @@ def pg_clients():
     prev_res = app.state.reservation_service
     prev_sess = app.state.demo_session_service
     app.state.reservation_service = ReservationService(
-        TEST_DATABASE_URL, ReservationSettings(), session_secret=SECRET, clock=clock
+        TEST_DATABASE_URL, ReservationSettings(expiry_worker_enabled=False), session_secret=SECRET, clock=clock
     )
     app.state.demo_session_service = demo_session.DemoSessionService(
         TEST_DATABASE_URL, session_secret=SECRET, ttl_minutes=480, clock=clock

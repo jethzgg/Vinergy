@@ -204,6 +204,7 @@ def slow_stock_take(monkeypatch, seconds=0.3):
 
 KEY_A1 = "key-user-a-000000000001"
 KEY_A2 = "key-user-a-000000000002"
+KEY_B1 = "key-user-b-000000000001"
 
 
 # --- session, CSRF and request order (§1.3, §3) ------------------------------------------------
@@ -1054,3 +1055,68 @@ def test_cancel_and_confirmation_replay_race(svc, url):
     assert svc.confirm('USER-A', request)[1]['status'] == 'CANCELLED'
     assert stock(url) == 6
     assert scalar(url, 'SELECT count(*) FROM reservation') == 1
+
+
+def test_read_endpoints_http_auth_ownership_filter_order_and_no_store(client, svc, url, clock):
+    d1 = draft(svc, 'USER-A', 'ST-01', 'FAM_A')
+    _, r1 = svc.confirm('USER-A', confirm_req(d1, KEY_A1))
+    clock.now = T0 + 1 * MIN
+    d2 = draft(svc, 'USER-A', 'ST-03', 'FAM_A')
+    _, r2 = svc.confirm('USER-A', confirm_req(d2, KEY_A2))
+    db = draft(svc, 'USER-B', 'ST-01', 'FAM_B')
+    _, rb = svc.confirm('USER-B', confirm_req(db, KEY_B1))
+    svc.cancel('USER-A', r1['reservation_id'])
+
+    a, b = login(url, 'USER-A'), login(url, 'USER-B')
+    assert call(client, 'GET', '/api/v1/reservations').status_code == 401
+    assert call(client, 'GET', '/api/v1/reservations/' + r1['reservation_id']).status_code == 401
+    assert call(client, 'GET', '/api/v1/reservations/' + rb['reservation_id'], session=a).status_code == 404
+
+    listed = call(client, 'GET', '/api/v1/reservations', session=a)
+    assert listed.status_code == 200
+    assert listed.headers['cache-control'] == 'no-store'
+    assert [r['reservation_id'] for r in listed.json()['reservations']] == [r2['reservation_id'], r1['reservation_id']]
+
+    active_only = call(client, 'GET', '/api/v1/reservations?status=ACTIVE', session=a)
+    assert active_only.status_code == 200
+    assert [r['reservation_id'] for r in active_only.json()['reservations']] == [r2['reservation_id']]
+
+    detail = call(client, 'GET', '/api/v1/reservations/' + r2['reservation_id'], session=a)
+    assert detail.status_code == 200
+    assert detail.headers['cache-control'] == 'no-store'
+    assert detail.json()['reservation']['status'] == 'ACTIVE'
+
+    b_listed = call(client, 'GET', '/api/v1/reservations', session=b)
+    assert [r['reservation_id'] for r in b_listed.json()['reservations']] == [rb['reservation_id']]
+
+
+def test_sweep_skips_when_advisory_lock_held(svc, url, clock):
+    d = draft(svc)
+    _, reservation = svc.confirm('USER-A', confirm_req(d, KEY_A1))
+    clock.now = T0 + 15 * MIN
+    with psycopg.connect(url, autocommit=True) as holder, holder.transaction():
+        assert holder.execute("SELECT pg_try_advisory_xact_lock(hashtextextended('EXPIRY_WORKER', 0))").fetchone()[0] is True
+        assert svc.expire_due() is None
+    assert stock(url) == 5
+    assert scalar(url, 'SELECT status FROM reservation WHERE reservation_id = %s', (reservation['reservation_id'],)) == 'ACTIVE'
+    assert svc.expire_due() == 1
+    assert stock(url) == 6
+
+
+def test_sweep_isolates_locked_station_with_savepoint(url, clock):
+    from dataclasses import replace
+    service = ReservationService(url, replace(ReservationSettings(), expiry_lock_timeout_ms=100), SECRET, clock)
+    d1 = draft(service, 'USER-A', 'ST-01', 'FAM_A')
+    _, r1 = service.confirm('USER-A', confirm_req(d1, KEY_A1))
+    d2 = draft(service, 'USER-B', 'ST-03', 'FAM_A')
+    _, r2 = service.confirm('USER-B', confirm_req(d2, KEY_B1))
+    clock.now = T0 + 15 * MIN
+    with psycopg.connect(url, autocommit=True) as holder, holder.transaction():
+        holder.execute("SELECT 1 FROM station_battery_stock WHERE station_id='ST-01' AND family_code='FAM_A' FOR UPDATE")
+        assert service.expire_due() == 1
+    assert scalar(url, 'SELECT status FROM reservation WHERE reservation_id = %s', (r1['reservation_id'],)) == 'ACTIVE'
+    assert scalar(url, 'SELECT status FROM reservation WHERE reservation_id = %s', (r2['reservation_id'],)) == 'EXPIRED'
+    assert stock(url, 'ST-01', 'FAM_A') == 5
+    assert stock(url, 'ST-03', 'FAM_A') == 8
+    assert service.expire_due() == 1
+    assert stock(url, 'ST-01', 'FAM_A') == 6
