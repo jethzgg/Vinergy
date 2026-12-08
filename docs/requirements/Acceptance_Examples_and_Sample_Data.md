@@ -1,6 +1,6 @@
 # Vinergy — Ví dụ nghiệm thu và dữ liệu mẫu
 
-Phiên bản 0.4. Cập nhật ngày 24 tháng 11 năm 2026. **Yêu cầu đang chờ nhóm rà soát.** AE-01–AE-07 và các phần liên quan Sprint 1 của AE-20/21/23/24 đã có kiểm thử local, được truy vết trong [báo cáo Sprint 1](../plans/1.3.4-sprint-1-review.md). Các mục checklist bên dưới thể hiện kịch bản yêu cầu, trạng thái chạy thực tế lấy từ báo cáo. M4 rà soát bộ dữ liệu mẫu và thiết kế dữ liệu; M7 xây dựng ca kiểm thử từ các ví dụ; M1 rà soát hành vi mong muốn. [SRS](SRS.md) là nguồn chuẩn cho mã yêu cầu và quy tắc; [danh sách công việc sản phẩm](Product_Backlog.md) liên kết chúng với các công việc cần thực hiện.
+Phiên bản 0.5. Cập nhật ngày 08 tháng 12 năm 2026. **Sprint 1 (`AE-01`–`AE-07`) và Sprint 2 (`AE-08`–`AE-18`, `AE-21`, `AE-23d/e/f`) đã có bằng chứng kiểm thử và nghiệm thu kỹ thuật trong [2.3.2-reservation-verification.md](../plans/2.3.2-reservation-verification.md) và [hồ sơ review Sprint 2 (2.3.3)](../plans/2.3.3-sprint-2-review.md); các ví dụ chatbot Sprint 3 (`AE-19`–`AE-20`, `AE-22`) đang chờ triển khai ở Sprint 3.** M4 rà soát bộ dữ liệu mẫu và thiết kế dữ liệu; M7 xây dựng ca kiểm thử từ các ví dụ; M1 rà soát hành vi mong muốn. [SRS](SRS.md) là nguồn chuẩn cho mã yêu cầu và quy tắc; [danh sách công việc sản phẩm](Product_Backlog.md) liên kết chúng với các công việc cần thực hiện.
 
 ## Bộ dữ liệu mẫu ban đầu
 

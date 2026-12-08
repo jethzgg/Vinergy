@@ -1,6 +1,6 @@
 # Đặc tả yêu cầu phần mềm Vinergy
 
-Phiên bản 0.4. Cập nhật ngày 24 tháng 11 năm 2026. **Bản nháp — đang chờ nhóm rà soát.** Người phụ trách: M1; người rà soát đề xuất: M2, M4 và M7. Tài liệu mô tả yêu cầu của ba sprint. Phần tìm kiếm Sprint 1 đã có bản triển khai local và bằng chứng kiểm thử trong [báo cáo Sprint 1](../plans/1.3.4-sprint-1-review.md). Hồ sơ rà soát M1 và các quyết định cần nhóm xác nhận nằm trong [M1_REVIEW.md](../plans/1.3.4-sprint-1-review.md).
+Phiên bản 0.5. Cập nhật ngày 08 tháng 12 năm 2026. **Sprint 1 & Sprint 2 đã triển khai và nghiệm thu kỹ thuật; phần Sprint 3 đang chuẩn bị triển khai.** Người phụ trách: M1; người rà soát đề xuất: M2, M4 và M7. Tài liệu mô tả yêu cầu của ba sprint. Phần tìm kiếm Sprint 1 được đối chiếu trong [báo cáo Sprint 1](../plans/1.3.4-sprint-1-review.md); phần đặt pin Sprint 2 và cấu hình vận hành được tổng hợp trong [báo cáo Sprint 2 (2.3.3)](../plans/2.3.3-sprint-2-review.md).
 
 ## 1. Mục đích, phạm vi và cơ sở yêu cầu
 
@@ -203,11 +203,11 @@ Bảo mật, quyền riêng tư, thao tác bằng bàn phím, nhãn và thông b
 
 | Quyết định | Cách xử lý hiện tại | Người phụ trách rà soát | Mốc chốt / WBS |
 | --- | --- | --- | --- |
-| Mỗi người chỉ có một đơn hoạt động | Đề xuất M1 cho demo 2.1.1: cho phép nhiều đơn ACTIVE của một người khi từng bản nháp riêng đều hợp lệ và còn tồn kho. Mỗi nháp vẫn chỉ tạo được một đơn. Chờ xác nhận của M1/M2. | M1/M2 | Trong 2.1.1; trước triển khai đặt pin 2.2.1 |
-| Thời gian giữ pin/thời hạn bản nháp | Đề xuất M1 cho demo 2.1.1: giữ pin 15 phút kể từ khi xác nhận thành công, nháp có hiệu lực 5 phút từ khi tạo. Hai giá trị cấu hình độc lập ở máy chủ. Ví dụ AE-09a, AE-10b dùng hai mốc này để M3 và M7 đối chiếu. Chờ xác nhận của M1/M2/M4. | M1/M2/M4 | Trong 2.1.1/2.1.3; trước 2.2.1 và kiểm thử hết hạn |
-| Lịch xử lý hết hạn và phục hồi | Thống nhất chu kỳ tác vụ, độ trễ hoàn pin tối đa và phục hồi khi tiến trình nền lỗi; giữ BR-09 khi đọc/hủy. | M2/M6/M7 | Trong 2.1.3; trước 2.2.5 và nghiệm thu 2.3.2 |
+| Mỗi người chỉ có một đơn hoạt động | **Đã chốt cho demo Sprint 2 (2.3.3):** `MAX_ACTIVE_RESERVATIONS_PER_USER = 0` — cho phép nhiều đơn `ACTIVE` của một người khi từng bản nháp riêng đều hợp lệ và còn tồn kho; mỗi bản nháp chỉ tạo được một đơn (`DRAFT_ALREADY_USED`). Xem [báo cáo Sprint 2](../plans/2.3.3-sprint-2-review.md). | M1/M2 | Đã triển khai & nghiệm thu tại 2.3.2–2.3.3 |
+| Thời gian giữ pin/thời hạn bản nháp | **Đã chốt cho demo Sprint 2 (2.3.3):** giữ pin `15` phút (`RESERVATION_HOLD_MINUTES = 15`) kể từ khi xác nhận thành công; bản nháp hiệu lực `5` phút (`DRAFT_TTL_MINUTES = 5`) từ khi tạo, độc lập ở máy chủ (`AE-09a`, `AE-10b`). | M1/M2/M4 | Đã triển khai & nghiệm thu tại 2.3.2–2.3.3 |
+| Lịch xử lý hết hạn và phục hồi | **Đã chốt cho demo Sprint 2 (2.3.3):** `EXPIRY_SWEEP_INTERVAL_SECONDS = 30`, `EXPIRY_MAX_RELEASE_DELAY_SECONDS = 60`, `EXPIRY_LOCK_TIMEOUT_MS = 5000`; giữ đối soát `BR-09` khi đọc/hủy/replay và phục hồi khi worker lỗi. | M2/M6/M7 | Đã triển khai & nghiệm thu tại 2.2.5, 2.3.2–2.3.3 |
 | Nhà cung cấp/mô hình, hạn mức/ngân sách/giới hạn gọi | Thống nhất cấu hình thử nghiệm kỹ thuật, sau đó xác nhận giới hạn chatbot cuối cùng; tài liệu này không thực hiện thiết lập có trả phí. | M2/M6 | Cấu hình thử nghiệm trước 1.3.2; giới hạn cuối cùng trước 3.1.3 |
-| Lỗi API/phiên demo | Định nghĩa tạo phiên, danh tính, hết hạn/phục hồi và biện pháp bảo vệ; quy định cách truyền lỗi theo ý nghĩa, gồm gửi lại khi đang xử lý. | M2/M4 | Hợp đồng ban đầu trong 1.1.2; hợp đồng đặt pin trong 2.1.3 trước 2.2.1 |
+| Lỗi API/phiên demo | **Đã chốt và nghiệm thu trong [api_contracts.md §3 & §6](../architecture/api_contracts.md):** `SESSION_TTL_MINUTES = 480`, cookie `HttpOnly` + `X-CSRF-Token` HMAC, `IDEMPOTENCY_LOCK_TIMEOUT_MS = 5000`, `409 REQUEST_IN_PROGRESS` (`Retry-After: 1`). | M2/M4 | Đã triển khai & nghiệm thu tại 2.2.1–2.2.5, 2.3.2–2.3.3 |
 | Lưu giữ dữ liệu riêng tư | Liệt kê trường lưu, mục đích, quyền truy cập và thời hạn lưu/xóa trước khi bật lưu trữ/ghi nhật ký liên quan. | M2/M7 | Chính sách ban đầu trong 1.1.2; xem lại nội dung hội thoại trước 3.1.3 |
 | Kích thước hiển thị máy tính/di động | Thống nhất ma trận kích thước và kiểm tra bàn phím cho tìm kiếm, sau đó mở rộng sang đặt pin/hội thoại. | M3/M5/M7 | Nguyên mẫu tìm kiếm trong 1.2.1; mở rộng trong 2.1.2 và 3.1.2 |
 | Mục tiêu độ trễ | Xác định môi trường/mẫu đo và dùng kết quả đo ban đầu để thống nhất mục tiêu trước nghiệm thu cuối. | M2/M7 | Phương pháp trong 1.3.3; mục tiêu sau rà soát Sprint 1, trước 3.3.2 |

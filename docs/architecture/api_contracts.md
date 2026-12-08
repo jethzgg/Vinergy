@@ -1,6 +1,6 @@
 # Vinergy — Hợp đồng API & LLM Tool (v2.2 — Sprint 1 + đặt pin Sprint 2)
 
-> **Trạng thái:** §1–§5 v1.0 rev 2 (Task 1.1.2, M2). §6 Draft v2.2 (Task 2.1.3, M4 — Bui Quang Minh), chờ rà soát cùng M1, M2, M3, M6 | **Phụ trách:** M2 (Vu Duy Quang) và M4  
+> **Trạng thái:** §1–§5 v1.0 rev 2 (Task 1.1.2, M2). §6 v2.2 (Task 2.1.3, M4 — Bui Quang Minh) — đã triển khai và nghiệm thu Sprint 2 (`2.2.1`–`2.2.5`, `2.3.2`, [2.3.3](../plans/2.3.3-sprint-2-review.md)) | **Phụ trách:** M2 (Vu Duy Quang) và M4  
 > **Tham chiếu:** [architecture.md](./architecture.md), [tool_schemas.json](./tool_schemas.json), [SRS.md](../requirements/SRS.md), [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md), [seed_stations_v0.json](../../data/seed_stations_v0.json)  
 > **Phạm vi:** Hợp đồng Sprint 1 (§1–§5) và hợp đồng đặt pin Sprint 2 (§6, thiết kế ở [Reservation_Design.md](../design/Reservation_Design.md)). Thêm endpoint là thay đổi tương thích nên vẫn dùng base path `/api/v1`. Mọi ví dụ trong tài liệu được tính từ dữ liệu seed và khớp với giá trị đối chiếu của AE.
 

@@ -1,6 +1,6 @@
 # Vinergy — Thiết kế đặt pin: trạng thái, dữ liệu và giao dịch (WBS 2.1.3)
 
-> **Trạng thái:** Draft v2.3 (Sprint 2, Task 2.1.3), đã đối chiếu 2.1.1 (`840319d`), góp ý review 25/11 và review 2.2.1 ngày 28/11, chờ rà soát | **Phụ trách:** M4 (Bui Quang Minh), rà soát cùng M1, M2, M3, M6, M7
+> **Trạng thái:** v2.3 (Sprint 2, Task 2.1.3), đã đối chiếu 2.1.1 (`840319d`), góp ý review 25/11 và 28/11 — đã triển khai và nghiệm thu Sprint 2 tại [2.3.3-sprint-2-review.md](../plans/2.3.3-sprint-2-review.md) | **Phụ trách:** M4 (Bui Quang Minh), rà soát cùng M1, M2, M3, M6, M7
 > **Tham chiếu:** [SRS.md](../requirements/SRS.md) v0.4 BR-05…BR-10, FR-06…FR-09, §8; [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md) v0.4 AE-08…AE-18 (gồm AE-09a, AE-10a, AE-10b, AE-11a của 2.1.1); [architecture.md](../architecture/architecture.md) AD-04, AD-07, AD-09; [api_contracts.md](../architecture/api_contracts.md) §3, §6; [Database_Design.md](./Database_Design.md)
 > **Phạm vi:** Thiết kế mà 2.2 (M2/M5/M6) dùng để triển khai form đặt pin, xem, hủy và hết hạn đơn. Hợp đồng HTTP chi tiết nằm ở [api_contracts.md §6](../architecture/api_contracts.md#6-đặt-pin-sprint-2). Tài liệu này giải thích **vì sao** và **giao dịch chạy thế nào**.
 
