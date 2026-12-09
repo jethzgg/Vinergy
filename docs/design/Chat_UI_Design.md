@@ -76,3 +76,125 @@ stateDiagram-v2
     Rejected --> [*]: Bấm "Tạo bản nháp mới" / "Đặt trạm gần nhất còn pin" / "Xem Đơn của tôi"
     Confirmed --> [*]: Hiển thị reservation_id thật & liên kết /#orders/{reservation_id}
 ```
+
+---
+
+## 3. Wireframe các thành phần Chat Cards & Trạng thái hội thoại
+
+### 3.1. Khung hội thoại & Thanh ngữ cảnh tin cậy (`ChatContextToolbar`)
+
+Ngữ cảnh `context.location` và `context.family_code` được hiển thị tường minh ngay phía trên luồng hội thoại để người dùng thấy rõ ứng dụng đang truyền ngữ cảnh nào lên máy chủ (tọa độ chỉ chèn ở tầng backend, không nhúng vào prompt gửi LLM — `AD-05`, `NFR-04`).
+
+```text
++-----------------------------------------------------------------------------------+
+|  TRỢ LÝ HỘI THOẠI VINERGY (2 Ý ĐỊNH)                 [ Chuyển sang biểu mẫu ]     |
+|  [i] Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.      |
++-----------------------------------------------------------------------------------+
+|  Phiên: USER-A · Vị trí: [ LOC-01 · Hai Ba Trung v ] · Nhóm pin: [ FAM_A v ]      |
++-----------------------------------------------------------------------------------+
+|  (Luồng tin nhắn & các thẻ Chat Cards cuộn độc lập — role="log" aria-live="polite")|
+|  ...                                                                              |
++-----------------------------------------------------------------------------------+
+|  Gợi ý nhanh: [ Trạm sạc gần nhất ] [ Trạm đổi pin gần nhất ] [ Đặt 1 pin gần nhất]|
+|  [ Nhập yêu cầu tiếng Việt (1–1000 ký tự)...                            ] [ Gửi ] |
++-----------------------------------------------------------------------------------+
+```
+
+### 3.2. Thẻ Hỏi làm rõ ngữ cảnh (`ClarificationChatCard`)
+
+Xuất hiện khi thiếu `location`, thiếu `family_code` (`CONV-02`), người dùng nêu tên hãng xe thực tế (`CONV-03`), yêu cầu số lượng khác `1` (`CONV-05`) hoặc đòi đặt cổng sạc (`CONV-04`). Thẻ luôn cung cấp các nút chọn nhanh bằng bàn phím/chuột để người dùng bổ sung ngay mà không cần gõ lại từ đầu.
+
+```text
++-----------------------------------------------------------------------+
+|  [?] CẦN BỔ SUNG THÔNG TIN ĐỂ TIẾP TỤC                                |
+|  Bạn chưa chọn vị trí và nhóm pin mô phỏng trên ứng dụng.             |
+|  (Lưu ý: FAM_A và FAM_B là hai nhóm pin giả lập, không suy đoán từ    |
+|   tên hãng xe thực tế như VinFast hay Dat Bike.)                      |
++-----------------------------------------------------------------------+
+|  1. Chọn vị trí xuất phát:                                            |
+|     [ LOC-01 · Hai Ba Trung ] [ Gần ST-02 ] [ Tại ST-05 ]             |
+|  2. Chọn nhóm pin mô phỏng:                                           |
+|     [ Chọn FAM_A ]  [ Chọn FAM_B ]                                    |
++-----------------------------------------------------------------------+
+|  [ Tiếp tục yêu cầu vừa gửi ]                  [ Mở biểu mẫu tìm trạm ]|
++-----------------------------------------------------------------------+
+```
+
+### 3.3. Thẻ Danh sách & Chi tiết trạm từ `tool_results` (`StationSearchChatCard` / `StationDetailChatCard`)
+
+Render hoàn toàn từ `SearchStationsData` / `StationDetailData`. Phân biệt rõ dịch vụ sạc (`CHARGING` — chỉ tra cứu & mở Google Maps chỉ đường, không có nút đặt chỗ) và dịch vụ đổi pin (`SWAPPING` — chỉ bật nút tạo bản nháp khi `booking_eligible === true`).
+
+```text
++-----------------------------------------------------------------------+
+|  KẾT QUẢ TÌM TRẠM TỪ MÁY CHỦ · 4 trạm (SWAPPING · FAM_A · <= 2 km)    |
+|  Sắp xếp theo khoảng cách đường thẳng · Dữ liệu mô phỏng              |
++-----------------------------------------------------------------------+
+|  1. ST-01 · Vinergy Demo Station 01             0.0 km   [ Đang mở ]  |
+|     Hai Ba Trung demo area · Sạc + Đổi pin                            |
+|     Pin đổi FAM_A: 6 pin khả dụng · Cổng sạc FAM_A: 3 cổng            |
+|     [ Chỉ đường (Maps) ]                  [ Tạo bản nháp đặt 1 pin ]  |
++-----------------------------------------------------------------------+
+|  2. ST-03 · Vinergy Demo Station 03             0.9 km   [ Đang mở ]  |
+|     Hai Ba Trung demo area · Đổi pin                                  |
+|     Pin đổi FAM_A: 8 pin khả dụng                                     |
+|     [ Chỉ đường (Maps) ]                  [ Tạo bản nháp đặt 1 pin ]  |
++-----------------------------------------------------------------------+
+|  3. ST-05 · Vinergy Demo Station 05             1.3 km   [ Hết pin ]  |
+|     Hai Ba Trung demo area · Sạc + Đổi pin                            |
+|     Pin đổi FAM_A: 0 pin (Hết pin khả dụng — không thể đặt giữ)       |
+|     [ Chỉ đường (Maps) ]                     [ Không đủ điều kiện ]   |
++-----------------------------------------------------------------------+
+```
+
+### 3.4. Thẻ Bản nháp & Xác nhận đặt pin (`DraftConfirmChatCard`) và Trạng thái Đổi lựa chọn
+
+Hiển thị bắt buộc đầy đủ **4 thông tin cốt lõi** (`trạm`, `nhóm pin`, `số lượng cố định = 1 pin`, `thời hạn giữ & hạn bản nháp`) cùng nhãn **`Bản nháp chưa giữ tồn kho`** (`BR-06`, `AE-09`).
+
+```text
++-----------------------------------------------------------------------+
+|  XÁC NHẬN BẢN NHÁP ĐẶT PIN                          [ Chưa giữ pin ]  |
+|  Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại trạm thực tế.  |
++-----------------------------------------------------------------------+
+|  [i] Bản nháp chưa giữ tồn kho. Tồn kho chỉ giảm 1 pin sau khi bạn    |
+|      nhấn "Xác nhận đặt 1 pin" và máy chủ trả về mã đơn.              |
++-----------------------------------------------------------------------+
+|  TRẠM ĐỔI PIN                                                         |
+|  ST-03 · Vinergy Demo Station 03                         [ Đang mở ]  |
+|  Hai Ba Trung demo area · 2.6 km đường thẳng · Tồn kho hiện tại: 8    |
++-----------------------------------------------------------------------+
+|  NHÓM PIN                |  SỐ LƯỢNG (BR-05)                          |
+|  FAM_A                   |  1 pin (cố định)                           |
+|  Fictional family A      |  Mỗi đơn chỉ giữ đúng 1 pin                |
++-----------------------------------------------------------------------+
+|  HẠN XÁC NHẬN BẢN NHÁP            |  THỜI LƯỢNG GIỮ PIN KHI XÁC NHẬN  |
+|  Còn 04:48 (đến 18:35:00 UTC)     |  15 phút (từ draft.hold_minutes)  |
++-----------------------------------------------------------------------+
+|  draft_id: 5f0c2a1e-7b3d-4c6e-9a10-2b4d6f8a0c11 · Phiên: USER-A       |
+|  Idempotency-Key: 8b2f6c1a-3d4e-4f5a-9b6c-7d8e9f0a1b2c                |
++-----------------------------------------------------------------------+
+|  [ Đổi sang trạm khác ]                     [ Xác nhận đặt 1 pin ]    |
++-----------------------------------------------------------------------+
+```
+
+**Trạng thái khi người dùng đổi lựa chọn (`SUPERSEDED` — `CONV-08`):**
+- Khi người dùng yêu cầu *"Thôi đổi sang đặt 1 pin ở trạm ST-03 đi"*, hệ thống gọi `prepare_reservation_draft` tạo `draft_id` mới.
+- Thẻ bản nháp cũ (`ST-01`) lập tức chuyển sang nền `slate-50` viền đứt nét với nhãn **`[ Đã thay bằng bản nháp mới ]`**, ẩn/khóa nút `Xác nhận đặt 1 pin`, và hiển thị chỉ dẫn *"Bạn đã đổi lựa chọn — vui lòng kiểm tra và xác nhận lại trên thẻ bản nháp mới bên dưới."*
+
+**Trạng thái sau khi xác nhận thành công (`OrderConfirmedChatCard`):**
+- Chỉ render khi `POST /api/v1/reservations` trả `201 Created` hoặc `200 Idempotent-Replayed`.
+- Hiện rõ `reservation_id` UUID thật, trạng thái `ACTIVE` (`Đang giữ 1 pin`), hạn giữ thực tế `expires_at`, banner đối soát nếu `Idempotent-Replayed: true`, nút `Chỉ đường (Maps)` và liên kết trực tiếp **`Xem chi tiết / Hủy đơn (/#orders/{reservation_id})`**.
+
+### 3.5. Thẻ Fallback dịch vụ AI (`ManualFormFallbackCard`)
+
+Khi `POST /api/v1/chat` trả `429` / `503` / `504` hoặc trả `200` kèm `"fallback": "MANUAL_FORM"` (vượt `LLM_MAX_TOOL_ROUNDS` / `INTERNAL_ERROR`), UI render thẻ cảnh báo rõ ràng (tách biệt hoàn toàn với kết quả tìm kiếm rỗng `stations: []`):
+
+```text
++-----------------------------------------------------------------------+
+|  [!] TRỢ LÝ AI TẠM GIÁN ĐOẠN · MÃ THAM CHIẾU req_01JD7K...            |
+|  Hết thời gian chờ phản hồi từ nhà cung cấp mô hình (UPSTREAM_TIMEOUT)|
+|  • Không có đơn đặt pin nào được tạo tự động và tồn kho không đổi.    |
+|  • Bạn có thể chuyển ngay sang biểu mẫu thủ công với ngữ cảnh đã chọn.|
++-----------------------------------------------------------------------+
+|  [ Thử gửi lại câu hỏi ]         [ Chuyển sang biểu mẫu thủ công -> ] |
++-----------------------------------------------------------------------+
+```
