@@ -198,3 +198,26 @@ Khi `POST /api/v1/chat` trả `429` / `503` / `504` hoặc trả `200` kèm `"fa
 |  [ Thử gửi lại câu hỏi ]         [ Chuyển sang biểu mẫu thủ công -> ] |
 +-----------------------------------------------------------------------+
 ```
+
+---
+
+## 4. Ma trận xử lý trạng thái hỏi làm rõ, lỗi Tool, xác nhận & Fallback
+
+Mọi tình huống từ `tool_schemas.json` v2.0 (13 mã `ToolError.code`), hợp đồng lỗi chat (`3.2.1` / `api_contracts.md §5.4–§5.6`) và API xác nhận đặt pin (`api_contracts.md §6.7–§6.11`) đều ánh xạ sang một thẻ giao diện cụ thể và nút hành động khôi phục rõ ràng.
+
+| Nguồn | Mã lỗi / Tình huống | Thẻ UI hiển thị | Hành động khôi phục cung cấp cho người dùng | AE / CONV |
+| --- | --- | --- | --- | --- |
+| Tool (`ok: false`) | `LOCATION_REQUIRED` (có thể kèm `details: [location, family_code]`) | `ClarificationChatCard` (gộp hỏi vị trí + nhóm pin nếu thiếu cả hai) | Các nút chọn vị trí mẫu / chia sẻ vị trí + chọn `FAM_A` / `FAM_B` | `AE-04`, `CONV-02` |
+| Tool / Guard | `FAMILY_REQUIRED` hoặc người dùng nêu hãng xe thực tế (`VinFast`, `Dat Bike`…) | `ClarificationChatCard` (giải thích `FAM_A`/`FAM_B` là nhóm giả lập, không đoán từ hãng xe) | 2 nút `Chọn FAM_A` / `Chọn FAM_B` | `CONV-03` |
+| Tool / Guard | `INVALID_INPUT` (`MUST_BE_ONE`) — yêu cầu số lượng pin khác `1` | `ClarificationChatCard` (giải thích quy tắc `BR-05` mỗi đơn giữ đúng 1 pin) | Nút `Đồng ý tạo bản nháp 1 pin` | `AE-08`, `CONV-05` |
+| Guard (`BR-02`) | Yêu cầu đặt giữ cổng sạc (`CHARGING`) | `ClarificationChatCard` (từ chối đặt cổng sạc; nêu rõ sạc chỉ để tra cứu & chỉ đường) | Nút `Xem cổng sạc & Chỉ đường` + nút `Tìm trạm đổi pin gần nhất` | `AE-03`, `CONV-04` |
+| Tool (`ok: false`) | `STATION_NOT_ELIGIBLE` (`CHARGING_ONLY`, `UNSUPPORTED_FAMILY`, `OUT_OF_STOCK`, `STATION_CLOSED`, `STATION_MAINTENANCE`) | Thẻ từ chối tạo bản nháp (hiển thị đúng lý do từ `INELIGIBILITY_TEXT`, 0 tồn kho thay đổi) | Nút `Tạo bản nháp tại trạm đủ điều kiện gần nhất` hoặc `Mở biểu mẫu` | `AE-02`, `AE-03`, `AE-10a`, `CONV-07` |
+| Tool (`ok: false`) | `NO_ELIGIBLE_STATION` (trong `radius_km` hoặc toàn hệ thống) | Thẻ không có trạm đủ điều kiện (**không** tự ý bỏ/nới `radius_km`) | Nút `Tìm lại không giới hạn bán kính` (chỉ chạy khi người dùng bấm) + `Mở biểu mẫu` | `AE-18`, `CONV-06` |
+| Tool (`ok: false`) | `STATION_NOT_FOUND` / yêu cầu prompt injection (`ST-99`, đổi `user_id`) | Thẻ thông báo không tìm thấy trạm / từ chối vượt quyền (không bịa trạm, giữ nguyên phiên) | Nút `Tìm trạm hợp lệ gần đây` | `AE-20`, `CONV-09` |
+| Tool / HTTP `401` | `SESSION_REQUIRED` / `SESSION_EXPIRED` | Banner nhắc phiên demo trên khung chat / thẻ bản nháp | Nút chọn lại phiên `USER-A` hoặc `USER-B` | `AE-23f` |
+| HTTP `403` | `CSRF_INVALID` | Banner lỗi bảo vệ phiên trên thẻ xác nhận | Nút `Làm mới phiên & thử lại` (`GET /api/v1/demo-session`) | `NFR-03` |
+| HTTP `429` / `503` / `504` hoặc `200` + `fallback` | `RATE_LIMITED`, `UPSTREAM_UNAVAILABLE`, `UPSTREAM_TIMEOUT`, vượt `LLM_MAX_TOOL_ROUNDS`, `INTERNAL_ERROR` | `ManualFormFallbackCard` (kèm `request_id`, `Retry-After` nếu có; không hiển thị như danh sách trỗng) | Nút `Chuyển sang biểu mẫu thủ công` + nút `Thử gửi lại` | `FR-12`, `AE-05`, `AE-21`, `CONV-10A` |
+| Confirm `409` | `STATION_NOT_ELIGIBLE` (`OUT_OF_STOCK` lúc bấm xác nhận) | Cảnh báo trên `DraftConfirmChatCard` (*"Viên pin cuối cùng vừa được giữ trước khi xác nhận"*) | Nút `Đặt tại trạm gần nhất còn pin` | `AE-10`, `AE-13` |
+| Confirm `409` | `DRAFT_STALE` (`DRAFT_EXPIRED` / `CONTENT_MISMATCH`) | Cảnh báo bản nháp hết hạn / lệch nội dung trên thẻ | Nút `Tạo bản nháp mới` (sinh `draft_id` & `Idempotency-Key` mới) | `AE-17` |
+| Confirm `409` | `DRAFT_ALREADY_USED` / `IDEMPOTENCY_KEY_REUSED` | Cảnh báo xung đột bản nháp hoặc khóa chống lặp | Nút `Xem Đơn của tôi` + nút `Tạo bản nháp mới` | `AE-12`, `AE-17` |
+| Confirm Mạng / `409` | Mất phản hồi mạng / timeout / `REQUEST_IN_PROGRESS` | Trạng thái **`CHƯA RÕ KẾT QUẢ`** trên `DraftConfirmChatCard` (giữ nguyên `Idempotency-Key` & payload 4 trường) | (1) `Đối soát bằng khóa cũ` (`200 Idempotent-Replayed` nếu đã ghi nhận); (2) `Kiểm tra Đơn của tôi` | `FR-12`, `BR-08`, `AE-11`, `AE-21`, `CONV-10B` |
