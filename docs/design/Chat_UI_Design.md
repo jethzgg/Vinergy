@@ -20,3 +20,59 @@ Thiết kế WBS `3.1.2` chuẩn hóa toàn bộ giao diện thẻ hội thoại
 | **Hệ màu ngữ nghĩa & chữ số** | Đồng bộ hoàn toàn với `index.css` của Sprint 1–2: `swap` (emerald `#059669`) cho đổi pin / đủ điều kiện / đơn `ACTIVE`; `charge` (cyan `#0284c7`) cho trạm sạc (chỉ tra cứu & chỉ đường); `warn` (amber `#d97706`) cho trạng thái hỏi làm rõ, hết pin, bản nháp sắp hết hạn và `UNKNOWN_OUTCOME`; `stop` (crimson `#dc2626`) cho từ chối / lỗi xác nhận / lỗi dịch vụ; `slate` cho bề mặt chat và bản nháp đã hết hiệu lực/bị thay thế. Mọi mã trạm, UUID, số lượng, khoảng cách và đồng hồ đếm ngược dùng lớp `.num` (`tabular-nums`, monospace). |
 | **Mẫu bị từ chối (Anti-patterns)** | Không suy đoán `FAM_A`/`FAM_B` từ tên hãng xe thực tế (`VinFast`, `Feliz`, `Dat Bike`…); không truyền tọa độ `lat`/`lng` hay `user_id` trong văn bản prompt gửi LLM (`AD-05`, `NFR-04`); không cho sửa số lượng khác `1` trên thẻ bản nháp (`BR-05`); không hiện nút đặt pin trên thẻ trạm chỉ sạc (`BR-02`); không tự ý mở rộng `radius_km` khi `NO_ELIGIBLE_STATION` (`AE-18`); không biến lỗi `503`/`504`/`429`/`INTERNAL_ERROR` thành danh sách trạm rỗng (`AE-05`, `AE-21`); không tự sinh `Idempotency-Key` mới khi đối soát lỗi mất phản hồi (`BR-08`). |
 | **Thông báo mô phỏng (`BR-01`)** | Hiển thị cố định trên khung chat và lặp lại trên mọi thẻ bản nháp / thẻ đơn xác nhận: **“Dữ liệu mô phỏng — thông tin trạm và việc đặt pin không có hiệu lực tại các trạm thực tế.”** |
+
+---
+
+## 2. Luồng tương tác hội thoại & Máy trạng thái Thẻ xác nhận
+
+### 2.1. Luồng tổng thể từ tin nhắn người dùng đến thẻ kết quả / đơn đặt pin thật
+
+```mermaid
+flowchart TD
+    UserInput["Người dùng gửi câu hỏi / chọn gợi ý<br/>kèm context { location?, family_code? }"] --> PostChat["POST /api/v1/chat<br/>(yêu cầu phiên demo + X-CSRF-Token)"]
+
+    PostChat -->|401 / 403 Phiên hoặc CSRF lỗi| SessionCard["Thẻ nhắc chọn / làm mới phiên demo<br/>(SESSION_REQUIRED / SESSION_EXPIRED / CSRF_INVALID)"]
+    PostChat -->|429 / 503 / 504 hoặc fallback = MANUAL_FORM| FallbackCard["Thẻ Fallback dịch vụ AI (ManualFormFallbackCard)<br/>• Không bịa kết quả rỗng hay đặt thành công<br/>• Nút 'Chuyển sang biểu mẫu thủ công'"]
+    PostChat -->|200 OK ChatResponse| ParseTurn["Đọc reply + duyệt mảng tool_results"]
+
+    ParseTurn -->|Thiếu location / family_code / hãng xe / quantity != 1 / đòi đặt sạc| ClarifyCard["Thẻ Hỏi làm rõ (ClarificationChatCard)<br/>• Chọn vị trí mẫu / chia sẻ GPS<br/>• Chọn FAM_A hoặc FAM_B<br/>• Xác nhận đặt đúng 1 pin hoặc chuyển sang đổi pin"]
+    ClarifyCard -->|Người dùng bấm chip chọn nhanh| UserInput
+
+    ParseTurn -->|tool = search_stations / get_station_detail & ok = true| StationCard["Thẻ Danh sách / Chi tiết trạm (StationChatCard)<br/>• CHARGING: chỉ hiện cổng sạc & nút Chỉ đường (Maps)<br/>• SWAPPING đủ điều kiện: nút 'Tạo bản nháp 1 pin'<br/>• Hết pin / đóng cửa / khác nhóm: hiện rõ lý do §4.2"]
+    StationCard -->|Bấm 'Tạo bản nháp 1 pin tại ST-XX'| UserInput
+
+    ParseTurn -->|tool = prepare_reservation_draft & ok = true| SupersedeOld["Đánh dấu thẻ bản nháp OPEN cũ (nếu có)<br/>sang trạng thái SUPERSEDED (khóa xác nhận)"]
+    SupersedeOld --> DraftCard["Thẻ Xác nhận bản nháp mới (DraftConfirmChatCard)<br/>• Mã & tên trạm, khu vực, khoảng cách<br/>• Nhóm pin (FAM_A/FAM_B), số lượng cố định: 1 pin<br/>• Hạn giữ dự kiến (hold_minutes) & đếm ngược expires_at<br/>• Nhãn bắt buộc: Bản nháp chưa giữ tồn kho"]
+
+    DraftCard -->|Người dùng chat đổi trạm / đổi nhóm pin| UserInput
+    DraftCard -->|Người dùng bấm 'Xác nhận đặt 1 pin'| ConfirmReq["POST /api/v1/reservations<br/>Idempotency-Key = K (UUID v4)<br/>{ draft_id, station_id, family_code, quantity: 1 }"]
+
+    ConfirmReq -->|201 Created / 200 Idempotent-Replayed| OrderCard["Thẻ Đơn đã xác nhận (OrderConfirmedChatCard)<br/>• reservation_id (UUID thật), trạng thái ACTIVE<br/>• Hạn giữ pin thực tế (expires_at), tồn kho -1<br/>• Liên kết mở chi tiết đơn /#orders/{reservation_id}"]
+    ConfirmReq -->|Mất phản hồi mạng / Timeout / 409 REQUEST_IN_PROGRESS| UnknownCard["Trạng thái CHƯA RÕ KẾT QUẢ trên thẻ<br/>• Giữ nguyên khóa K & payload 4 trường<br/>• Nút 'Đối soát bằng khóa cũ' & 'Kiểm tra Đơn của tôi'"]
+    UnknownCard -->|Gửi lại đúng khóa K| ConfirmReq
+    ConfirmReq -->|409 OUT_OF_STOCK / DRAFT_STALE / DRAFT_ALREADY_USED| RejectCard["Thông báo từ chối xác nhận trên thẻ<br/>• Gợi ý tạo nháp trạm gần nhất còn pin hoặc tạo nháp mới"]
+```
+
+### 2.2. Máy trạng thái của Thẻ Bản nháp & Xác nhận trong luồng Chat (`DraftConfirmChatCard`)
+
+Khác với hộp thoại modal đơn lẻ ở Sprint 2, luồng hội thoại có thể sinh ra **nhiều thẻ bản nháp liên tiếp** khi người dùng đổi ý (`CONV-08`). Do đó mỗi thẻ bản nháp trong lịch sử chat vận hành theo máy trạng thái riêng và tự động khóa xác nhận khi có bản nháp mới thay thế:
+
+```mermaid
+stateDiagram-v2
+    [*] --> OpenReady: Nhận tool_result prepare_reservation_draft (ok = true)
+
+    OpenReady --> Superseded: Lượt chat sau tạo draft_id mới (đổi trạm / đổi nhóm pin)
+    OpenReady --> ExpiredLocal: Đồng hồ đếm ngược expires_at về 00:00
+    OpenReady --> Submitting: Bấm "Xác nhận đặt 1 pin" (đóng băng payload 4 trường + khóa K)
+
+    ExpiredLocal --> [*]: Bấm "Tạo bản nháp mới" (sinh thẻ draft_id mới ở cuối hội thoại)
+    Superseded --> [*]: Chỉ đọc lịch sử — người dùng xác nhận trên thẻ mới nhất
+
+    Submitting --> Confirmed: 201 Created hoặc 200 Idempotent-Replayed
+    Submitting --> UnknownOutcome: Mất kết nối / Timeout / 409 REQUEST_IN_PROGRESS
+    Submitting --> Rejected: 400 / 401 / 403 / 404 / 409 (OUT_OF_STOCK, DRAFT_STALE, DRAFT_ALREADY_USED)
+
+    UnknownOutcome --> Submitting: Bấm "Đối soát bằng khóa cũ" (gửi lại đúng khóa K & payload cũ)
+    Rejected --> [*]: Bấm "Tạo bản nháp mới" / "Đặt trạm gần nhất còn pin" / "Xem Đơn của tôi"
+    Confirmed --> [*]: Hiển thị reservation_id thật & liên kết /#orders/{reservation_id}
+```
