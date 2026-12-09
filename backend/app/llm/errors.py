@@ -45,27 +45,31 @@ FALLBACK_ERROR_STATUS: dict[str, int] = {
 SAFE_FALLBACK_MESSAGES: dict[str, str] = {
     "UPSTREAM_TIMEOUT": (
         "Không nhận được phản hồi từ nhà cung cấp AI trong thời gian cho phép. "
-        "Vui lòng thử lại hoặc sử dụng biểu mẫu tìm kiếm/đặt pin thủ công."
+        "Vui lòng thử lại hoặc sử dụng biểu mẫu (form) tìm kiếm/đặt pin thủ công."
     ),
     "UPSTREAM_UNAVAILABLE": (
-        "Không thể kết nối hoặc nhà cung cấp AI đang gặp sự cố. "
-        "Vui lòng thử lại hoặc sử dụng biểu mẫu tìm kiếm/đặt pin thủ công."
+        "Không thể kết nối hoặc nhà cung cấp AI gặp lỗi. "
+        "Vui lòng thử lại hoặc sử dụng biểu mẫu (form) tìm kiếm/đặt pin thủ công."
     ),
     "RATE_LIMITED": (
         "Bạn đã vượt giới hạn số lượt chat trong một phút. "
-        "Vui lòng đợi một lát hoặc sử dụng biểu mẫu tìm kiếm/đặt pin thủ công."
+        "Vui lòng đợi một lát hoặc sử dụng biểu mẫu (form) tìm kiếm/đặt pin thủ công."
     ),
     "MAX_TOOL_ROUNDS": (
         "Xin lỗi, trợ lý chưa thể hoàn tất yêu cầu trong số vòng xử lý cho phép. "
-        "Vui lòng sử dụng biểu mẫu tìm kiếm/đặt pin thủ công."
+        "Vui lòng sử dụng biểu mẫu (form) tìm kiếm/đặt pin thủ công."
     ),
     "MAX_TOOL_CALLS": (
         "Xin lỗi, yêu cầu vượt quá giới hạn số lần gọi công cụ trong một lượt. "
-        "Vui lòng sử dụng biểu mẫu tìm kiếm/đặt pin thủ công."
+        "Vui lòng sử dụng biểu mẫu (form) tìm kiếm/đặt pin thủ công."
     ),
     "TOOL_INTERNAL_ERROR": (
         "Hệ thống dữ liệu gặp sự cố tạm thời khi xử lý công cụ. "
-        "Chưa có đơn nào được tạo thêm; vui lòng thử lại hoặc dùng biểu mẫu thủ công."
+        "Chưa có đơn nào được tạo thêm; vui lòng thử lại hoặc dùng biểu mẫu (form) thủ công."
+    ),
+    "EMPTY_REPLY": (
+        "Xin lỗi, trợ lý AI không tạo được phản hồi hợp lệ. "
+        "Vui lòng thử lại hoặc sử dụng biểu mẫu (form) tìm kiếm/đặt pin thủ công."
     ),
 }
 

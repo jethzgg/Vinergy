@@ -518,8 +518,9 @@ Các giới hạn dưới đây được cấu hình qua biến môi trường v
 
 **Quy tắc an toàn bắt buộc (`AE-21`, `FR-12`, `NFR-03`):**
 - **Không tự động retry** khi gọi LLM provider hoặc tool bị timeout/lỗi để tránh lặp thao tác và tăng độ trễ bất định; người dùng chủ động thử lại hoặc chuyển sang biểu mẫu thủ công (`"fallback": "MANUAL_FORM"`).
-- **Không bao giờ** biến lỗi provider/tool thành danh sách trạm rỗng (`stations: []`) hoặc khẳng định đặt pin thành công khi chưa có `reservation_id` từ backend.
-- Mọi phản hồi lỗi chat (`429`, `500`, `503`, `504`) đều dùng error envelope chuẩn (§2.1) với `request_id` dạng `req_...`, gắn header `X-Request-Id` và `Cache-Control: no-store`, thêm `"fallback": "MANUAL_FORM"` ở cấp gốc, và tuyệt đối không chứa API key, SQL hay stack trace.
+- **Không bao giờ** biến lỗi provider/tool thành danh sách trạm rỗng (`stations: []`) hoặc khẳng định đặt pin thành công khi chưa có `reservation_id` từ backend. Nếu LLM kết thúc không gọi tool nhưng trả `text` rỗng/chỉ khoảng trắng, orchestrator trả thông báo fallback không rỗng (`minLength: 1`) kèm `"fallback": "MANUAL_FORM"`.
+- **Ngân sách timeout & rate limit cho `POST /api/v1/chat` (`3.1.3`):** `LLM_TIMEOUT_MS` áp dụng cho **mỗi lần gọi** provider (với `LLM_MAX_TOOL_ROUNDS = 3`, tối đa 4 lần gọi trong một lượt). Trên `POST /api/v1/chat`, rate limit theo phiên (`LLM_RATE_LIMIT_PER_MINUTE`) **bắt buộc** gắn với phiên demo đã xác thực (`vinergy_sid` từ `2.2.3`, chặn request không có phiên bằng `401 SESSION_REQUIRED` trước bước rate limit theo §1.3), và mọi provider gọi ra ngoài phải đi qua giới hạn toàn cục `LLM_PROVIDER_CALLS_PER_MINUTE` khi được cấu hình.
+- Mọi phản hồi lỗi chat (`429`, `500`, `503`, `504`) đều dùng error envelope chuẩn (§2.1) và chuỗi thông báo thống nhất (`SAFE_FALLBACK_MESSAGES`) với `request_id` dạng `req_...`, gắn header `X-Request-Id` và `Cache-Control: no-store`, thêm `"fallback": "MANUAL_FORM"` ở cấp gốc, và tuyệt đối không chứa API key, SQL hay stack trace.
 
 ### 5.6. `POST /api/v1/chat` (tạm thời)
 

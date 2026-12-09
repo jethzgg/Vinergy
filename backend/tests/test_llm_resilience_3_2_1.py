@@ -227,14 +227,33 @@ def test_orchestrator_timeout_and_rate_limit_never_invent_results() -> None:
     timeout_provider = _StubProvider([TimeoutError("read timed out")])
     t_res = LLMOrchestrator(timeout_provider).handle(message="tìm trạm", context={})
     assert t_res.upstream_error == "UPSTREAM_TIMEOUT"
+    assert t_res.upstream_message == SAFE_FALLBACK_MESSAGES["UPSTREAM_TIMEOUT"]
+    assert t_res.reply == SAFE_FALLBACK_MESSAGES["UPSTREAM_TIMEOUT"]
     assert t_res.fallback == FALLBACK_MANUAL_FORM
     assert t_res.tool_results == []
+
+    unavail_provider = _StubProvider([LLMResponse(text=None, tool_calls=[], finish_reason="ERROR")])
+    u_res = LLMOrchestrator(unavail_provider).handle(message="tìm trạm", context={})
+    assert u_res.upstream_error == "UPSTREAM_UNAVAILABLE"
+    assert u_res.upstream_message == SAFE_FALLBACK_MESSAGES["UPSTREAM_UNAVAILABLE"]
+    assert u_res.reply == SAFE_FALLBACK_MESSAGES["UPSTREAM_UNAVAILABLE"]
+    assert u_res.fallback == FALLBACK_MANUAL_FORM
 
     rl_provider = _StubProvider([RateLimitExceeded(retry_after=12)])
     r_res = LLMOrchestrator(rl_provider).handle(message="tìm trạm", context={})
     assert r_res.retry_after == 12
+    assert r_res.reply == SAFE_FALLBACK_MESSAGES["RATE_LIMITED"]
     assert r_res.fallback == FALLBACK_MANUAL_FORM
     assert r_res.tool_results == []
+
+
+@pytest.mark.parametrize("empty_text", ["", "   \n\t  ", None])
+def test_orchestrator_empty_reply_without_tools_falls_back(empty_text) -> None:
+    provider = _StubProvider([LLMResponse(text=empty_text, tool_calls=[], finish_reason="STOP")])
+    result = LLMOrchestrator(provider).handle(message="xin chào", context={})
+    assert result.fallback == FALLBACK_MANUAL_FORM
+    assert result.reply == SAFE_FALLBACK_MESSAGES["EMPTY_REPLY"]
+    assert len(result.reply.strip()) >= 1
 
 
 # --- 5. HTTP fallback envelope contract (no-store, req_ id, MANUAL_FORM) ---------------------
@@ -263,9 +282,33 @@ def test_http_fallback_responses_include_no_store_and_req_id(monkeypatch) -> Non
             assert int(limited.headers["retry-after"]) >= 1
             body = limited.json()
             assert body["error"]["code"] == "RATE_LIMITED"
+            assert body["error"]["message"] == SAFE_FALLBACK_MESSAGES["RATE_LIMITED"]
             assert body["fallback"] == FALLBACK_MANUAL_FORM
             assert body["request_id"].startswith("req_")
             assert body["request_id"] == limited.headers["x-request-id"]
+    finally:
+        spike_rate_limiter.reset()
+        get_settings.cache_clear()
+
+
+def test_http_global_provider_rate_limit_returns_429_manual_form(monkeypatch) -> None:
+    from app.llm import spike_router
+
+    spike_rate_limiter.reset()
+    monkeypatch.setenv("LLM_RATE_LIMIT_PER_MINUTE", "10")
+    get_settings.cache_clear()
+    monkeypatch.setattr(spike_router, "_create_provider", lambda: _StubProvider([RateLimitExceeded(retry_after=9)]))
+    try:
+        with TestClient(app) as client:
+            res = client.post("/api/v1/spike/llm-chat", json={"message": "tìm trạm đổi pin", "context": {}})
+            assert res.status_code == 429
+            assert res.headers.get("cache-control") == "no-store"
+            assert res.headers.get("retry-after") == "9"
+            body = res.json()
+            assert body["error"]["code"] == "RATE_LIMITED"
+            assert body["error"]["message"] == SAFE_FALLBACK_MESSAGES["RATE_LIMITED"]
+            assert body["fallback"] == FALLBACK_MANUAL_FORM
+            assert body["request_id"].startswith("req_")
     finally:
         spike_rate_limiter.reset()
         get_settings.cache_clear()

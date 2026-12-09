@@ -198,9 +198,9 @@ class LLMOrchestrator:
             except RateLimitExceeded as exc:
                 metrics.total_ms = (time.perf_counter() - total_start) * 1000
                 return OrchestratorResult(
-                    reply="Quá giới hạn số lượt yêu cầu. Vui lòng thử lại sau.",
+                    reply=SAFE_FALLBACK_MESSAGES["RATE_LIMITED"],
                     tool_results=all_tool_results,
-                    fallback="MANUAL_FORM",
+                    fallback=FALLBACK_MANUAL_FORM,
                     metrics=metrics,
                     retry_after=exc.retry_after,
                 )
@@ -210,16 +210,11 @@ class LLMOrchestrator:
                 metrics.total_ms = (time.perf_counter() - total_start) * 1000
                 is_timeout = is_transport_timeout(exc)
                 upstream_error = "UPSTREAM_TIMEOUT" if is_timeout else "UPSTREAM_UNAVAILABLE"
-                msg = (
-                    "Không nhận được phản hồi từ nhà cung cấp LLM trong thời gian cho phép."
-                    if is_timeout
-                    else "Không thể kết nối hoặc nhà cung cấp LLM trả về lỗi."
-                )
+                msg = SAFE_FALLBACK_MESSAGES[upstream_error]
                 return OrchestratorResult(
-                    reply="Xin lỗi, hệ thống gặp lỗi khi kết nối nhà cung cấp AI. "
-                          "Vui lòng thử lại hoặc sử dụng form tìm kiếm thủ công.",
+                    reply=msg,
                     tool_results=all_tool_results,
-                    fallback="MANUAL_FORM",
+                    fallback=FALLBACK_MANUAL_FORM,
                     metrics=metrics,
                     upstream_error=upstream_error,
                     upstream_message=msg,
@@ -231,18 +226,12 @@ class LLMOrchestrator:
             if response.finish_reason in ("ERROR", "TIMEOUT"):
                 logger.warning("LLM returned %s: %s", response.finish_reason, response.raw)
                 metrics.total_ms = (time.perf_counter() - total_start) * 1000
-                is_timeout = response.finish_reason == "TIMEOUT"
-                upstream_error = "UPSTREAM_TIMEOUT" if is_timeout else "UPSTREAM_UNAVAILABLE"
-                msg = (
-                    "Không nhận được phản hồi từ nhà cung cấp LLM trong thời gian cho phép."
-                    if is_timeout
-                    else "Không thể kết nối hoặc nhà cung cấp LLM trả về lỗi."
-                )
+                upstream_error = "UPSTREAM_TIMEOUT" if response.finish_reason == "TIMEOUT" else "UPSTREAM_UNAVAILABLE"
+                msg = SAFE_FALLBACK_MESSAGES[upstream_error]
                 return OrchestratorResult(
-                    reply="Xin lỗi, hệ thống gặp sự cố khi kết nối nhà cung cấp AI. "
-                          "Vui lòng thử lại hoặc sử dụng form tìm kiếm thủ công.",
+                    reply=msg,
                     tool_results=all_tool_results,
-                    fallback="MANUAL_FORM",
+                    fallback=FALLBACK_MANUAL_FORM,
                     metrics=metrics,
                     upstream_error=upstream_error,
                     upstream_message=msg,
@@ -250,7 +239,13 @@ class LLMOrchestrator:
 
             # --- Handle text-only response (no tool calls) ---
             if not response.tool_calls:
-                final_reply = response.text or ""
+                text = (response.text or "").strip()
+                if text:
+                    final_reply = text
+                else:
+                    logger.warning("LLM returned empty text without tool calls")
+                    final_reply = SAFE_FALLBACK_MESSAGES["EMPTY_REPLY"]
+                    fallback = FALLBACK_MANUAL_FORM
                 break
 
             # --- Check round limit ---
