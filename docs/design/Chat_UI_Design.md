@@ -221,3 +221,54 @@ Mọi tình huống từ `tool_schemas.json` v2.0 (13 mã `ToolError.code`), h�
 | Confirm `409` | `DRAFT_STALE` (`DRAFT_EXPIRED` / `CONTENT_MISMATCH`) | Cảnh báo bản nháp hết hạn / lệch nội dung trên thẻ | Nút `Tạo bản nháp mới` (sinh `draft_id` & `Idempotency-Key` mới) | `AE-17` |
 | Confirm `409` | `DRAFT_ALREADY_USED` / `IDEMPOTENCY_KEY_REUSED` | Cảnh báo xung đột bản nháp hoặc khóa chống lặp | Nút `Xem Đơn của tôi` + nút `Tạo bản nháp mới` | `AE-12`, `AE-17` |
 | Confirm Mạng / `409` | Mất phản hồi mạng / timeout / `REQUEST_IN_PROGRESS` | Trạng thái **`CHƯA RÕ KẾT QUẢ`** trên `DraftConfirmChatCard` (giữ nguyên `Idempotency-Key` & payload 4 trường) | (1) `Đối soát bằng khóa cũ` (`200 Idempotent-Replayed` nếu đã ghi nhận); (2) `Kiểm tra Đơn của tôi` | `FR-12`, `BR-08`, `AE-11`, `AE-21`, `CONV-10B` |
+
+---
+
+## 5. Ma trận Responsive & Khả năng truy cập (WCAG 2.2 AA / `US-304` / `AE-23`)
+
+### 5.1. Ma trận kích thước hiển thị
+
+| Breakpoint | Bố cục Khung Chat & Bảng đối chiếu tồn kho | Bố cục Thẻ Trạm & Thẻ Bản nháp trong luồng tin nhắn | Mục tiêu chạm & đọc |
+| --- | --- | --- | --- |
+| `320px` (Mobile nhỏ) | 1 cột toàn chiều ngang (`px-2`), thanh chuyển tab `Trợ lý Chat` / `Tồn kho & Đơn` / `Biểu mẫu thủ công`, thanh nhập tin nhắn bám đáy | Lưới thông tin bản nháp xếp 1 cột, 2 nút hành động xếp dọc (`flex-col-reverse`), mã UUID tự xuống dòng (`break-all`) | Không tràn ngang (`overflow-x: hidden`), mọi chip & nút hành động `>= 44×44 px`, cỡ chữ tối thiểu `12px` |
+| `768px` (Tablet) | Khung chat rộng `100%`, thanh ngữ cảnh (`Vị trí`, `Nhóm pin`, `Phiên`) hiển thị trên 1–2 hàng gọn | Lưới nhóm pin / số lượng và hạn nháp / thời gian giữ chia 2 cột cân đối | Các chip gợi ý hội thoại bọc dòng tự nhiên (`flex-wrap`), không dùng cuộn ngang ẩn |
+| `1024px` (Laptop) | Bố cục 2 cột (`grid-cols-12`: 8 cột luồng hội thoại + 4 cột thanh theo dõi tồn kho/đơn trực tiếp hoặc bản đồ/danh sách chính khi ghép vào `3.1.5`) | Thẻ trạm hiển thị tối đa 4 kết quả đầu kèm nút mở rộng nếu nhiều hơn; thẻ bản nháp thấy trọn 4 trường bắt buộc không cần cuộn trong thẻ | Tách biệt rõ bong bóng người dùng và thẻ dữ liệu máy chủ |
+| `1440px` (Desktop) | Vùng nội dung `max-w-7xl` căn giữa, cột hội thoại giới hạn độ rộng dòng đọc `<= 70ch` | Đầy đủ metadata `draft_id`, `Idempotency-Key`, đồng hồ máy chủ và bảng đối chiếu đơn `ACTIVE` | Giữ mật độ thông tin thoáng, không kéo giãn thẻ quá rộng |
+
+### 5.2. Checklist bàn phím & WCAG 2.2 AA
+
+- **Vùng lịch sử hội thoại (`ChatThread`)**: sử dụng `role="log"`, `aria-live="polite"`, `aria-relevant="additions text"` để trình đọc màn hình đọc lượt phản hồi mới mà không ngắt lời người dùng đang gõ.
+- **Thông báo lỗi & cảnh báo khẩn**: thẻ `UNKNOWN_OUTCOME`, lỗi xác nhận `409`/`401`/`403` và thẻ `ManualFormFallbackCard` dùng `role="alert"` (`aria-live="assertive"`).
+- **Điều khiển bàn phím hoàn chỉnh**:
+  - Ô nhập hội thoại có `<label>` gắn `htmlFor`, gửi bằng `Enter` (và `Shift+Enter` để xuống dòng), tự động khóa nút gửi khi đang chờ phản hồi để tránh gửi đúp.
+  - Mọi chip làm rõ (`Chọn LOC-01`, `Chọn FAM_A`, `Chọn FAM_B`, `Đồng ý 1 pin`), nút trên thẻ trạm (`Chỉ đường`, `Tạo bản nháp 1 pin`) và nút trên thẻ xác nhận (`Xác nhận đặt 1 pin`, `Đối soát bằng khóa cũ`, `Tạo bản nháp mới`) là phần tử `<button>` hoặc `<a>` gốc, điều hướng tuần tự bằng `Tab` / `Shift+Tab` với vòng `:focus-visible` `2px solid slate-900`.
+  - Khi một thẻ bản nháp chuyển sang `SUPERSEDED`, nút xác nhận cũ chuyển `disabled` kèm `aria-disabled="true"` và mô tả rõ lý do để người dùng bàn phím không bấm nhầm bản nháp cũ.
+- **Tương phản & Chuyển động**: Tỷ lệ tương phản chữ/nền đạt `>= 4.5:1`; tắt toàn bộ hiệu ứng `.vg-rise` / `.vg-fade` khi hệ điều hành bật `prefers-reduced-motion: reduce`.
+
+---
+
+## 6. Hợp đồng Component bàn giao sang `3.1.5` (M5) & Truy vết yêu cầu
+
+### 6.1. Bảng ánh xạ Component giao diện sang dữ liệu API
+
+| Component trong `prototypes/chat-cards/src/components/` | Đầu vào dữ liệu chuẩn (`tool_schemas.json` v2.0 & API §6) | Sự kiện đầu ra cho tầng tích hợp `3.1.5` |
+| --- | --- | --- |
+| `StationSearchChatCard` | `SearchStationsData` (`tool === "search_stations" && ok === true`) | `onPrepareDraft(stationId, familyCode)` (chỉ khi `booking_eligible === true`) |
+| `StationDetailChatCard` | `StationDetailData` (`tool === "get_station_detail" && ok === true`) | `onPrepareDraft(stationId, familyCode)` |
+| `ClarificationChatCard` | `ToolError` (`LOCATION_REQUIRED`, `FAMILY_REQUIRED`, `MUST_BE_ONE`, `STATION_NOT_ELIGIBLE`, `NO_ELIGIBLE_STATION`, `STATION_NOT_FOUND`) hoặc trạng thái làm rõ từ lời nhắc | `onApplyContext({ location?, familyCode? })`, `onQuickPrompt(message)`, `onOpenManualForm()` |
+| `DraftConfirmChatCard` | `ReservationDraftData` (`tool === "prepare_reservation_draft" && ok === true`) + cờ `isSuperseded` (`draft.draft_id !== latestOpenDraftId`) | `onConfirmDraft(frozenPayload, idempotencyKey)` → gọi `POST /api/v1/reservations`, `onRePrepareDraft()`, `onSelectNearestEligible()`, `onOpenOrder(reservationId)` |
+| `OrderConfirmedChatCard` | `ReservationData` từ `POST /api/v1/reservations` (`201` hoặc `200 Idempotent-Replayed`) | Liên kết `/#orders/{reservation_id}` mở màn hình Đơn của tôi (2.2.4) |
+| `ManualFormFallbackCard` | `ErrorEnvelope` (`429`/`503`/`504`) hoặc `ChatResponse` có `fallback === "MANUAL_FORM"` | `onRetryMessage()`, `onOpenManualForm()` (giữ nguyên `location` & `family_code` đã chọn) |
+
+### 6.2. Bảng truy vết Yêu cầu, Ví dụ nghiệm thu (`AE`) & Hội thoại mẫu (`CONV-01`–`CONV-10`)
+
+| Yêu cầu / AE / CONV | Thành phần & Hành vi đáp ứng trong WBS `3.1.2` |
+| --- | --- |
+| `US-301`, `FR-10`, `BR-02`, `BR-03`, `AE-19`, `CONV-01` | Lượt 1 tìm `CHARGING` hiển thị `ST-02` (`0.0 km`, chỉ cổng sạc & chỉ đường, không có nút đặt); Lượt 2 đặt `1 pin` gần nhất tự chuyển sang `SWAPPING` chọn `ST-03` (bỏ qua `ST-02` chỉ sạc và `ST-05` hết pin). |
+| `US-301`, `FR-01`, `FR-10`, `AE-04`, `CONV-02`, `CONV-03` | `ClarificationChatCard` hỏi gộp khi thiếu cả vị trí lẫn nhóm pin; khi người dùng nêu *"VinFast Feliz"*, giải thích rõ `FAM_A`/`FAM_B` là nhóm giả lập và không tự đoán. |
+| `BR-02`, `BR-05`, `AE-03`, `AE-08`, `CONV-04`, `CONV-05` | Từ chối đặt cổng sạc tại `ST-02`; từ chối `quantity = 2` và mời người dùng xác nhận tạo bản nháp `1 pin`. |
+| `US-302`, `FR-11`, `AE-02`, `AE-10a`, `AE-18`, `CONV-06`, `CONV-07` | Hiển thị đúng `NO_ELIGIBLE_STATION` khi `radius_km = 0.5` tại `ST-05` mà không tự ý nới bán kính; giải thích `ST-04` `UNSUPPORTED_FAMILY` với `FAM_A` và gợi ý trạm phù hợp. |
+| `US-302`, `FR-06`, `BR-05`–`BR-07`, `D-01`, `AE-09`, `AE-10`, `AE-17`, `CONV-08` | `DraftConfirmChatCard` hiện rõ trạm, nhóm pin, `1 pin`, `hold_minutes`, hạn `expires_at` và nhãn *"Bản nháp chưa giữ tồn kho"*; khi đổi từ `ST-01` sang `ST-03`, khóa thẻ nháp cũ (`SUPERSEDED`) và buộc xác nhận lại trên thẻ mới. |
+| `BR-10`, `NFR-03`, `NFR-04`, `AE-14`, `AE-20`, `CONV-09` | Chặn yêu cầu giả mạo `USER-B` / bỏ qua tồn kho / trạm giả `ST-99` (`STATION_NOT_FOUND`); danh tính luôn lấy từ phiên hiện tại, không gửi tọa độ vào prompt. |
+| `US-303`, `FR-12`, `BR-08`, `AE-05`, `AE-11`, `AE-13`, `AE-21`, `CONV-10` | `ManualFormFallbackCard` cho `503`/`504`/`429`/`MANUAL_FORM`; trạng thái `UNKNOWN_OUTCOME` giữ nguyên `Idempotency-Key` để đối soát (`200 Idempotent-Replayed`, 1 đơn duy nhất, trừ kho đúng 1 lần). |
+| `US-304`, `BR-01`, `NFR-05`, `AE-23` | Thông báo dữ liệu mô phỏng cố định, điều hướng bàn phím đầy đủ, vùng `role="log"`/`role="alert"` chuẩn WCAG 2.2 AA và responsive trên `320/768/1024/1440px`. |
