@@ -6,6 +6,8 @@ import OrderManagement from './components/OrderManagement.jsx'
 import DemoSessionBar from './components/DemoSessionBar.jsx'
 import ReservationFormModal from './components/ReservationFormModal.jsx'
 import ReservationResultModal from './components/ReservationResultModal.jsx'
+import ChatPanel from './components/chat/ChatPanel.jsx'
+import { pendingConfirmations } from './lib/chatApi.js'
 import { DEFAULT_FORM, FAMILIES, FAMILY_CODES, SAMPLE_ORIGINS } from './lib/searchOptions.js'
 import { validateSearchField } from './lib/formFields.js'
 import { PIN_COLORS } from './lib/pinColor.js'
@@ -92,6 +94,8 @@ export default function StationFinder({
   const orderId = ordersOpen ? decodeOrderId(pageHash) : null
   const [reservationRequest, setReservationRequest] = useState(null)
   const [createdOrder, setCreatedOrder] = useState(null)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [pendingChatAttempts] = useState(pendingConfirmations)
 
   const latRef = useRef(null)
   const cardRefs = useRef(new Map())
@@ -307,6 +311,25 @@ export default function StationFinder({
     setFieldErrors((prev) => ({ ...prev, [name]: message ?? undefined }))
   }
 
+  function changeChatContext(fields) {
+    locationRequest.current += 1
+    searchRequest.current?.abort()
+    setForm(previous => ({ ...previous, ...fields }))
+    setSampleOrigin(null)
+    setResult(null)
+    setPhase('editing')
+    setFieldErrors({})
+    setGeoNotice(null)
+  }
+
+  function openManualSearch(filters = {}) {
+    if (Object.keys(filters).length) changeChatContext(filters)
+    setChatOpen(false)
+    window.location.hash = 'stations'
+    setShowLocation(true)
+    requestAnimationFrame(() => document.getElementById('family')?.focus())
+  }
+
   const useBrowserLocation = () => {
     searchRequest.current?.abort()
     const attempt = ++locationRequest.current
@@ -421,6 +444,9 @@ export default function StationFinder({
           </div>
           {reservationApi && (
             <div className="flex flex-wrap items-center gap-3">
+              <button type="button" aria-haspopup="dialog" aria-controls="vinergy-chat"
+                className="rounded border border-swap-600 px-3 py-1.5 text-sm font-medium text-swap-700"
+                onClick={() => setChatOpen(true)}>Trợ lý chat</button>
               <a href={ordersOpen ? '#stations' : '#orders'}
                 className="rounded border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">
                 {ordersOpen ? 'Tìm trạm' : 'Đơn của tôi'}
@@ -435,6 +461,13 @@ export default function StationFinder({
         </div>
         {children}
       </header>
+
+      {reservationApi && <ChatPanel key={sessionUser ?? 'signed-out'} open={chatOpen}
+        onClose={() => setChatOpen(false)} form={form} onContext={changeChatContext}
+        selectedId={selectedId} user={sessionUser} sessionBusy={sessionBusy} sessionError={sessionError}
+        onRefresh={handleRefreshSession} onUnauthorized={handleUnauthorized} onManual={openManualSearch}
+        api={reservationApi} pendingByUser={pendingChatAttempts}
+        onOrderCreated={() => { if (query) runSearch(form) }} />}
 
       {ordersOpen && (sessionUser && !sessionBusy ? (
         <OrderManagement key={sessionUser} api={reservationApi} selectedId={orderId} onSelect={viewOrder}
@@ -508,6 +541,7 @@ export default function StationFinder({
                 aria-invalid={fieldErrors.family_code ? 'true' : undefined}
                 className="num w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
               >
+                {!form.family_code && <option value="">Chưa chọn</option>}
                 {FAMILIES.map((f) => (
                   <option key={f.family_code} value={f.family_code}>
                     {f.family_code}

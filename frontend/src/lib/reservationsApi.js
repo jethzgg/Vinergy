@@ -18,11 +18,11 @@ export function makeIdempotencyKey() {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
     return globalThis.crypto.randomUUID().toLowerCase()
   }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = Math.floor(Math.random() * 16)
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  })
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
 function isDraft(draft) {
@@ -50,12 +50,12 @@ function isReservation(reservation) {
   )
 }
 
-async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, isConfirmWrite = false } = {}) {
+export async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, isConfirmWrite = false, timeoutMs = 15000 } = {}) {
   const controller = new AbortController()
   const cancel = () => controller.abort()
   signal?.addEventListener('abort', cancel, { once: true })
   if (signal?.aborted) cancel()
-  const timeout = setTimeout(cancel, 15000)
+  const timeout = setTimeout(cancel, timeoutMs)
 
   const requestToken = csrfToken
   const reqHeaders = { ...headers }
@@ -100,7 +100,7 @@ async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, i
         message: `Dịch vụ trả lỗi HTTP ${response.status}.`,
         details: [],
       }
-      return { ok: false, status: response.status, headers: responseHeaders, body: { error } }
+      return { ok: false, status: response.status, headers: responseHeaders, body: { error, request_id: parsed?.request_id } }
     }
 
     return { ok: true, status: response.status, headers: responseHeaders, body: parsed }
@@ -110,10 +110,10 @@ async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, i
       controller.signal.aborted
         ? isConfirmWrite
           ? 'Quá thời gian chờ phản hồi từ máy chủ sau khi gửi xác nhận.'
-          : 'Hết thời gian chờ dịch vụ đặt pin.'
+          : 'Hết thời gian chờ dịch vụ.'
         : isConfirmWrite
           ? 'Mất kết nối mạng khi gửi xác nhận đặt pin.'
-          : 'Không kết nối được dịch vụ đặt pin. Hãy kiểm tra mạng và thử lại.',
+          : 'Không kết nối được dịch vụ. Hãy kiểm tra mạng và thử lại.',
     )
     wrapped.isNetworkUnknown = isConfirmWrite
     throw wrapped
