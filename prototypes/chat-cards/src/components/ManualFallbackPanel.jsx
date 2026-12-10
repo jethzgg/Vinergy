@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, BatteryCharging, Search } from 'lucide-react'
-import { FAMILY_CODES, LOCATION_PRESETS } from '../lib/chatCardsApi.js'
+import { FAMILY_CODES, LOCATION_PRESETS } from '../lib/chatConstants.js'
 import { StationSearchChatCard } from './StationChatCards.jsx'
 import DraftConfirmChatCard from './DraftConfirmChatCard.jsx'
 

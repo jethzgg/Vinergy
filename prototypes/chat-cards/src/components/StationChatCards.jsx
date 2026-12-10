@@ -10,7 +10,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react'
-import { FAMILY_CODES, INELIGIBILITY_TEXT } from '../lib/chatCardsApi.js'
+import { FAMILY_CODES, INELIGIBILITY_TEXT } from '../lib/chatConstants.js'
 
 export function buildDirectionsUrl(coordinates) {
   if (!coordinates || typeof coordinates.lat !== 'number' || typeof coordinates.lng !== 'number') {

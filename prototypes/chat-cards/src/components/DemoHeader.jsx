@@ -1,5 +1,5 @@
 import { AlertTriangle, Bot, Clock, ClipboardList, FastForward, ShieldCheck, UserCheck } from 'lucide-react'
-import { DEMO_USERS } from '../lib/chatCardsApi.js'
+import { DEMO_USERS } from '../lib/chatConstants.js'
 
 function formatUtcClock(isoString) {
   if (!isoString) return '--:--:-- UTC'

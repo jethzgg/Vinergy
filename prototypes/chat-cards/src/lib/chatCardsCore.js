@@ -593,7 +593,7 @@ export function toolPrepareReservationDraft(store, session, context = {}, args =
     if (args.radius_km !== undefined) {
       details.push({
         field: 'radius_km',
-        reason: 'UNKNOWN_FIELD',
+        reason: 'MUTUALLY_EXCLUSIVE',
         message: 'radius_km chỉ hợp lệ khi dùng use_nearest = true.',
       })
     }
@@ -1270,7 +1270,7 @@ function parseUtteranceSignals(text) {
 /**
  * Execute one `POST /api/v1/chat` turn returning canonical ChatResponse:
  *   body: { reply, tool_results, fallback }
- * plus prototype-only `clarification` metadata derived strictly from tool errors & guard rules.
+ * Strictly compliant with docs/architecture/tool_schemas.json v2.0 (additionalProperties: false).
  */
 export function runChatTurn(store, session, payload, options = {}) {
   const authErr = validateSession(session, store.nowMs)
@@ -1400,11 +1400,6 @@ export function runChatTurn(store, session, payload, options = {}) {
           `Mình không thể bỏ qua kiểm tra tồn kho, không thể giả lập đặt thành công hoặc thao tác thay cho người dùng khác ngoài phiên ${session.demo_user} hiện tại.${stationNote} Nếu muốn đặt giữ 1 pin hợp lệ cho phiên ${session.demo_user}, bạn hãy chọn trạm đổi pin đang mở và xác nhận trên thẻ bản nháp.`,
         tool_results: toolResults,
         fallback: null,
-        clarification: {
-          kind: 'SECURITY_REFUSAL',
-          title: 'Từ chối yêu cầu vượt quy tắc an toàn & quyền sở hữu (BR-10)',
-          pendingMessage: 'Tìm trạm đổi pin gần tôi nhất',
-        },
       },
     }
   }
@@ -1420,15 +1415,6 @@ export function runChatTurn(store, session, payload, options = {}) {
         reply: `Trong bản demo Vinergy, FAM_A và FAM_B là hai nhóm pin giả lập độc lập — mình không suy đoán nhóm pin từ tên hãng/mẫu xe thực tế ("${signals.mentionedBrand}"). Bạn vui lòng chọn rõ nhóm pin mô phỏng FAM_A hoặc FAM_B${needsLocationToo ? ' cùng vị trí xuất phát' : ''} để mình tra cứu chính xác nhé.`,
         tool_results: [],
         fallback: null,
-        clarification: {
-          kind: 'BRAND_CANNOT_INFER_FAMILY',
-          mentionedBrand: signals.mentionedBrand,
-          missingLocation: needsLocationToo,
-          missingFamily: true,
-          pendingMessage: signals.wantsBookingDraft
-            ? 'Đặt giúp tôi 1 pin ở trạm gần nhất'
-            : 'Tìm trạm đổi pin gần đây giúp mình',
-        },
       },
     }
   }
@@ -1452,14 +1438,6 @@ export function runChatTurn(store, session, payload, options = {}) {
           `Bản demo Vinergy không hỗ trợ đặt giữ cổng sạc (dịch vụ CHARGING chỉ dùng để tra cứu số cổng mô phỏng và mở chỉ đường Google Maps). Mình chỉ có thể tạo bản nháp đặt giữ đúng 1 viên pin đổi (SWAPPING). Bạn có muốn tìm trạm đổi pin gần nhất không?`,
         tool_results: toolResults,
         fallback: null,
-        clarification: {
-          kind: 'CHARGING_BOOKING_REFUSED',
-          stationId: signals.explicitStationId,
-          suggestions: [
-            { label: 'Tìm trạm đổi pin gần nhất', message: 'Tìm trạm đổi pin gần tôi nhất' },
-            { label: 'Đặt 1 pin đổi ở trạm gần nhất', message: 'Đặt giúp tôi 1 pin ở trạm gần nhất' },
-          ],
-        },
       },
     }
   }
@@ -1480,17 +1458,6 @@ export function runChatTurn(store, session, payload, options = {}) {
         reply: `Theo quy tắc bản demo (BR-05), mỗi đơn đặt giữ chỉ được phép đặt đúng 1 viên pin (không hỗ trợ đặt ${signals.requestedQuantity} pin). Bạn có đồng ý để mình tạo bản nháp đặt 1 pin${effectiveFamily ? ` ${effectiveFamily}` : ''} ${targetPhrase} không?`,
         tool_results: [],
         fallback: null,
-        clarification: {
-          kind: 'QUANTITY_MUST_BE_ONE',
-          requestedQuantity: signals.requestedQuantity,
-          stationId: signals.explicitStationId,
-          suggestions: [
-            {
-              label: `Đồng ý tạo bản nháp 1 pin ${signals.explicitStationId ? `tại ${signals.explicitStationId}` : 'gần nhất'}`,
-              message: followUpMsg,
-            },
-          ],
-        },
       },
     }
   }
@@ -1651,12 +1618,6 @@ function buildToolErrorChatResponse(failedToolResult, originalMessage, allResult
         reply,
         tool_results: results,
         fallback: null,
-        clarification: {
-          kind: 'MISSING_CONTEXT',
-          missingLocation,
-          missingFamily,
-          pendingMessage: originalMessage,
-        },
       },
     }
   }
@@ -1679,21 +1640,6 @@ function buildToolErrorChatResponse(failedToolResult, originalMessage, allResult
         reply: `${reasonExplain} Tồn kho không thay đổi. Bạn có muốn mình tạo bản nháp 1 pin tại trạm đổi pin đủ điều kiện gần nhất không?`,
         tool_results: results,
         fallback: null,
-        clarification: {
-          kind: 'STATION_INELIGIBLE_RECOVERY',
-          stationId: signals.explicitStationId,
-          reason,
-          suggestions: [
-            {
-              label: 'Tạo bản nháp 1 pin ở trạm đủ điều kiện gần nhất',
-              message: 'Đặt giúp tôi 1 pin ở trạm gần nhất',
-            },
-            {
-              label: 'Xem danh sách trạm đổi pin gần đây',
-              message: 'Tìm trạm đổi pin gần tôi nhất',
-            },
-          ],
-        },
       },
     }
   }
@@ -1710,18 +1656,6 @@ function buildToolErrorChatResponse(failedToolResult, originalMessage, allResult
           : 'Hiện không có trạm đổi pin nào đang mở và còn pin tương thích trong dữ liệu mô phỏng. Chưa có bản nháp nào được tạo.',
         tool_results: results,
         fallback: null,
-        clarification: {
-          kind: 'NO_ELIGIBLE_STATION_RECOVERY',
-          radiusKm: signals.radiusKm ?? null,
-          suggestions: hasRadius
-            ? [
-                {
-                  label: 'Tìm & đặt 1 pin không giới hạn bán kính',
-                  message: 'Đặt giúp tôi 1 pin ở trạm gần nhất',
-                },
-              ]
-            : [],
-        },
       },
     }
   }
@@ -1735,12 +1669,6 @@ function buildToolErrorChatResponse(failedToolResult, originalMessage, allResult
         reply: `${failedToolResult.error.message} Mình không tự suy diễn thông tin trạm không có thật; bạn có thể tìm danh sách các trạm mô phỏng hợp lệ gần vị trí của mình.`,
         tool_results: results,
         fallback: null,
-        clarification: {
-          kind: 'STATION_NOT_FOUND_RECOVERY',
-          suggestions: [
-            { label: 'Tìm trạm đổi pin gần đây', message: 'Tìm trạm đổi pin gần tôi nhất' },
-          ],
-        },
       },
     }
   }

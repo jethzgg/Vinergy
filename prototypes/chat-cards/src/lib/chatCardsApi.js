@@ -5,8 +5,13 @@
 import fixture from '../../../../data/seed_stations_v0.json'
 import {
   DEMO_USERS,
+  FAMILIES,
   FAMILY_CODES,
   INELIGIBILITY_TEXT,
+  LOCATION_PRESETS,
+  makeUuid,
+} from './chatConstants.js'
+import {
   advanceClock,
   cancelReservation,
   confirmReservation,
@@ -17,7 +22,6 @@ import {
   getDraftDetail,
   getNowIso,
   listReservations,
-  makeUuid,
   projectStation,
   runChatTurn,
   setHoldMinutes,
@@ -25,48 +29,17 @@ import {
   toolSearchStations,
 } from './chatCardsCore.js'
 
-export { DEMO_USERS, FAMILY_CODES, INELIGIBILITY_TEXT, evaluateBooking, makeUuid, projectStation }
+export {
+  DEMO_USERS,
+  FAMILIES,
+  FAMILY_CODES,
+  INELIGIBILITY_TEXT,
+  LOCATION_PRESETS,
+  evaluateBooking,
+  makeUuid,
+  projectStation,
+}
 export const FIXTURE = fixture
-export const FAMILIES = fixture.battery_families
-
-export const LOCATION_PRESETS = [
-  {
-    id: 'LOC-01',
-    label: 'LOC-01 · Hai Bà Trưng (gần ST-01)',
-    shortLabel: 'LOC-01 · Hai Bà Trưng',
-    location: { lat: 21.005, lng: 105.8435 },
-  },
-  {
-    id: 'NEAR-ST-02',
-    label: 'Tại ST-02 · Trạm chỉ sạc (CONV-01)',
-    shortLabel: 'Tại ST-02 (chỉ sạc)',
-    location: { lat: 20.9958, lng: 105.8675 },
-  },
-  {
-    id: 'NEAR-ST-05',
-    label: 'Tại ST-05 · Hết pin FAM_A (CONV-06 / AE-18)',
-    shortLabel: 'Tại ST-05 (hết FAM_A)',
-    location: { lat: 21.0032, lng: 105.856 },
-  },
-  {
-    id: 'LOC-02',
-    label: 'LOC-02 · Hoàn Kiếm (21.0285, 105.8542)',
-    shortLabel: 'LOC-02 · Hoàn Kiếm',
-    location: { lat: 21.0285, lng: 105.8542 },
-  },
-  {
-    id: 'LOC-03',
-    label: 'LOC-03 · Ngoại thành (AE-05 kết quả rỗng)',
-    shortLabel: 'LOC-03 · Ngoại thành',
-    location: { lat: 21.2, lng: 105.2 },
-  },
-  {
-    id: 'NONE',
-    label: 'Chưa chia sẻ vị trí (null)',
-    shortLabel: 'Chưa có vị trí',
-    location: null,
-  },
-]
 
 export const REVIEW_SCENARIOS = [
   {

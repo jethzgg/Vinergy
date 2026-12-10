@@ -1,5 +1,5 @@
 import { HelpCircle, MapPin, ShieldAlert, Sparkles } from 'lucide-react'
-import { FAMILY_CODES, LOCATION_PRESETS } from '../lib/chatCardsApi.js'
+import { FAMILY_CODES, LOCATION_PRESETS } from '../lib/chatConstants.js'
 
 const QUICK_LOCATIONS = LOCATION_PRESETS.filter((p) =>
   ['LOC-01', 'NEAR-ST-02', 'NEAR-ST-05'].includes(p.id),

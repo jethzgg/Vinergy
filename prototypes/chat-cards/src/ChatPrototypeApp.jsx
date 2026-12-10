@@ -11,6 +11,9 @@ import {
 import {
   FAMILY_CODES,
   LOCATION_PRESETS,
+} from './lib/chatConstants.js'
+import { deriveClarificationFromTurn } from './lib/chatClarification.js'
+import {
   REVIEW_SCENARIOS,
   advanceServerClock,
   apiCancelReservation,
@@ -159,7 +162,13 @@ export default function ChatPrototypeApp() {
             reply: res.body.reply,
             toolResults: res.body.tool_results ?? [],
             fallback: res.body.fallback ?? null,
-            clarification: res.body.clarification ?? null,
+            clarification: deriveClarificationFromTurn({
+              toolResults: res.body.tool_results ?? [],
+              reply: res.body.reply ?? '',
+              userMessage: step.message,
+              context: { location: locObj, family_code: scenario.familyCode },
+              fallback: res.body.fallback ?? null,
+            }),
             retryMessage: step.message,
           })
         } else {
@@ -247,7 +256,13 @@ export default function ChatPrototypeApp() {
               reply: res.body.reply,
               toolResults: res.body.tool_results ?? [],
               fallback: res.body.fallback ?? null,
-              clarification: res.body.clarification ?? null,
+              clarification: deriveClarificationFromTurn({
+                toolResults: res.body.tool_results ?? [],
+                reply: res.body.reply ?? '',
+                userMessage: trimmed,
+                context: { location: effectiveLocation, family_code: effectiveFamily },
+                fallback: res.body.fallback ?? null,
+              }),
               retryMessage: trimmed,
             },
           ])
@@ -514,10 +529,11 @@ export default function ChatPrototypeApp() {
                             </div>
                           )}
 
-                          {/* HTTP 401/403 session recovery inside chat */}
+                          {/* HTTP 401/403 session & CSRF recovery inside chat */}
                           {turn.httpError &&
                             (turn.httpError.code === 'SESSION_REQUIRED' ||
-                              turn.httpError.code === 'SESSION_EXPIRED') && (
+                              turn.httpError.code === 'SESSION_EXPIRED' ||
+                              turn.httpError.code === 'CSRF_INVALID') && (
                               <div
                                 role="alert"
                                 className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warn-200 bg-warn-50 p-3 text-xs text-warn-700"
@@ -527,10 +543,12 @@ export default function ChatPrototypeApp() {
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => handleSelectSessionUser('USER-A')}
+                                  onClick={() => handleSelectSessionUser(session?.demo_user ?? 'USER-A')}
                                   className="min-h-8 rounded-md bg-slate-900 px-3 py-1 font-semibold text-white hover:bg-slate-800"
                                 >
-                                  Chọn phiên USER-A
+                                  {turn.httpError.code === 'CSRF_INVALID'
+                                    ? 'Làm mới phiên & thử lại'
+                                    : 'Chọn phiên USER-A'}
                                 </button>
                               </div>
                             )}
@@ -617,7 +635,8 @@ export default function ChatPrototypeApp() {
                           {(turn.fallback === 'MANUAL_FORM' ||
                             (turn.httpError &&
                               turn.httpError.code !== 'SESSION_REQUIRED' &&
-                              turn.httpError.code !== 'SESSION_EXPIRED')) && (
+                              turn.httpError.code !== 'SESSION_EXPIRED' &&
+                              turn.httpError.code !== 'CSRF_INVALID')) && (
                             <ManualFormFallbackCard
                               errorCode={
                                 turn.httpError?.code ??

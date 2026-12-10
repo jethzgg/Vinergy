@@ -12,7 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react'
-import { FAMILIES, INELIGIBILITY_TEXT, makeUuid } from '../lib/chatCardsApi.js'
+import { FAMILIES, INELIGIBILITY_TEXT, makeUuid } from '../lib/chatConstants.js'
 import { buildDirectionsUrl } from './StationChatCards.jsx'
 
 function formatCountdown(remainingMs) {
