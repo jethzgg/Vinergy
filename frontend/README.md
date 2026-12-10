@@ -34,7 +34,7 @@ The default style is `https://tiles.openfreemap.org/styles/liberty`. OpenFreeMap
 
 For a custom GoGoDuk style, set `VITE_MAP_STYLE_URL` in the root environment file or Vercel build environment. Use a style and underlying tiles, fonts and sprites authorized for Vinergy. The previous demo style referenced a third-party CARTO key. Remove the old `VITE_GOGODUK_STYLE_URL` setting when migrating. Restart Vite or rebuild the deployed frontend after changing the style.
 
-Station positions come from FastAPI and directions open Google Maps. An individual tile failure can leave a gap in the basemap while the station pins remain interactive. If the renderer cannot initialize, the list and directions remain available with a map retry button.
+Station positions come from FastAPI and directions open Google Maps. An individual tile failure can leave a gap in the basemap while the station pins remain interactive. When the current view has no usable tiles, **Tải lại bản đồ** retries the basemap in place. Station markers remain available by mouse and keyboard. If the renderer cannot initialize, the list and directions remain available with a map retry button.
 
 For existing Vercel installations, remove the obsolete `OPNAVI_SECURITY_JS_CODE`, `VITE_OPNAVI_REGION` and `VITE_OPNAVI_API_KEY` environment entries and redeploy the frontend and backend. Revoke the old provider credentials if previous deployments still have access to them.
 

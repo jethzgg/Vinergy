@@ -8,14 +8,31 @@ const styleUrl = import.meta.env.VITE_MAP_STYLE_URL || 'https://tiles.openfreema
 const emptyArea = { type: 'FeatureCollection', features: [] }
 const position = ({ lat, lng }) => [lng, lat]
 
+// MapLibre's public loaded flags also count missing tiles as settled. Its tile
+// managers expose the tiles selected for drawing, including cached fallback tiles.
+function visibleBasemapSources(map) {
+  return Object.values(map.style.tileManagers).filter(manager =>
+    manager.used && ['raster', 'vector'].includes(manager.getSource().type))
+}
+
+function hasUsableTile(manager) {
+  return manager.getRenderableIds().some(id => {
+    const tile = manager.getTileByID(id)
+    // Vector 404s can produce a loaded placeholder with no decoded feature index.
+    return tile?.texture || tile?.latestFeatureIndex
+  })
+}
+
 export default function StationMap({ query, stations, selectedId, hoveredId, onSelect, onHover, onError }) {
   const container = useRef(null)
   const pins = useRef(new Map())
+  const [missingTiles, setMissingTiles] = useState(false)
   const [renderer, setRenderer] = useState(null)
 
   useEffect(() => {
     let active = true
     let map
+    let coverageTimer
     const unavailable = () => {
       if (active) onError('Không tải được bản đồ. Kiểm tra kết nối mạng và khả năng hỗ trợ WebGL.')
     }
@@ -27,23 +44,29 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
         attributionControl: { compact: false },
       })
       map.addControl(new sdk.NavigationControl(), 'top-right')
-      // Wait for the initial viewport to settle before treating tile errors as
-      // an outage. A single missing tile can coexist with a usable basemap.
-      let tileFailed = false
-      let tileLoaded = false
-      const isBasemapSource = id => ['raster', 'vector'].includes(map.getSource(id)?.type)
-      map.on('error', event => {
+      map.on('error', () => {
         if (!map.getStyle()) unavailable()
-        else if (event.sourceId && isBasemapSource(event.sourceId)) tileFailed = true
       })
-      map.on('sourcedata', event => {
-        if (event.tile && isBasemapSource(event.sourceId)) tileLoaded = true
-      })
-      map.once('idle', () => {
-        if (tileFailed && !tileLoaded) unavailable()
-      })
+      const checkCoverage = () => {
+        clearTimeout(coverageTimer)
+        if (!active || !container.current?.clientHeight) return
+        if (map.isMoving() || !map.areTilesLoaded()) {
+          coverageTimer = setTimeout(checkCoverage, 250)
+          return
+        }
+        const sources = visibleBasemapSources(map)
+        setMissingTiles(sources.length > 0 && !sources.some(hasUsableTile))
+      }
+      // A final 404 can settle inside MapLibre without scheduling an idle frame.
+      const scheduleCheck = () => {
+        clearTimeout(coverageTimer)
+        coverageTimer = setTimeout(checkCoverage, 250)
+      }
+      map.on('sourcedataloading', scheduleCheck)
+      map.on('moveend', scheduleCheck)
+      map.on('idle', checkCoverage)
       map.on('webglcontextlost', unavailable)
-      map.once('load', () => {
+      map.once('style.load', () => {
         if (!active) return
         clearTimeout(timer)
         map.addSource('search-radius', { type: 'geojson', data: emptyArea })
@@ -56,6 +79,7 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
     }).catch(unavailable)
     return () => {
       active = false
+      clearTimeout(coverageTimer)
       clearTimeout(timer)
       map?.remove()
     }
@@ -70,6 +94,8 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
     const dot = document.createElement('span')
     dot.className = 'vg-origin__dot block'
     dot.title = 'Điểm xuất phát'
+    dot.setAttribute('role', 'img')
+    dot.setAttribute('aria-label', dot.title)
     const origin = new sdk.Marker({ element: dot }).setLngLat(point).addTo(map)
     const bounds = new sdk.LngLatBounds(point, point)
     for (const station of stations) {
@@ -78,18 +104,18 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
       label.type = 'button'
       label.title = id + ' — ' + station.name
       label.setAttribute('aria-label', label.title)
-      label.className = 'vg-pin__inner num rounded border-2 border-white px-2 py-1 text-xs font-semibold text-white'
-      label.textContent = id
-      label.style.backgroundColor = pinColor(station, query.service_type)
+      const badge = document.createElement('span')
+      badge.className = 'vg-pin__inner num rounded border-2 border-white px-2 py-1 text-xs font-semibold text-white'
+      badge.textContent = id
+      label.append(badge)
+      badge.style.backgroundColor = pinColor(station, query.service_type)
       label.onclick = () => onSelect(id)
       label.onpointerenter = label.onfocus = () => onHover(id)
       label.onpointerleave = label.onblur = () => onHover(null)
-      const wrapper = document.createElement('div')
-      wrapper.append(label)
       const coords = position(station.coordinates)
-      const marker = new sdk.Marker({ element: wrapper, anchor: 'bottom' }).setLngLat(coords).addTo(map)
+      const marker = new sdk.Marker({ element: label, anchor: 'bottom' }).setLngLat(coords).addTo(map)
       bounds.extend(coords)
-      pins.current.set(id, { marker, wrapper })
+      pins.current.set(id, marker)
     }
     const fit = () => {
       const el = container.current
@@ -104,13 +130,14 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
     return () => {
       observer.disconnect()
       origin.remove()
-      pins.current.forEach(({ marker }) => marker.remove())
+      pins.current.forEach(marker => marker.remove())
       pins.current.clear()
     }
   }, [renderer, query, stations, onSelect, onHover])
 
   useEffect(() => {
-    for (const [id, { wrapper }] of pins.current) {
+    for (const [id, marker] of pins.current) {
+      const wrapper = marker.getElement()
       wrapper.classList.toggle('vg-pin--selected', id === selectedId)
       wrapper.classList.toggle('vg-pin--active', id === selectedId || id === hoveredId)
       wrapper.style.zIndex = id === selectedId ? '12' : id === hoveredId ? '11' : '10'
@@ -119,8 +146,26 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
 
   useEffect(() => {
     const pin = pins.current.get(selectedId)
-    if (pin) renderer.map.setCenter(pin.marker.getLngLat())
+    if (pin) renderer.map.setCenter(pin.getLngLat())
   }, [renderer, selectedId])
 
-  return <div ref={container} className="h-full w-full" />
+  function retryTiles() {
+    for (const manager of visibleBasemapSources(renderer.map)) {
+      renderer.map.refreshTiles(manager.getSource().id)
+    }
+  }
+
+  return (
+    <div className="relative h-full w-full">
+      <div ref={container} className="h-full w-full" />
+      {missingTiles && renderer && (
+        <div className="absolute left-2 top-2 z-10 flex max-w-[80%] flex-wrap items-center gap-2 rounded bg-white px-3 py-2 text-xs shadow">
+          <span role="status">Không tải được bản đồ nền tại khu vực này.</span>
+          <button type="button" onClick={retryTiles} className="rounded border px-2 py-1 font-semibold">
+            Tải lại bản đồ
+          </button>
+        </div>
+      )}
+    </div>
+  )
 }

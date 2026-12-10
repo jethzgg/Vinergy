@@ -3,7 +3,8 @@ import { test, expect } from '@playwright/test'
 const card = (page, id) => page.locator('#station-list').getByRole('button', { name: new RegExp(id) })
 const submit = page => page.getByRole('button', { name: 'Tìm trạm', exact: true }).click()
 const dialog = page => page.getByRole('dialog')
-const pins = page => page.locator('#station-map .maplibregl-marker:has(button[title^="ST-"])')
+const pins = page => page.locator('#station-map button.maplibregl-marker[title^="ST-"]')
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPoWLUbAAOrAe4EZ3drAAAAAElFTkSuQmCC', 'base64')
 const styleUrl = 'https://tiles.openfreemap.org/styles/liberty'
 
 test.beforeEach(async ({ page }) => {
@@ -43,7 +44,12 @@ test('AE-01 list and map share order, selection, stock and directions', async ({
   await tab.close()
   await page.keyboard.press('Escape')
   await expect(card(page, 'ST-05')).toBeFocused()
-  await pins(page).filter({ hasText: 'ST-03' }).click()
+  const map = page.getByRole('region', { name: 'Bản đồ trạm' })
+  await expect(map.getByRole('button', { name: /^ST-/ })).toHaveCount(4)
+  await expect(map.locator('[role="button"] button, button button')).toHaveCount(0)
+  const marker = map.getByRole('button', { name: 'ST-03 — Vinergy Demo Station 03' })
+  await marker.focus()
+  await page.keyboard.press('Enter')
   await expect(card(page, 'ST-03')).toHaveAttribute('aria-current', 'true')
   await expect(dialog(page)).toContainText('Vinergy Demo Station 03')
   await expect(dialog(page)).toContainText('không hỗ trợ')
@@ -60,7 +66,6 @@ async function enableTiledMap(page) {
 
 test('a 503 on one basemap tile preserves all station pins and their details', async ({ page }) => {
   await enableTiledMap(page)
-  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPoWLUbAAOrAe4EZ3drAAAAAElFTkSuQmCC', 'base64')
   let requests = 0
   await page.route('https://basemap.test/**', route => {
     requests++
@@ -69,21 +74,73 @@ test('a 503 on one basemap tile preserves all station pins and their details', a
       : route.fulfill({ contentType: 'image/png', body: pixel })
   })
   const failure = page.waitForResponse(res => res.url().startsWith('https://basemap.test/') && res.status() === 503)
+  // Let the initial tile response arrive before fitting the returned stations.
+  // A camera change can cancel that request before Chrome receives its status.
+  await page.route('**/stations?**', async route => {
+    await failure
+    await route.continue()
+  })
   await page.goto('/')
   await failure
   await expect(pins(page)).toHaveCount(4)
   await pins(page).filter({ hasText: 'ST-03' }).click()
   await expect(dialog(page)).toContainText('Vinergy Demo Station 03')
   await expect(page.getByText('Bản đồ tạm thời gián đoạn')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tải lại bản đồ' })).toHaveCount(0)
   expect(requests).toBeGreaterThan(1)
 })
 
-test('a basemap with every tile unavailable offers retry and preserves the list', async ({ page }) => {
-  await enableTiledMap(page)
-  await page.route('https://basemap.test/**', route => route.fulfill({ status: 503, body: 'Unavailable' }))
+for (const status of [404, 503]) {
+  test('all initial tiles return ' + status + ': pins stay interactive and retry recovers', async ({ page }) => {
+    await enableTiledMap(page)
+    let offline = true
+    await page.route('https://basemap.test/**', route => offline
+      ? route.fulfill({ status, body: 'Unavailable' })
+      : route.fulfill({ contentType: 'image/png', body: pixel }))
+    await page.goto('/')
+    const retry = page.getByRole('button', { name: 'Tải lại bản đồ' })
+    await expect(retry).toBeVisible()
+    await expect(pins(page)).toHaveCount(4)
+    await pins(page).filter({ hasText: 'ST-03' }).click()
+    await expect(dialog(page)).toContainText('Vinergy Demo Station 03')
+    await page.keyboard.press('Escape')
+    offline = false
+    await retry.click()
+    await expect(retry).toHaveCount(0)
+  })
+}
+
+test('vector 404 placeholders leave the pins usable and offer a retry', async ({ page }) => {
+  await page.route(styleUrl, route => route.fulfill({ json: {
+    version: 8,
+    sources: { base: { type: 'vector', tiles: ['https://basemap.test/{z}/{x}/{y}.pbf'] } },
+    layers: [{ id: 'land', type: 'fill', source: 'base', 'source-layer': 'land' }],
+  } }))
+  await page.route('https://basemap.test/**', route => route.fulfill({ status: 404 }))
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Tải lại bản đồ' })).toBeVisible()
-  await expect(card(page, 'ST-03')).toBeVisible()
+  await expect(pins(page)).toHaveCount(4)
+})
+
+test('evaluates uncached tiles again after switching locations and recovers on return', async ({ page }) => {
+  await enableTiledMap(page)
+  let offline = false
+  await page.route('https://basemap.test/**', route => offline
+    ? route.fulfill({ status: 503, body: 'Unavailable' })
+    : route.fulfill({ contentType: 'image/png', body: pixel }))
+  await page.goto('/')
+  await expect(pins(page)).toHaveCount(4)
+  offline = true
+  await page.getByRole('button', { name: 'Đổi vị trí' }).click()
+  await page.locator('#lat').fill('10.77')
+  await page.locator('#lng').fill('106.70')
+  await submit(page)
+  const retry = page.getByRole('button', { name: 'Tải lại bản đồ' })
+  await expect(retry).toBeVisible()
+  offline = false
+  await page.getByRole('button', { name: 'LOC-01', exact: true }).click()
+  await expect(pins(page)).toHaveCount(4)
+  await expect(retry).toHaveCount(0)
 })
 
 test('AE-05 empty, network failure and retry clear stale pins and cards', async ({ page }) => {
