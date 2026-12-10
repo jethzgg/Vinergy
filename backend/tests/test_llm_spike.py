@@ -1,7 +1,7 @@
 """Automated tests for the LLM tool calling spike (Task 1.3.2).
 
 Covers:
-- Station stub service: Haversine, filtering, sorting, eligibility
+- Station data through the tools (shared Station Service): AE-01, AE-02, AE-05
 - Tool adapter: allowlist, validation, context injection, error payloads
 - Orchestrator: mock provider loop, latency tracking, error handling
 - Spike endpoint: HTTP integration
@@ -20,182 +20,76 @@ import pytest
 from typing import Any
 
 # ---------------------------------------------------------------------------
-# 1. Station stub service tests
+# 1. Station data through the tools (shared Station Service, WBS 3.1.4)
 # ---------------------------------------------------------------------------
+# The Sprint 1 station_stub was a second copy of the distance/eligibility rules. The tools now
+# run on app.stations.StationService (the REST implementation); its distance, display and
+# eligibility units are covered by test_station_domain.py. These keep the AE oracle checks
+# at the tool boundary.
 
-from app.services.station_stub import (
-    haversine_km,
-    search_stations,
-    get_station_detail,
-    _distance_display,
-    _compute_eligibility,
-    Station,
-)
+from app.llm.tool_adapter import execute_tool  # noqa: E402
 
-
-class TestHaversine:
-    """Test Haversine distance calculation (api_contracts §1.1)."""
-
-    def test_same_point_is_zero(self):
-        assert haversine_km(21.005, 105.8435, 21.005, 105.8435) == 0.0
-
-    def test_st01_to_st03(self):
-        """AE-01 oracle: ST-01 → ST-03 ≈ 0.934066 km."""
-        dist = haversine_km(21.005, 105.8435, 21.0115, 105.8492)
-        assert abs(dist - 0.9340655580626385) < 1e-6
-
-    def test_st01_to_st05(self):
-        """AE-01 oracle: ST-01 → ST-05 ≈ 1.312928 km."""
-        dist = haversine_km(21.005, 105.8435, 21.0032, 105.856)
-        assert abs(dist - 1.3129277443639613) < 1e-6
-
-    def test_st04_from_loc01(self):
-        """AE-02 oracle: LOC-01 → ST-04 ≈ 1.284229 km."""
-        dist = haversine_km(21.005, 105.8435, 21.0118, 105.8335)
-        assert abs(dist - 1.284228856998922) < 1e-6
-
-
-class TestDistanceDisplay:
-    def test_zero(self):
-        assert _distance_display(0.0) == "0.0 km"
-
-    def test_half_up_rounding(self):
-        assert _distance_display(0.9340655580626385) == "0.9 km"
-        assert _distance_display(1.3129277443639613) == "1.3 km"
-        assert _distance_display(1.653277827241357) == "1.7 km"
-
-
-class TestEligibility:
-    """Test booking_eligible algorithm (api_contracts §4.2)."""
-
-    def _make_station(self, **overrides) -> Station:
-        defaults = {
-            "station_id": "ST-TEST",
-            "name": "Test",
-            "area_label": "Test area",
-            "lat": 0.0, "lng": 0.0,
-            "opening_status": "OPEN",
-            "services": ["CHARGING", "SWAPPING"],
-            "supported_families": ["FAM_A", "FAM_B"],
-            "available_batteries_by_family": {"FAM_A": 5, "FAM_B": 3},
-            "available_charging_ports_by_family": {"FAM_A": 2},
-        }
-        defaults.update(overrides)
-        return Station(**defaults)
-
-    def test_no_family_code(self):
-        s = self._make_station()
-        fs, be, ir = _compute_eligibility(s, None)
-        assert (fs, be, ir) == (None, None, None)
-
-    def test_charging_only(self):
-        """ST-02: CHARGING only → CHARGING_ONLY."""
-        s = self._make_station(services=["CHARGING"])
-        fs, be, ir = _compute_eligibility(s, "FAM_A")
-        assert (fs, be, ir) == (True, False, "CHARGING_ONLY")
-
-    def test_unsupported_family(self):
-        """ST-04: FAM_B only → UNSUPPORTED_FAMILY for FAM_A."""
-        s = self._make_station(supported_families=["FAM_B"])
-        fs, be, ir = _compute_eligibility(s, "FAM_A")
-        assert (fs, be, ir) == (False, False, "UNSUPPORTED_FAMILY")
-
-    def test_station_closed(self):
-        s = self._make_station(opening_status="CLOSED")
-        fs, be, ir = _compute_eligibility(s, "FAM_A")
-        assert (fs, be, ir) == (True, False, "STATION_CLOSED")
-
-    def test_station_maintenance(self):
-        s = self._make_station(opening_status="MAINTENANCE")
-        fs, be, ir = _compute_eligibility(s, "FAM_A")
-        assert (fs, be, ir) == (True, False, "STATION_MAINTENANCE")
-
-    def test_out_of_stock(self):
-        """ST-05: FAM_A stock = 0 → OUT_OF_STOCK."""
-        s = self._make_station(available_batteries_by_family={"FAM_A": 0, "FAM_B": 3})
-        fs, be, ir = _compute_eligibility(s, "FAM_A")
-        assert (fs, be, ir) == (True, False, "OUT_OF_STOCK")
-
-    def test_eligible(self):
-        """ST-01: all conditions met → eligible."""
-        s = self._make_station()
-        fs, be, ir = _compute_eligibility(s, "FAM_A")
-        assert (fs, be, ir) == (True, True, None)
+LOC_01_CONTEXT = {"location": {"lat": 21.005, "lng": 105.8435}, "family_code": "FAM_A"}
 
 
 class TestSearchStations:
-    """Integration tests for search_stations using seed data."""
+    """search_stations returns the REST search body for the injected location."""
 
     def test_ae01_search_swapping_fam_a_radius_2(self):
         """AE-01: Search SWAPPING FAM_A from LOC-01 within 2 km."""
-        result = search_stations(
-            lat=21.005, lng=105.8435,
-            service_type="SWAPPING", family_code="FAM_A",
-            radius_km=2,
-        )
-        assert result["is_simulated"] is True
-        assert result["total"] == 4
-        ids = [s["station_id"] for s in result["stations"]]
+        result = execute_tool("search_stations", {"service_type": "SWAPPING", "radius_km": 2}, LOC_01_CONTEXT)
+        assert result["ok"] is True
+        data = result["data"]
+        assert data["is_simulated"] is True
+        assert data["total"] == 4
+        ids = [s["station_id"] for s in data["stations"]]
         assert ids == ["ST-01", "ST-03", "ST-05", "ST-06"]
-        # ST-01 at distance 0.0
-        assert result["stations"][0]["distance_km"] == 0.0
-        assert result["stations"][0]["booking_eligible"] is True
-        # ST-05 out of stock
-        st05 = next(s for s in result["stations"] if s["station_id"] == "ST-05")
+        assert data["stations"][0]["distance_km"] == 0.0
+        assert data["stations"][0]["booking_eligible"] is True
+        st05 = next(s for s in data["stations"] if s["station_id"] == "ST-05")
         assert st05["booking_eligible"] is False
         assert st05["ineligibility_reason"] == "OUT_OF_STOCK"
 
     def test_ae05_empty_result(self):
         """AE-05: Valid search with no results (LOC-03, tiny radius)."""
-        result = search_stations(
-            lat=21.2, lng=105.2,
-            service_type="SWAPPING", family_code="FAM_A",
-            radius_km=0.5,
+        result = execute_tool(
+            "search_stations",
+            {"service_type": "SWAPPING", "radius_km": 0.5},
+            {"location": {"lat": 21.2, "lng": 105.2}, "family_code": "FAM_A"},
         )
-        assert result["total"] == 0
-        assert result["stations"] == []
+        assert result["ok"] is True
+        assert result["data"]["total"] == 0
+        assert result["data"]["stations"] == []
 
     def test_only_open_filter(self):
-        """CLOSED/MAINTENANCE stations excluded when only_open=True."""
-        result_open = search_stations(
-            lat=21.005, lng=105.8435,
-            service_type="SWAPPING", family_code="FAM_A",
-            only_open=True,
-        )
-        result_all = search_stations(
-            lat=21.005, lng=105.8435,
-            service_type="SWAPPING", family_code="FAM_A",
-            only_open=False,
-        )
-        open_ids = {s["station_id"] for s in result_open["stations"]}
-        all_ids = {s["station_id"] for s in result_all["stations"]}
-        # ST-09 is CLOSED, ST-13 is MAINTENANCE — should only appear in all
+        """CLOSED/MAINTENANCE stations excluded when only_open is true (the default)."""
+        result_open = execute_tool("search_stations", {"service_type": "SWAPPING"}, LOC_01_CONTEXT)
+        result_all = execute_tool("search_stations", {"service_type": "SWAPPING", "only_open": False}, LOC_01_CONTEXT)
+        open_ids = {s["station_id"] for s in result_open["data"]["stations"]}
+        all_ids = {s["station_id"] for s in result_all["data"]["stations"]}
         assert "ST-09" not in open_ids
         assert "ST-09" in all_ids
 
 
 class TestGetStationDetail:
     def test_existing_station(self):
-        result = get_station_detail(
-            station_id="ST-04",
-            lat=21.005, lng=105.8435,
-            family_code="FAM_A",
-        )
-        assert result is not None
-        assert result["station"]["station_id"] == "ST-04"
-        assert result["station"]["family_supported"] is False
-        assert result["station"]["ineligibility_reason"] == "UNSUPPORTED_FAMILY"
+        """AE-02: ST-04 does not support FAM_A."""
+        result = execute_tool("get_station_detail", {"station_id": "ST-04"}, LOC_01_CONTEXT)
+        assert result["ok"] is True
+        station = result["data"]["station"]
+        assert station["station_id"] == "ST-04"
+        assert station["family_supported"] is False
+        assert station["ineligibility_reason"] == "UNSUPPORTED_FAMILY"
 
     def test_nonexistent_station(self):
-        result = get_station_detail(station_id="ST-99")
-        assert result is None
+        result = execute_tool("get_station_detail", {"station_id": "ST-99"}, {})
+        assert result["ok"] is False
+        assert result["error"]["code"] == "STATION_NOT_FOUND"
 
 
 # ---------------------------------------------------------------------------
 # 2. Tool adapter tests
 # ---------------------------------------------------------------------------
-
-from app.llm.tool_adapter import execute_tool
 
 
 class TestToolAdapterAllowlist:

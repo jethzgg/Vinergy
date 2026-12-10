@@ -26,7 +26,7 @@ from app.llm.errors import (
 from app.llm.limits import RateLimitExceeded
 from app.llm.providers.base import BaseLLMProvider, LLMResponse, is_transport_timeout
 from app.llm.schemas import load_tool_schemas
-from app.llm.tool_adapter import execute_tool
+from app.llm.tool_adapter import ToolServices, execute_tool
 
 logger = logging.getLogger(__name__)
 
@@ -137,8 +137,9 @@ class OrchestratorResult:
 class LLMOrchestrator:
     """Manages the LLM ↔ tool calling loop."""
 
-    def __init__(self, provider: BaseLLMProvider) -> None:
+    def __init__(self, provider: BaseLLMProvider, services: ToolServices | None = None) -> None:
         self._provider = provider
+        self._services = services  # same Station/Reservation services as REST (3.1.4)
         self._settings = get_settings()
         self._schemas = load_tool_schemas()
 
@@ -278,7 +279,7 @@ class LLMOrchestrator:
                 total_tool_calls += 1
                 tool_start = time.perf_counter()
                 try:
-                    tool_result = execute_tool(tc.name, tc.args, context)
+                    tool_result = execute_tool(tc.name, tc.args, context, services=self._services)
                 except Exception as exc:
                     logger.error("Unexpected tool exception (%s): %s", tc.name, type(exc).__name__)
                     tool_result = make_tool_error(

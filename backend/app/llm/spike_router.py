@@ -22,6 +22,7 @@ from app.llm.limits import InMemoryRateLimiter
 from app.llm.orchestrator import LLMOrchestrator
 from app.llm.providers.base import ProviderConfigurationError
 from app.llm.providers.mock_provider import MockLLMProvider
+from app.llm.tool_adapter import ToolServices
 
 router = APIRouter(prefix="/api/v1/spike", tags=["spike"])
 
@@ -161,7 +162,10 @@ def spike_llm_chat(req: SpikeChatRequest, request: Request, response: Response):
             session_token=session_token,
         )
 
-    orchestrator = LLMOrchestrator(provider)
+    # Tools run on the same services as the REST routes (3.1.4). The spike cookie is not a
+    # demo session, so no user_id is injected: prepare_reservation_draft answers
+    # SESSION_REQUIRED here. POST /api/v1/chat (3.1.3) injects the session user after CSRF.
+    orchestrator = LLMOrchestrator(provider, services=ToolServices.from_app_state(request.app.state))
 
     context: dict[str, Any] = {}
     if req.context.location:
