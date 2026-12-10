@@ -8,6 +8,11 @@
  *   - docs/requirements/SRS.md FR-05..FR-12, BR-01..BR-10
  *
  * Runs identically in the browser (src/lib/chatCardsApi.js) and under plain Node (scripts/check-oracle.mjs).
+ *
+ * PROTOTYPE-ONLY MODULE (WBS 3.1.2):
+ *   Do NOT copy this file into `frontend/src/` for WBS 3.1.5. M5 should reuse only
+ *   the UI components under `src/components/` and wire them to the real backend
+ *   `POST /api/v1/chat` (3.1.3 / 3.2.1) and `POST /api/v1/reservations` (2.2.1).
  */
 
 const EARTH_RADIUS_KM = 6371

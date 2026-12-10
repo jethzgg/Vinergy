@@ -9,6 +9,13 @@ superseding requiring renewed confirmation (`D-01`), same-key unknown-outcome
 reconciliation (`BR-08`), and `MANUAL_FORM` service-failure fallback (`3.2.1`).
 **Draft for review & `3.1.5` handoff — not a release.**
 
+> **3.1.5 integration boundary (for M5):** Reuse **only** the pure UI components under
+> `src/components/` (`StationChatCards`, `ClarificationChatCard`, `DraftConfirmChatCard`,
+> `ManualFormFallbackCard`). Do **not** copy `src/lib/chatCardsCore.js` or `src/lib/chatCardsApi.js`
+> into `frontend/src/`; wire the components directly to the real `POST /api/v1/chat` (`3.1.3` /
+> `3.2.1`, handling both HTTP `429`/`503`/`504` with `fallback: "MANUAL_FORM"` and HTTP `200` with
+> `fallback === "MANUAL_FORM"`) and `POST /api/v1/reservations` (`2.2.1`) endpoints.
+
 All data uses the fictional fixture in
 [`data/seed_stations_v0.json`](../../data/seed_stations_v0.json) (`BR-01`). Design
 specification, state machines, wireframes and `3.1.5` component handoff contract live
