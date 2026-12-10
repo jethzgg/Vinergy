@@ -312,3 +312,25 @@ def test_http_global_provider_rate_limit_returns_429_manual_form(monkeypatch) ->
     finally:
         spike_rate_limiter.reset()
         get_settings.cache_clear()
+
+
+def test_settings_treats_blank_provider_calls_per_minute_as_none(monkeypatch) -> None:
+    spike_rate_limiter.reset()
+    monkeypatch.setenv("LLM_PROVIDER_CALLS_PER_MINUTE", "")
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    get_settings.cache_clear()
+    try:
+        settings = Settings(_env_file=None)
+        assert settings.llm_provider_calls_per_minute is None
+        with TestClient(app) as client:
+            res = client.post(
+                "/api/v1/spike/llm-chat",
+                json={
+                    "message": "tìm trạm đổi pin",
+                    "context": {"location": {"lat": 21.005, "lng": 105.8435}, "family_code": "FAM_A"},
+                },
+            )
+        assert res.status_code == 200
+    finally:
+        spike_rate_limiter.reset()
+        get_settings.cache_clear()

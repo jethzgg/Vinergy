@@ -512,7 +512,7 @@ Các giới hạn dưới đây được cấu hình qua biến môi trường v
 | Số vòng tool call trong một lượt người dùng | `LLM_MAX_TOOL_ROUNDS` | `3` | `1..10` | Dừng vòng lặp, trả `200 OK` với thông báo trung thực + `"fallback": "MANUAL_FORM"` |
 | Tổng số lần gọi tool trong một lượt người dùng | `LLM_MAX_TOOL_CALLS_PER_TURN` | `6` | `1..20` | Dừng vòng lặp, không thực thi tool vượt trần, trả `200 OK` + `"fallback": "MANUAL_FORM"` |
 | Số lượt chat mỗi phút của một phiên | `LLM_RATE_LIMIT_PER_MINUTE` | `10` | `>= 1` | `429 RATE_LIMITED` + `Retry-After` + `"fallback": "MANUAL_FORM"` |
-| Tổng lượt gọi provider mỗi phút (toàn server) | `LLM_PROVIDER_CALLS_PER_MINUTE` | *(không đặt)* | `>= 1` (tùy chọn) | `429 RATE_LIMITED` + `Retry-After` + `"fallback": "MANUAL_FORM"` |
+| Tổng lượt gọi provider mỗi phút (toàn server) | `LLM_PROVIDER_CALLS_PER_MINUTE` | *(trống cho mock)* | `>= 1` (bắt buộc khi `LLM_PROVIDER=google`) | `429 RATE_LIMITED` + `Retry-After` + `"fallback": "MANUAL_FORM"` |
 | Lỗi kết nối / cấu hình / phản hồi lỗi từ LLM provider | — | — | — | `503 UPSTREAM_UNAVAILABLE` + `"fallback": "MANUAL_FORM"` |
 | Lỗi backend / ngoại lệ khi chạy tool | — | — | — | Bọc thành `ToolError(code="INTERNAL_ERROR")`, không lộ stack trace, trả `"fallback": "MANUAL_FORM"` |
 

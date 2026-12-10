@@ -11,7 +11,7 @@ from pathlib import Path
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, PositiveInt
+from pydantic import Field, PositiveInt, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,13 @@ class Settings(BaseSettings):
     llm_max_tool_calls_per_turn: int = Field(default=6, ge=1, le=20)
     llm_rate_limit_per_minute: PositiveInt = 10
     llm_provider_calls_per_minute: PositiveInt | None = None
+
+    @field_validator("llm_provider_calls_per_minute", mode="before")
+    @classmethod
+    def _blank_provider_cap_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     # --- Seed data ---
     seed_stations_path: str = str(_PROJECT_ROOT / "data" / "seed_stations_v0.json")
