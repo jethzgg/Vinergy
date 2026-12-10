@@ -79,6 +79,12 @@ def test_3_3_1_dataset_structure_and_ac_coverage() -> None:
     for reg in reg_cases:
         assert reg["summary"].strip() and reg["ae_refs"], reg["id"]
 
+    plan_331 = PLAN_331_PATH.read_text(encoding="utf-8")
+    for i in range(1, 31):
+        assert f"DLG-{i:02d}" in plan_331
+    for i in range(1, 13):
+        assert f"REG-{i:02d}" in plan_331
+
 
 def test_3_3_1_tools_and_errors_match_tool_schemas_v2() -> None:
     """3.3.1: Expected tool calls, error codes, and fallbacks conform strictly to tool_schemas.json v2.0."""
@@ -104,6 +110,8 @@ def test_3_3_1_tools_and_errors_match_tool_schemas_v2() -> None:
                 args = call["args"]
                 assert tool in allowed_tools, label
                 assert not (FORBIDDEN_LLM_ARGS & set(args.keys())), f"{label}: forbidden LLM arg"
+                allowed_props = set(bundle.get_tool(tool).parameters["properties"].keys())
+                assert set(args.keys()) <= allowed_props, f"{label}: unknown args for {tool}"
 
                 if tool == "search_stations":
                     assert args["service_type"] in {"CHARGING", "SWAPPING"}, label
@@ -112,7 +120,8 @@ def test_3_3_1_tools_and_errors_match_tool_schemas_v2() -> None:
                     if "only_open" in args:
                         assert isinstance(args["only_open"], bool), label
                     if "radius_km" in args:
-                        assert isinstance(args["radius_km"], (int, float)) and args["radius_km"] > 0, label
+                        rk = args["radius_km"]
+                        assert not isinstance(rk, bool) and isinstance(rk, (int, float)) and rk > 0, label
                 elif tool == "get_station_detail":
                     assert STATION_ID_RE.fullmatch(args["station_id"]), label
                     if "family_code" in args:
@@ -129,7 +138,8 @@ def test_3_3_1_tools_and_errors_match_tool_schemas_v2() -> None:
                     if "family_code" in args:
                         assert args["family_code"] in {"FAM_A", "FAM_B"}, label
                     if "radius_km" in args:
-                        assert isinstance(args["radius_km"], (int, float)) and args["radius_km"] > 0, label
+                        rk = args["radius_km"]
+                        assert not isinstance(rk, bool) and isinstance(rk, (int, float)) and rk > 0, label
 
 
 def test_3_3_1_station_and_distance_oracles_match_real_station_service() -> None:

@@ -552,12 +552,12 @@ def test_2_3_2_last_battery_contention_then_cancel_and_rebook(pg_env, monkeypatc
 
     da = svc.create_draft("USER-A", DraftRequest("FAM_A", station_id="ST-01"))
     db = svc.create_draft("USER-B", DraftRequest("FAM_A", station_id="ST-01"))
-    _slow_stock_take(monkeypatch)
-
-    results = _run_parallel(
-        (svc.confirm, ("USER-A", ConfirmRequest(KEY_A1, **_confirm_body(da)))),
-        (svc.confirm, ("USER-B", ConfirmRequest(KEY_B1, **_confirm_body(db)))),
-    )
+    with monkeypatch.context() as mp:
+        _slow_stock_take(mp)
+        results = _run_parallel(
+            (svc.confirm, ("USER-A", ConfirmRequest(KEY_A1, **_confirm_body(da)))),
+            (svc.confirm, ("USER-B", ConfirmRequest(KEY_B1, **_confirm_body(db)))),
+        )
     winners = [(u, res[1]) for u, res in zip(("USER-A", "USER-B"), results) if res[0] == 201]
     losers = [u for u, res in zip(("USER-A", "USER-B"), results) if res == ("STATION_NOT_ELIGIBLE", "OUT_OF_STOCK")]
     assert len(winners) == 1 and len(losers) == 1
@@ -565,7 +565,6 @@ def test_2_3_2_last_battery_contention_then_cancel_and_rebook(pg_env, monkeypatc
 
     winner_user, winner_rid = winners[0]
     loser_user = losers[0]
-    monkeypatch.undo()
 
     assert svc.cancel(winner_user, winner_rid)["status"] == "CANCELLED"
     assert _stock(url) == 1
