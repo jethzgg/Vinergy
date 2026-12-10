@@ -28,6 +28,13 @@ function formatUtcTimestamp(iso) {
   return `${iso.slice(11, 19)} UTC`
 }
 
+const TERMINAL_DRAFT_ERROR_CODES = new Set([
+  'DRAFT_ALREADY_USED',
+  'DRAFT_STALE',
+  'DRAFT_NOT_FOUND',
+  'IDEMPOTENCY_KEY_REUSED',
+])
+
 export function buildConfirmPayload(draft) {
   return {
     draft_id: draft.draft_id,
@@ -226,9 +233,14 @@ export default function DraftConfirmChatCard({
     )
   }
 
+  const isTerminalDraftError =
+    phase === 'error' && TERMINAL_DRAFT_ERROR_CODES.has(errorInfo?.code)
+  const isUnreconciledSuperseded = isSuperseded && phase === 'unknown'
+
   const confirmDisabled =
     isSuperseded ||
     phase === 'submitting' ||
+    isTerminalDraftError ||
     (isExpiredByClock && phase !== 'unknown')
 
   return (
@@ -281,7 +293,21 @@ export default function DraftConfirmChatCard({
 
       <div className="space-y-3 p-3.5 text-xs">
         {/* Mandatory BR-01 & BR-06 notices */}
-        {isSuperseded ? (
+        {isUnreconciledSuperseded ? (
+          <div
+            role="status"
+            data-testid="superseded-unknown-notice"
+            className="flex items-start gap-2 rounded-lg border border-warn-300 bg-warn-50 px-3 py-2 text-warn-700"
+          >
+            <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn-700" />
+            <span>
+              <strong>Bản nháp cũ đang chờ đối soát (BR-08):</strong> Dù bạn đã tạo bản nháp mới ở
+              lượt sau, lần xác nhận trước trên <code className="num">{draft.station.station_id}</code>{' '}
+              chưa rõ kết quả. Nút <strong>&ldquo;Đối soát bằng khóa cũ&rdquo;</strong> vẫn được giữ
+              mở bên dưới cho tới khi xác minh xong.
+            </span>
+          </div>
+        ) : isSuperseded ? (
           <div
             role="status"
             className="flex items-start gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-700"
@@ -400,8 +426,9 @@ export default function DraftConfirmChatCard({
             <div className="flex flex-wrap gap-2 pt-1">
               <button
                 type="button"
+                disabled={phase === 'submitting'}
                 onClick={handleConfirmClick}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-warn-600 px-3 py-1.5 font-semibold text-white hover:bg-warn-700"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-warn-600 px-3 py-1.5 font-semibold text-white hover:bg-warn-700 disabled:opacity-50"
               >
                 <RefreshCw aria-hidden="true" className="size-3.5" />
                 <span>Đối soát bằng khóa cũ</span>

@@ -115,3 +115,32 @@ test('AE-23: mobile 320px viewport keeps BR-01 notice visible without horizontal
   )
   expect(hasOverflow).toBe(false)
 })
+
+test('UNKNOWN_OUTCOME keeps same-key reconciliation clickable even after a newer draft supersedes the card', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: '10. Lỗi LLM & Đối soát khóa' }).click()
+
+  // Trigger lost confirmation response on ST-01 -> enters UNKNOWN_OUTCOME
+  const st01Draft = page.getByTestId('draft-confirm-chat-card-ST-01')
+  await st01Draft.getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+  await expect(st01Draft.getByTestId('confirm-unknown-outcome-alert')).toBeVisible()
+
+  // User creates a new draft for ST-03 in chat -> ST-01 card becomes superseded
+  await page.getByLabel('Nhập câu hỏi tiếng Việt cho trợ lý Vinergy').fill('Đặt giữ 1 pin ở trạm ST-03.')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+  await expect(page.getByTestId('draft-confirm-chat-card-ST-03')).toBeVisible()
+
+  // ST-01 card is marked superseded, yet same-key reconciliation remains visible and clickable
+  await expect(st01Draft).toHaveAttribute('data-superseded', 'true')
+  await expect(st01Draft.getByTestId('superseded-unknown-notice')).toBeVisible()
+  const reconcileBtn = st01Draft.getByRole('button', { name: 'Đối soát bằng khóa cũ' })
+  await expect(reconcileBtn).toBeVisible()
+  await expect(reconcileBtn).toBeEnabled()
+
+  // Clicking reconcile resolves the original ST-01 order with Idempotent-Replayed: true
+  await reconcileBtn.click()
+  await expect(page.getByTestId('idempotent-replay-banner')).toBeVisible()
+  await expect(page.getByTestId('live-stock-ST-01')).toContainText('FAM_A: 5')
+})

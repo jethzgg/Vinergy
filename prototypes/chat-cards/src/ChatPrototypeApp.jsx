@@ -631,7 +631,8 @@ export default function ChatPrototypeApp() {
                             />
                           )}
 
-                          {/* MANUAL_FORM Fallback Card (3.2.1 / AE-21 / CONV-10A) */}
+                          {/* MANUAL_FORM Fallback Card (3.2.1 / AE-21 / CONV-10A):
+                              handles both HTTP 429/503/504 ErrorEnvelope + fallback AND HTTP 200 with fallback === "MANUAL_FORM" */}
                           {(turn.fallback === 'MANUAL_FORM' ||
                             (turn.httpError &&
                               turn.httpError.code !== 'SESSION_REQUIRED' &&
@@ -641,7 +642,7 @@ export default function ChatPrototypeApp() {
                               errorCode={
                                 turn.httpError?.code ??
                                 turn.toolResults?.find((r) => !r.ok)?.error?.code ??
-                                'LLM_MAX_TOOL_ROUNDS'
+                                'MANUAL_FORM_FALLBACK'
                               }
                               message={
                                 turn.httpError?.message ??
