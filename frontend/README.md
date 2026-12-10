@@ -28,13 +28,15 @@ Open `http://localhost:5173`. Vite loads the repository-root `.env` as described
 | Setting | Use |
 | --- | --- |
 | `VITE_API_BASE_URL` | Versioned backend base URL. Defaults to `http://127.0.0.1:8000/api/v1`. For a separate frontend origin, add its full origin to the backend's comma-separated `CORS_ORIGINS`. |
-| `VITE_OPNAVI_API_KEY` | Public Web/JS application key from the OpNavi Console, with permission to display international maps. Allow the local frontend origin in the key settings if website restrictions are enabled. |
-| `VITE_OPNAVI_REGION` | Match the project's deployment region. Use `sg` for Singapore (default) or `de` for Germany. |
-| `OPNAVI_SECURITY_JS_CODE` | Security JS Code paired with the Web/JS key. Only the server-side proxy reads this variable. |
+| `VITE_MAP_STYLE_URL` | Optional URL of a public MapLibre style licensed for your deployment. Leave empty to use OpenFreeMap Liberty. |
 
-The integrated demo uses OpNavi for the embedded map and a Google Maps URL for external directions. In the repository-root `.env`, enter the Web/JS key and its paired Security JS Code, save, then restart Vite. The SDK loads the international map centred on Hanoi. [OpNavi Console](https://console.opnavi.com/keys) · [OpNavi web map setup](https://mapsplatform.opnavi.com/api/maps-javascript-api/add-a-map)
+The default style is `https://tiles.openfreemap.org/styles/liberty`. OpenFreeMap allows its public instance to be embedded in websites without registering or obtaining a key. MapLibre displays the source attribution. [OpenFreeMap usage](https://openfreemap.org/) · [Integration guide](https://openfreemap.org/quick_start/)
 
-Vite dev and preview forward `/_AMapService/` to the regional OpNavi REST service and add the Security JS Code on the server. For a static deployment, configure the same path on the hosting reverse proxy with the matching regional upstream and server-side code. Only the browser key belongs in the JavaScript bundle. [OpNavi proxy setup](https://mapsplatform.opnavi.com/api/maps-javascript-api/guide/abc/jscode)
+For a custom GoGoDuk style, set `VITE_MAP_STYLE_URL` in the root environment file or Vercel build environment. Use a style and underlying tiles, fonts and sprites authorized for Vinergy. The previous demo style referenced a third-party CARTO key. Remove the old `VITE_GOGODUK_STYLE_URL` setting when migrating. Restart Vite or rebuild the deployed frontend after changing the style.
+
+Station positions come from FastAPI and directions open Google Maps. An individual tile failure can leave a gap in the basemap while the station pins remain interactive. When the current view has no usable tiles, **Tải lại bản đồ** retries the basemap in place. Station markers remain available by mouse and keyboard. If the renderer cannot initialize, the list and directions remain available with a map retry button.
+
+For existing Vercel installations, remove the obsolete `OPNAVI_SECURITY_JS_CODE`, `VITE_OPNAVI_REGION` and `VITE_OPNAVI_API_KEY` environment entries and redeploy the frontend and backend. Revoke the old provider credentials if previous deployments still have access to them.
 
 The app retains React 18 and Vite 5. Tailwind CSS and its Vite plugin are pinned to the compatible 4.1.13 release for the prototype's utility classes and theme. Lucide React supplies the existing icons. The WBS 1.2.1 review harness imports the same controls, cards and drawer and injects its fixture transport and Leaflet map.
 
@@ -46,13 +48,13 @@ The app retains React 18 and Vite 5. Tailwind CSS and its Vite plugin are pinned
 | AE-02 | ST-05 has zero FAM_A batteries and stays discoverable. ST-04 is absent for FAM_A. Switch to FAM_B and inspect ST-04's five FAM_B batteries and unsupported FAM_A row. Direct API detail at `/api/v1/stations/ST-04?family_code=FAM_A` reports `UNSUPPORTED_FAMILY`. |
 | AE-04 / AE-07 | Under **Đổi vị trí**, try browser location on localhost or HTTPS. Deny permission, enter an out-of-range latitude and submit. Correct the coordinates or choose LOC-02 to search again. A blank radius means unlimited range. |
 | AE-05 | Set radius to 0.5 km and choose LOC-03. Both result surfaces clear. Stop FastAPI and search again to see the service error. Restart it and use **Thử lại**. |
-| AE-06 | Leave the Maps key unset, reload, and open a station from the list. **Chỉ đường tới trạm** opens a new tab at that station's coordinates. With a working key, repeat AE-01 and confirm the tiles, pins, hover and selection on the live map. |
+| AE-06 | Block the basemap style request in browser developer tools, reload, and open a station from the list. **Chỉ đường tới trạm** opens a new tab at that station's coordinates. After unblocking the request and retrying, repeat AE-01 and confirm the tiles, pins, hover and selection on the live map. |
 
 All inventory and locations are simulated. The distance shown is straight-line distance. Charging is discovery-only. Compatible swapping stations can open the Sprint 2 reservation form.
 
 ## Manage demo reservations (WBS 2.2.4)
 
-Open the frontend at `http://127.0.0.1:5173` when using the default API URL. Use the same hostname for both services so the browser sends the session cookie. For real demo sessions, configure the repository-root `.env` with a seeded PostgreSQL `DATABASE_URL`, a private `SESSION_SECRET` and `DEMO_LOGIN_ENABLED=true`. Apply the numbered SQL migrations in `db/migrations/` in order, then `db/seed.sql`. For local HTTP use `COOKIE_SECURE=false`. Order management uses the existing `VITE_API_BASE_URL` and works independently of the map key.
+Open the frontend at `http://127.0.0.1:5173` when using the default API URL. Use the same hostname for both services so the browser sends the session cookie. For real demo sessions, configure the repository-root `.env` with a seeded PostgreSQL `DATABASE_URL`, a private `SESSION_SECRET` and `DEMO_LOGIN_ENABLED=true`. Apply the numbered SQL migrations in `db/migrations/` in order, then `db/seed.sql`. For local HTTP use `COOKIE_SECURE=false`. Order management uses the existing `VITE_API_BASE_URL` and works independently of basemap availability.
 
 1. Select **USER-A** or **USER-B** in **Phiên demo**, then open **Đơn của tôi**. You can also choose **Xem đơn của tôi** after confirming a reservation.
 2. Select an order to load its details. The status filters apply to the current user's history. Dates are displayed in UTC. The selected order has its own URL, so reloading the page fetches the session, history and order again.
@@ -78,7 +80,7 @@ npx playwright install chromium
 npm test
 ```
 
-Playwright starts FastAPI on port 8013 and Vite on 5183 using an isolated seeded SQLite repository. Tests use real HTTP search and detail responses, control failures and response ordering, and substitute the OpNavi renderer for deterministic marker checks. Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Chrome. On PowerShell, use `$env:PLAYWRIGHT_CHANNEL = 'chrome'`.
+Playwright starts FastAPI on port 8013 and Vite on 5183 using an isolated seeded SQLite repository. Tests use real HTTP search and detail responses, control failures and response ordering, and serve a local test style to the real MapLibre renderer for deterministic marker checks. Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Chrome. On PowerShell, use `$env:PLAYWRIGHT_CHANNEL = 'chrome'`.
 
 Run `python -m pytest -q` from `backend/` for the service suite and `npm run check:oracle` from `prototypes/station-search/` for the prototype oracle. PostgreSQL tests require a separately provisioned, disposable `TEST_DATABASE_URL` as described in the backend test module.
 

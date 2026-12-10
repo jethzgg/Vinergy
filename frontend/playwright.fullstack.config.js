@@ -43,10 +43,8 @@ export default defineConfig({
       command: 'npm run dev -- --host 127.0.0.1 --port 5184 --strictPort',
       url: baseURL,
       env: {
+        VITE_MAP_STYLE_URL: '',
         VITE_API_BASE_URL: backend + '/api/v1',
-        VITE_OPNAVI_REGION: 'sg',
-        VITE_OPNAVI_API_KEY: 'test-web-key',
-        OPNAVI_SECURITY_JS_CODE: 'test-server-code',
       },
     },
   ],

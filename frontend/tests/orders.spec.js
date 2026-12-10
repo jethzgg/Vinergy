@@ -32,7 +32,7 @@ function gate() {
 // Only the test transport owns these fixtures. The UI goes through fetch and the demo session.
 async function setup(page, initialOrders) {
   const state = { user: 'USER-A', orders: { 'USER-A': initialOrders, 'USER-B': [] }, lists: 0, details: 0 }
-  await page.route('https://sg-webapi.opnavi.com/maps?**', route => route.abort())
+  await page.route('https://tiles.openfreemap.org/styles/liberty', route => route.abort())
   await page.route('**/api/v1/demo-session', async route => {
     if (route.request().method() === 'POST') state.user = route.request().postDataJSON().demo_user
     await route.fulfill({ json: { session: { demo_user: state.user }, csrf_token: 'csrf-' + state.user } })

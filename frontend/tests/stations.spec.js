@@ -1,27 +1,20 @@
 import { test, expect } from '@playwright/test'
-import { installMapSdk } from './mapSdk.js'
 
 const card = (page, id) => page.locator('#station-list').getByRole('button', { name: new RegExp(id) })
 const submit = page => page.getByRole('button', { name: 'Tìm trạm', exact: true }).click()
 const dialog = page => page.getByRole('dialog')
-const pins = page => page.locator('#station-map [data-position]:has(button[title^="ST-"])')
-const sdkUrl = 'https://sg-webapi.opnavi.com/maps?**'
+const pins = page => page.locator('#station-map button.maplibregl-marker[title^="ST-"]')
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPoWLUbAAOrAe4EZ3drAAAAAElFTkSuQmCC', 'base64')
+const styleUrl = 'https://tiles.openfreemap.org/styles/liberty'
 
 test.beforeEach(async ({ page }) => {
-  await page.route(sdkUrl, route => route.abort())
+  await page.route(styleUrl, route => route.abort())
 })
 
 async function enableMap(page) {
-  await page.route(sdkUrl, async route => {
-    const url = new URL(route.request().url())
-    expect(url.searchParams.get('key')).toBe('test-web-key')
-    expect(url.searchParams.get('v')).toBe('2.0')
-    const callback = JSON.stringify(url.searchParams.get('callback'))
-    await route.fulfill({
-      contentType: 'application/javascript',
-      body: `(${installMapSdk.toString()})(); window[${callback}]();`,
-    })
-  })
+  await page.route(styleUrl, route => route.fulfill({
+    json: { version: 8, sources: {}, layers: [{ id: 'background', type: 'background' }] },
+  }))
 }
 
 test('AE-01 list and map share order, selection, stock and directions', async ({ page, context }) => {
@@ -32,14 +25,7 @@ test('AE-01 list and map share order, selection, stock and directions', async ({
     /ST-01.*0\.0 km/s, /ST-03.*0\.9 km/s, /ST-05.*1\.3 km/s, /ST-06.*1\.7 km/s,
   ])
   await expect(pins(page)).toHaveText(['ST-01', 'ST-03', 'ST-05', 'ST-06'])
-  await expect(pins(page).first()).toHaveAttribute('data-position', '[105.8435,21.005]')
-  expect(await page.evaluate(() => ({
-    region: window._AMapServiceConfig.type,
-    security: window._AMapSecurityConfig,
-  }))).toEqual({
-    region: 'oversea_sg',
-    security: { serviceHost: 'http://127.0.0.1:5183/_AMapService' },
-  })
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible()
   const detailRequest = page.waitForRequest(/stations\/ST-05\?/)
   await card(page, 'ST-05').click()
   const params = new URL((await detailRequest).url()).searchParams
@@ -58,10 +44,193 @@ test('AE-01 list and map share order, selection, stock and directions', async ({
   await tab.close()
   await page.keyboard.press('Escape')
   await expect(card(page, 'ST-05')).toBeFocused()
-  await pins(page).filter({ hasText: 'ST-03' }).click()
+  const map = page.getByRole('region', { name: 'Bản đồ trạm' })
+  await expect(map.getByRole('button', { name: /^ST-/ })).toHaveCount(4)
+  await expect(map.locator('[role="button"] button, button button')).toHaveCount(0)
+  const marker = map.getByRole('button', { name: 'ST-03 — Vinergy Demo Station 03' })
+  await marker.focus()
+  await page.keyboard.press('Enter')
   await expect(card(page, 'ST-03')).toHaveAttribute('aria-current', 'true')
   await expect(dialog(page)).toContainText('Vinergy Demo Station 03')
   await expect(dialog(page)).toContainText('không hỗ trợ')
+})
+
+async function enableTiledMap(page) {
+  const tiles = 'https://basemap.test/{z}/{x}/{y}.png'
+  await page.route(styleUrl, route => route.fulfill({ json: {
+    version: 8,
+    sources: { vietnam: { type: 'raster', tiles: [tiles], tileSize: 256 } },
+    layers: [{ id: 'base', type: 'raster', source: 'vietnam' }],
+  } }))
+}
+
+test('retry fetches failed TileJSON again and loads its tiles', async ({ page }) => {
+  const planet = 'https://basemap.test/planet'
+  const tiles = 'https://basemap.test/tiles/{z}/{x}/{y}.png'
+  await page.route(styleUrl, route => route.fulfill({ json: {
+    version: 8, sources: { world: { type: 'raster', url: planet, tileSize: 256 } },
+    layers: [{ id: 'world', type: 'raster', source: 'world' }],
+  } }))
+  let reads = 0
+  await page.route(planet, route => ++reads === 1
+    ? route.fulfill({ status: 503 })
+    : route.fulfill({ json: { tilejson: '2.2.0', tiles: [tiles] } }))
+  await page.route('https://basemap.test/tiles/**', route => route.fulfill({ contentType: 'image/png', body: pixel }))
+  await page.goto('/')
+  const retry = page.getByRole('button', { name: 'Tải lại bản đồ' })
+  await expect(retry).toBeVisible()
+  await expect(pins(page)).toHaveCount(4)
+  const tile = page.waitForResponse(r => r.url().startsWith('https://basemap.test/tiles/') && r.ok())
+  await retry.click()
+  await tile
+  expect(reads).toBe(2)
+  await expect(retry).toHaveCount(0)
+})
+
+test('pending tiles reach their own deadline while station pins remain usable', async ({ page }) => {
+  await enableTiledMap(page)
+  await page.clock.install()
+  let release
+  const pending = new Promise(resolve => { release = resolve })
+  await page.route('https://basemap.test/**', async route => {
+    await pending
+    await route.fulfill({ contentType: 'image/png', body: pixel })
+  })
+  try {
+    const requested = page.waitForRequest('https://basemap.test/**')
+    await page.goto('/')
+    await requested
+    await expect(pins(page)).toHaveCount(4)
+    await page.clock.runFor(500)
+    const retry = page.getByRole('button', { name: 'Tải lại bản đồ' })
+    await expect(retry).toHaveCount(0)
+    await page.clock.fastForward(21_000)
+    await expect(retry).toBeVisible()
+    await pins(page).filter({ hasText: 'ST-03' }).click()
+    await expect(dialog(page)).toContainText('Vinergy Demo Station 03')
+    release()
+    await expect(retry).toHaveCount(0)
+  } finally {
+    release()
+  }
+})
+
+test('retry cancels stalled tile requests and loads new tiles without replacing the pins', async ({ page }) => {
+  await page.setViewportSize({ width: 2200, height: 1350 })
+  await page.clock.install()
+  await enableTiledMap(page)
+  const stalledRequests = new Set()
+  let stall = true
+  page.on('requestfailed', request => stalledRequests.delete(request))
+  await page.route('https://basemap.test/**', route => {
+    if (stall) {
+      stalledRequests.add(route.request())
+      return
+    }
+    return route.fulfill({ contentType: 'image/png', body: pixel })
+  })
+
+  await page.goto('/')
+  await expect(pins(page)).toHaveCount(4)
+  // Fill MapLibre's raster image queue so another request cannot go through until a slot is freed.
+  await expect.poll(() => stalledRequests.size).toBeGreaterThanOrEqual(16)
+  await page.clock.runFor(500)
+  await page.clock.fastForward(21_000)
+  const retry = page.getByRole('button', { name: 'Tải lại bản đồ' })
+  await expect(retry).toBeVisible()
+  const marker = await pins(page).filter({ hasText: 'ST-03' }).elementHandle()
+  const before = await marker.boundingBox()
+
+  stall = false
+  const tile = page.waitForResponse(r => r.url().startsWith('https://basemap.test/') && r.ok(), { timeout: 5000 })
+  await retry.click()
+
+  await tile
+  await expect.poll(() => stalledRequests.size).toBe(0)
+  await expect(retry).toHaveCount(0)
+  expect(await marker.evaluate(element => element.isConnected)).toBe(true)
+  const after = await marker.boundingBox()
+  expect(after.x).toBeCloseTo(before.x, 0)
+  expect(after.y).toBeCloseTo(before.y, 0)
+})
+
+test('a 503 on one basemap tile preserves all station pins and their details', async ({ page }) => {
+  await enableTiledMap(page)
+  let requests = 0
+  await page.route('https://basemap.test/**', route => {
+    requests++
+    return requests === 1
+      ? route.fulfill({ status: 503, body: 'Unavailable' })
+      : route.fulfill({ contentType: 'image/png', body: pixel })
+  })
+  const failure = page.waitForResponse(res => res.url().startsWith('https://basemap.test/') && res.status() === 503)
+  // Let the initial tile response arrive before fitting the returned stations.
+  // A camera change can cancel that request before Chrome receives its status.
+  await page.route('**/stations?**', async route => {
+    await failure
+    await route.continue()
+  })
+  await page.goto('/')
+  await failure
+  await expect(pins(page)).toHaveCount(4)
+  await pins(page).filter({ hasText: 'ST-03' }).click()
+  await expect(dialog(page)).toContainText('Vinergy Demo Station 03')
+  await expect(page.getByText('Bản đồ tạm thời gián đoạn')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tải lại bản đồ' })).toHaveCount(0)
+  expect(requests).toBeGreaterThan(1)
+})
+
+for (const status of [404, 503]) {
+  test('all initial tiles return ' + status + ': pins stay interactive and retry recovers', async ({ page }) => {
+    await enableTiledMap(page)
+    let offline = true
+    await page.route('https://basemap.test/**', route => offline
+      ? route.fulfill({ status, body: 'Unavailable' })
+      : route.fulfill({ contentType: 'image/png', body: pixel }))
+    await page.goto('/')
+    const retry = page.getByRole('button', { name: 'Tải lại bản đồ' })
+    await expect(retry).toBeVisible()
+    await expect(pins(page)).toHaveCount(4)
+    await pins(page).filter({ hasText: 'ST-03' }).click()
+    await expect(dialog(page)).toContainText('Vinergy Demo Station 03')
+    await page.keyboard.press('Escape')
+    offline = false
+    await retry.click()
+    await expect(retry).toHaveCount(0)
+  })
+}
+
+test('vector 404 placeholders leave the pins usable and offer a retry', async ({ page }) => {
+  await page.route(styleUrl, route => route.fulfill({ json: {
+    version: 8,
+    sources: { base: { type: 'vector', tiles: ['https://basemap.test/{z}/{x}/{y}.pbf'] } },
+    layers: [{ id: 'land', type: 'fill', source: 'base', 'source-layer': 'land' }],
+  } }))
+  await page.route('https://basemap.test/**', route => route.fulfill({ status: 404 }))
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Tải lại bản đồ' })).toBeVisible()
+  await expect(pins(page)).toHaveCount(4)
+})
+
+test('evaluates uncached tiles again after switching locations and recovers on return', async ({ page }) => {
+  await enableTiledMap(page)
+  let offline = false
+  await page.route('https://basemap.test/**', route => offline
+    ? route.fulfill({ status: 503, body: 'Unavailable' })
+    : route.fulfill({ contentType: 'image/png', body: pixel }))
+  await page.goto('/')
+  await expect(pins(page)).toHaveCount(4)
+  offline = true
+  await page.getByRole('button', { name: 'Đổi vị trí' }).click()
+  await page.locator('#lat').fill('10.77')
+  await page.locator('#lng').fill('106.70')
+  await submit(page)
+  const retry = page.getByRole('button', { name: 'Tải lại bản đồ' })
+  await expect(retry).toBeVisible()
+  offline = false
+  await page.getByRole('button', { name: 'LOC-01', exact: true }).click()
+  await expect(pins(page)).toHaveCount(4)
+  await expect(retry).toHaveCount(0)
 })
 
 test('AE-05 empty, network failure and retry clear stale pins and cards', async ({ page }) => {
@@ -111,7 +280,7 @@ for (const [mode, notice] of [[1, 'Quyền vị trí bị từ chối'], [3, 'H�
   })
 }
 
-test('AE-06 unavailable OpNavi SDK preserves filters, list and station details', async ({ page }) => {
+test('AE-06 unavailable basemap map preserves filters, list and station details', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Bản đồ tạm thời gián đoạn')).toBeVisible()
   await page.locator('#radius').fill('')
@@ -241,11 +410,11 @@ test('a server failure is retryable and does not become an empty search', async 
   await expect(card(page, 'ST-01')).toBeVisible()
 })
 
-test('retry loads OpNavi after a failed script request', async ({ page }) => {
+test('retry loads basemap after a failed style request', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Bản đồ tạm thời gián đoạn')).toBeVisible()
   await enableMap(page)
   await page.getByRole('button', { name: 'Tải lại bản đồ' }).click()
   await expect(pins(page)).toHaveCount(4)
-  await expect(page.locator('[data-oversea="true"]')).toBeVisible()
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible()
 })

@@ -6,7 +6,7 @@ and the station detail drawer. **Draft for review — not a release.**
 All data is the fictional fixture in [`data/seed_stations_v0.json`](../../data/seed_stations_v0.json)
 (BR-01). No battery is ever held: the reservation lifecycle is Sprint 2.
 
-The [production frontend](../../frontend/README.md) runs the shared interface against FastAPI with an OpNavi map and Google Maps directions. This review harness keeps the WBS 1.2.1 fixture scenarios and Leaflet renderer.
+The [production frontend](../../frontend/README.md) runs the shared interface against FastAPI with a MapLibre map and Google Maps directions. This review harness keeps the WBS 1.2.1 fixture scenarios and Leaflet renderer.
 
 ## Run it
 
