@@ -64,6 +64,57 @@ async function enableTiledMap(page) {
   } }))
 }
 
+test('retry fetches failed TileJSON again and loads its tiles', async ({ page }) => {
+  const planet = 'https://basemap.test/planet'
+  const tiles = 'https://basemap.test/tiles/{z}/{x}/{y}.png'
+  await page.route(styleUrl, route => route.fulfill({ json: {
+    version: 8, sources: { world: { type: 'raster', url: planet, tileSize: 256 } },
+    layers: [{ id: 'world', type: 'raster', source: 'world' }],
+  } }))
+  let reads = 0
+  await page.route(planet, route => ++reads === 1
+    ? route.fulfill({ status: 503 })
+    : route.fulfill({ json: { tilejson: '2.2.0', tiles: [tiles] } }))
+  await page.route('https://basemap.test/tiles/**', route => route.fulfill({ contentType: 'image/png', body: pixel }))
+  await page.goto('/')
+  const retry = page.getByRole('button', { name: 'Tải lại bản đồ' })
+  await expect(retry).toBeVisible()
+  await expect(pins(page)).toHaveCount(4)
+  const tile = page.waitForResponse(r => r.url().startsWith('https://basemap.test/tiles/') && r.ok())
+  await retry.click()
+  await tile
+  expect(reads).toBe(2)
+  await expect(retry).toHaveCount(0)
+})
+
+test('pending tiles reach their own deadline while station pins remain usable', async ({ page }) => {
+  await enableTiledMap(page)
+  await page.clock.install()
+  let release
+  const pending = new Promise(resolve => { release = resolve })
+  await page.route('https://basemap.test/**', async route => {
+    await pending
+    await route.fulfill({ contentType: 'image/png', body: pixel })
+  })
+  try {
+    const requested = page.waitForRequest('https://basemap.test/**')
+    await page.goto('/')
+    await requested
+    await expect(pins(page)).toHaveCount(4)
+    await page.clock.runFor(500)
+    const retry = page.getByRole('button', { name: 'Tải lại bản đồ' })
+    await expect(retry).toHaveCount(0)
+    await page.clock.fastForward(21_000)
+    await expect(retry).toBeVisible()
+    await pins(page).filter({ hasText: 'ST-03' }).click()
+    await expect(dialog(page)).toContainText('Vinergy Demo Station 03')
+    release()
+    await expect(retry).toHaveCount(0)
+  } finally {
+    release()
+  }
+})
+
 test('a 503 on one basemap tile preserves all station pins and their details', async ({ page }) => {
   await enableTiledMap(page)
   let requests = 0

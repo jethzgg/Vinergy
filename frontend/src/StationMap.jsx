@@ -5,6 +5,7 @@ import { pinColor } from './lib/pinColor.js'
 import { SAMPLE_ORIGINS } from './lib/searchOptions.js'
 
 const styleUrl = import.meta.env.VITE_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/liberty'
+const loadTimeoutMs = 20_000
 const emptyArea = { type: 'FeatureCollection', features: [] }
 const position = ({ lat, lng }) => [lng, lat]
 
@@ -36,7 +37,7 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
     const unavailable = () => {
       if (active) onError('Không tải được bản đồ. Kiểm tra kết nối mạng và khả năng hỗ trợ WebGL.')
     }
-    const timer = setTimeout(unavailable, 20000)
+    const timer = setTimeout(unavailable, loadTimeoutMs)
     import('maplibre-gl').then(({ default: sdk }) => {
       if (!active) return
       map = new sdk.Map({
@@ -47,20 +48,36 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
       map.on('error', () => {
         if (!map.getStyle()) unavailable()
       })
+      let waitingSince = null
       const checkCoverage = () => {
         clearTimeout(coverageTimer)
+        coverageTimer = undefined
         if (!active || !container.current?.clientHeight) return
-        if (map.isMoving() || !map.areTilesLoaded()) {
-          coverageTimer = setTimeout(checkCoverage, 250)
+        const sources = visibleBasemapSources(map)
+        if (!sources.length || sources.some(hasUsableTile)) {
+          waitingSince = null
+          setMissingTiles(false)
           return
         }
-        const sources = visibleBasemapSources(map)
-        setMissingTiles(sources.length > 0 && !sources.some(hasUsableTile))
+        waitingSince ??= performance.now()
+        const pending = sources.some(manager => !manager.getSource().loaded() || !manager.areTilesLoaded())
+        if (!pending || performance.now() - waitingSince >= loadTimeoutMs) setMissingTiles(true)
+        if (pending) scheduleCheck()
       }
-      // A final 404 can settle inside MapLibre without scheduling an idle frame.
+      // The last 404 may settle without an idle frame. Coalesce load events
+      // without postponing the deadline when more requests arrive.
       const scheduleCheck = () => {
-        clearTimeout(coverageTimer)
-        coverageTimer = setTimeout(checkCoverage, 250)
+        coverageTimer ??= setTimeout(checkCoverage, 250)
+      }
+      const retryTiles = () => {
+        waitingSince = null
+        setMissingTiles(false)
+        for (const manager of visibleBasemapSources(map)) {
+          const source = manager.getSource()
+          if (source.url) source.setUrl(source.url)
+          else map.refreshTiles(source.id)
+        }
+        scheduleCheck()
       }
       map.on('sourcedataloading', scheduleCheck)
       map.on('moveend', scheduleCheck)
@@ -74,7 +91,8 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
           paint: { 'fill-color': '#059669', 'fill-opacity': 0.08 } })
         map.addLayer({ id: 'search-outline', type: 'line', source: 'search-radius',
           paint: { 'line-color': '#059669', 'line-width': 1 } })
-        setRenderer({ map, sdk })
+        setRenderer({ map, sdk, retryTiles })
+        scheduleCheck()
       })
     }).catch(unavailable)
     return () => {
@@ -149,19 +167,13 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
     if (pin) renderer.map.setCenter(pin.getLngLat())
   }, [renderer, selectedId])
 
-  function retryTiles() {
-    for (const manager of visibleBasemapSources(renderer.map)) {
-      renderer.map.refreshTiles(manager.getSource().id)
-    }
-  }
-
   return (
     <div className="relative h-full w-full">
       <div ref={container} className="h-full w-full" />
       {missingTiles && renderer && (
         <div className="absolute left-2 top-2 z-10 flex max-w-[80%] flex-wrap items-center gap-2 rounded bg-white px-3 py-2 text-xs shadow">
           <span role="status">Không tải được bản đồ nền tại khu vực này.</span>
-          <button type="button" onClick={retryTiles} className="rounded border px-2 py-1 font-semibold">
+          <button type="button" onClick={renderer.retryTiles} className="rounded border px-2 py-1 font-semibold">
             Tải lại bản đồ
           </button>
         </div>
