@@ -89,12 +89,11 @@ def default_services() -> ToolServices:
 
 @dataclass
 class TurnLimits:
-    """Limits set earlier in the same user turn, kept on the server (DLG-18, AE-18, BR-04).
+    """Server-held limits for one user turn (DLG-18, AE-18, BR-04).
 
     The orchestrator makes one per user message and passes it to every tool call of that turn.
-    The tightest radius_km applied so far binds the location-based calls that follow: an omitted
-    radius gets it, a wider one is refused, and a station named by id must lie inside it. The
-    model cannot widen it within the turn; only the user can, in a new message.
+    The user's stated radius applies on the first call. Later calls may narrow it. An omitted
+    radius uses the current limit, and a station named by id must lie inside it.
     """
 
     radius_km: Optional[float] = None
@@ -127,12 +126,20 @@ def _context_location(context: dict) -> Optional[tuple[float, float]]:
     return lat + 0.0, lng + 0.0
 
 
-def _family(args: dict, context: dict) -> Optional[str]:
-    """§5.2: the family the user stated in the conversation wins over the UI selection."""
-    if "family_code" in args:
-        return args["family_code"]  # already validated
-    family = context.get("family_code")
-    return family if isinstance(family, str) and family in FAMILY_CODES else None
+def _family(
+    args: dict, context: dict, limits: TurnLimits | None,
+) -> tuple[str | None, dict[str, Any] | None]:
+    selected = context.get("family_code")
+    confirmed = selected if isinstance(selected, str) and selected in FAMILY_CODES else None
+    requested = args.get("family_code")  # the tool's field validator already ran
+    if limits is None:
+        return requested or confirmed, None
+    if requested and confirmed and requested != confirmed:
+        return None, _invalid_input([_detail(
+            "family_code", "OUT_OF_RANGE",
+            f"Nhóm pin đã chọn trong lượt này là {confirmed}. Chỉ đổi nhóm khi người dùng yêu cầu.",
+        )])
+    return confirmed, None
 
 
 # ---------------------------------------------------------------------------
@@ -345,7 +352,7 @@ def execute_tool(
     if tool_name == "search_stations":
         return _execute_search(tool_args, context, services, limits)
     if tool_name == "get_station_detail":
-        return _execute_detail(tool_args, context, services)
+        return _execute_detail(tool_args, context, services, limits)
     if tool_name == "prepare_reservation_draft":
         return _execute_draft(tool_args, context, services, limits)
     logger.error("Allowlisted tool %s has no handler", tool_name)
@@ -357,7 +364,10 @@ def _execute_search(args: dict, context: dict, services: ToolServices, limits: O
     errors = _validate_search_params(args)
     if errors:
         return _invalid_input(errors)
-    location, family = _context_location(context), _family(args, context)
+    family, error = _family(args, context, limits)
+    if error:
+        return error
+    location = _context_location(context)
     if location is None or family is None:
         return _missing_context(location is None, family is None)
     radius, error = _bound_radius(limits, as_finite_float(args["radius_km"]) if "radius_km" in args else None)
@@ -374,15 +384,18 @@ def _execute_search(args: dict, context: dict, services: ToolServices, limits: O
     return _ok(services.stations.search(query))
 
 
-def _execute_detail(args: dict, context: dict, services: ToolServices) -> dict[str, Any]:
+def _execute_detail(args: dict, context: dict, services: ToolServices, limits: TurnLimits | None) -> dict[str, Any]:
     """get_station_detail == GET /api/v1/stations/{station_id}, lat/lng injected when known (§5.3)."""
     errors = _validate_detail_params(args)
     if errors:
         return _invalid_input(errors)
+    family, error = _family(args, context, limits)
+    if error:
+        return error
     location = _context_location(context)
     query = DetailQuery(
         station_id=args["station_id"],
-        family_code=_family(args, context),
+        family_code=family,
         lat=location[0] if location else None,
         lng=location[1] if location else None,
     )
@@ -406,9 +419,14 @@ def _execute_draft(args: dict, context: dict, services: ToolServices, limits: Op
     if errors:
         return _invalid_input(errors)
     use_nearest = "use_nearest" in args
-    location, family = _context_location(context), _family(args, context)
-    if (use_nearest and location is None) or family is None:
-        return _missing_context(use_nearest and location is None, family is None)
+    family, error = _family(args, context, limits)
+    if error:
+        return error
+    location = _context_location(context)
+    radius_limit = limits.radius_km if limits is not None else None
+    location_required = use_nearest or radius_limit is not None
+    if (location_required and location is None) or family is None:
+        return _missing_context(location_required and location is None, family is None)
     if services.reservations is None:
         logger.error("prepare_reservation_draft needs the reservation service (DATABASE_URL)")
         return _internal_error()
@@ -423,8 +441,8 @@ def _execute_draft(args: dict, context: dict, services: ToolServices, limits: Op
             nearest["radius_km"] = radius
         body["nearest"] = nearest
     else:
-        if limits is not None and limits.radius_km is not None and location is not None:
-            error = _station_outside_limit(services, args["station_id"], family, location, limits.radius_km)
+        if radius_limit is not None and location is not None:
+            error = _station_outside_limit(services, args["station_id"], family, location, radius_limit)
             if error:
                 return error
         body["station_id"] = args["station_id"]

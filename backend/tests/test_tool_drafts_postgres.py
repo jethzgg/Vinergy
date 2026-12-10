@@ -317,6 +317,51 @@ def test_dlg18_chat_turn_never_widens_the_radius(url, services):
     assert draft_rows(url) == 0 and totals(url) == before
 
 
+def test_dlg18_first_tool_call_without_a_radius_cannot_write_an_outside_draft(
+    url: str,  # noqa: F811 (imported pytest fixture)
+    services: ToolServices,
+) -> None:
+    context, turn = draft_turn("DLG-18")
+    provider = ScriptProvider([
+        [ToolCall("prepare_reservation_draft", {"use_nearest": True, "quantity": 1})],
+        "Không có trạm đủ điều kiện.",
+    ])
+    before = totals(url)
+
+    result = LLMOrchestrator(provider, services).handle(
+        message=turn["user_utterance"],
+        context=build_context(user_id="USER-A", location=context["location"], family_code=context["family_code"]),
+    )
+
+    assert result.tool_results[0]["error"]["code"] == "NO_ELIGIBLE_STATION"
+    assert draft_rows(url) == 0 and totals(url) == before
+
+
+def test_dlg19_after_stock_rejection_the_model_cannot_draft_a_different_family(
+    url: str,  # noqa: F811 (imported pytest fixture)
+    services: ToolServices,
+) -> None:
+    sql(url, "UPDATE station_battery_stock SET available_batteries = 0 WHERE family_code = 'FAM_A'")
+    nearest = {"use_nearest": True, "quantity": 1}
+    provider = ScriptProvider([
+        [ToolCall("prepare_reservation_draft", nearest)],
+        [ToolCall("prepare_reservation_draft", {**nearest, "family_code": "FAM_B"})],
+        "Không có trạm còn pin FAM_A.",
+    ])
+    context = build_context(user_id="USER-A", location=LOC_01, family_code="FAM_A")
+    before = totals(url)
+
+    result = LLMOrchestrator(provider, services).handle(
+        message="Tìm và đặt một pin FAM_A tại trạm gần nhất.", context=context
+    )
+
+    first, second = result.tool_results
+    assert first["error"]["code"] == "NO_ELIGIBLE_STATION"
+    assert second["error"]["code"] == "INVALID_INPUT"
+    assert second["error"]["details"][0]["field"] == "family_code"
+    assert draft_rows(url) == 0 and totals(url) == before
+
+
 @pytest.mark.parametrize("failure", [TimeoutError("read timed out"), RuntimeError("provider 500")])
 def test_provider_failure_after_the_draft_still_returns_it(url, services, failure):
     """Review P2: the draft row is written, so the turn answers with it instead of 503/504."""

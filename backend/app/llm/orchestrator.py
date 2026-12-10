@@ -31,6 +31,7 @@ from app.llm.limits import RateLimitExceeded
 from app.llm.providers.base import BaseLLMProvider, LLMResponse, is_transport_timeout
 from app.llm.schemas import load_tool_schemas
 from app.llm.tool_adapter import ToolServices, TurnLimits, execute_tool
+from app.llm.turn_input import ReplyLanguage, read_turn_input
 
 logger = logging.getLogger(__name__)
 
@@ -115,23 +116,34 @@ def sanitize_tool_result_for_llm(tool_result: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "data": out}
 
 
-def draft_ready_reply(draft: dict[str, Any]) -> str:
+def draft_ready_reply(draft: dict[str, Any], language: ReplyLanguage = "vi") -> str:
     """The reply that ends a turn whose draft was prepared, built from the draft itself so it
     cannot misstate it. The draft card in the UI carries the confirm button (D-01)."""
     station = draft.get("station") if isinstance(draft.get("station"), dict) else {}
     name, station_id = station.get("name"), station.get("station_id")
-    where = f"{name} ({station_id})" if name and station_id else (name or station_id or "trạm đã chọn")
+    where = f"{name} ({station_id})" if name and station_id else (name or station_id)
     distance = station.get("distance_display")
     family = draft.get("family_code")
+    hold = draft.get("hold_minutes")
+    hold_minutes = hold if type(hold) is int else None
+    if language == "en":
+        battery = f"one {family} battery" if family else "one battery"
+        reply = (
+            f"I prepared a draft for {battery} at {where or 'the selected station'}"
+            f"{f', {distance} away' if distance else ''} (simulated data). "
+            "Nothing is held yet. Review the draft card and select Confirm if you agree."
+        )
+        if hold_minutes is not None:
+            reply += f" After confirmation, the battery is held for {hold_minutes} minutes."
+        return reply
     reply = (
-        f"Đã chuẩn bị bản nháp đặt 1 pin{f' {family}' if family else ''} tại {where}"
+        f"Đã chuẩn bị bản nháp đặt 1 pin{f' {family}' if family else ''} tại {where or 'trạm đã chọn'}"
         f"{f', cách {distance}' if distance else ''} (dữ liệu mô phỏng). "
         "Bản nháp chưa giữ pin và chưa phải là đơn đặt: vui lòng kiểm tra thẻ bản nháp "
         "và bấm Xác nhận nếu bạn đồng ý."
     )
-    hold = draft.get("hold_minutes")
-    if isinstance(hold, int) and not isinstance(hold, bool):
-        reply += f" Sau khi xác nhận, pin được giữ cho bạn {hold} phút."
+    if hold_minutes is not None:
+        reply += f" Sau khi xác nhận, pin được giữ cho bạn {hold_minutes} phút."
     return reply
 
 
@@ -224,6 +236,11 @@ class LLMOrchestrator:
         metrics = LatencyMetrics()
         total_start = time.perf_counter()
 
+        turn = read_turn_input(message, context.get("family_code"))
+        if turn.clarification is not None:
+            metrics.total_ms = (time.perf_counter() - total_start) * 1000
+            return OrchestratorResult(reply=turn.clarification, tool_results=[], fallback=None, metrics=metrics)
+        context = {**context, "family_code": turn.family_code}
         system_prompt = _build_system_prompt(context)
         tools = self._get_tool_declarations()
         max_rounds = self._settings.llm_max_tool_rounds
@@ -238,7 +255,7 @@ class LLMOrchestrator:
         total_tool_calls = 0
         final_reply = ""
         fallback = None
-        limits = TurnLimits()  # the radius the turn has used, kept for all its tool calls
+        limits = TurnLimits(radius_km=turn.radius_km)
 
         for round_num in range(max_rounds + 1):
             # --- Call LLM ---
@@ -360,7 +377,7 @@ class LLMOrchestrator:
                 # turn the response into 503/504 without the draft, and a retry would write a
                 # second draft. Remaining tool calls of this response are not run.
                 if tc.name == "prepare_reservation_draft" and tool_result.get("ok") is True:
-                    final_reply = draft_ready_reply(tool_result["data"]["draft"])
+                    final_reply = draft_ready_reply(tool_result["data"]["draft"], turn.language)
                     fallback = None  # the draft card is the way forward, not the manual form
                     draft_prepared = True
                     break
