@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 const card = (page, id) => page.locator('#station-list').getByRole('button', { name: new RegExp(id) })
 const dialog = (page) => page.getByRole('dialog')
-const styleUrl = 'https://map.gogoduk.com/styles/osm-bright/style.json'
+const styleUrl = 'https://tiles.openfreemap.org/styles/liberty'
 
 const DRAFT_UUID = '9a7e3c52-1f4b-4d8a-b6c2-0e5f7a9b1d34'
 const ORDER_UUID = '3c9d1e7a-2b5f-4a8c-9d0e-1f2a3b4c5d6e'

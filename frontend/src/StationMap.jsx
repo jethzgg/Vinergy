@@ -4,11 +4,11 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { pinColor } from './lib/pinColor.js'
 import { SAMPLE_ORIGINS } from './lib/searchOptions.js'
 
-const styleUrl = import.meta.env.VITE_GOGODUK_STYLE_URL || 'https://map.gogoduk.com/styles/osm-bright/style.json'
+const styleUrl = import.meta.env.VITE_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/liberty'
 const emptyArea = { type: 'FeatureCollection', features: [] }
 const position = ({ lat, lng }) => [lng, lat]
 
-export default function GoGoDukStationMap({ query, stations, selectedId, hoveredId, onSelect, onHover, onError }) {
+export default function StationMap({ query, stations, selectedId, hoveredId, onSelect, onHover, onError }) {
   const container = useRef(null)
   const pins = useRef(new Map())
   const [renderer, setRenderer] = useState(null)
@@ -17,19 +17,32 @@ export default function GoGoDukStationMap({ query, stations, selectedId, hovered
     let active = true
     let map
     const unavailable = () => {
-      if (active) onError('Không tải được bản đồ GoGoDuk. Kiểm tra kết nối mạng và khả năng hỗ trợ WebGL.')
+      if (active) onError('Không tải được bản đồ. Kiểm tra kết nối mạng và khả năng hỗ trợ WebGL.')
     }
     const timer = setTimeout(unavailable, 20000)
     import('maplibre-gl').then(({ default: sdk }) => {
       if (!active) return
       map = new sdk.Map({
         container: container.current, style: styleUrl, zoom: 13, center: position(SAMPLE_ORIGINS[0]),
-        attributionControl: { customAttribution: '<a href="https://map.gogoduk.com/">GoGoDuk</a> · © OpenStreetMap contributors' },
+        attributionControl: { compact: false },
       })
       map.addControl(new sdk.NavigationControl(), 'top-right')
+      // Wait for the initial viewport to settle before treating tile errors as
+      // an outage. A single missing tile can coexist with a usable basemap.
+      let tileFailed = false
+      let tileLoaded = false
+      const isBasemapSource = id => ['raster', 'vector'].includes(map.getSource(id)?.type)
       map.on('error', event => {
-        if (!map.getStyle() || event.sourceId === 'vietnam') unavailable()
+        if (!map.getStyle()) unavailable()
+        else if (event.sourceId && isBasemapSource(event.sourceId)) tileFailed = true
       })
+      map.on('sourcedata', event => {
+        if (event.tile && isBasemapSource(event.sourceId)) tileLoaded = true
+      })
+      map.once('idle', () => {
+        if (tileFailed && !tileLoaded) unavailable()
+      })
+      map.on('webglcontextlost', unavailable)
       map.once('load', () => {
         if (!active) return
         clearTimeout(timer)

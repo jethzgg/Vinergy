@@ -28,9 +28,15 @@ Open `http://localhost:5173`. Vite loads the repository-root `.env` as described
 | Setting | Use |
 | --- | --- |
 | `VITE_API_BASE_URL` | Versioned backend base URL. Defaults to `http://127.0.0.1:8000/api/v1`. For a separate frontend origin, add its full origin to the backend's comma-separated `CORS_ORIGINS`. |
-| `VITE_GOGODUK_STYLE_URL` | Optional public MapLibre style URL. Defaults to `https://map.gogoduk.com/styles/osm-bright/style.json`, the style served by GoGoDuk's live Vietnam map. |
+| `VITE_MAP_STYLE_URL` | Optional URL of a public MapLibre style licensed for your deployment. Leave empty to use OpenFreeMap Liberty. |
 
-MapLibre renders the GoGoDuk vector basemap with WebGL. The default public style loads without an API key. Station positions come from FastAPI. Directions open Google Maps in a new tab. On a map outage, the list and directions remain usable. [GoGoDuk live map](https://map.gogoduk.com/)
+The default style is `https://tiles.openfreemap.org/styles/liberty`. OpenFreeMap allows its public instance to be embedded in websites without registering or obtaining a key. MapLibre displays the source attribution. [OpenFreeMap usage](https://openfreemap.org/) · [Integration guide](https://openfreemap.org/quick_start/)
+
+For a custom GoGoDuk style, set `VITE_MAP_STYLE_URL` in the root environment file or Vercel build environment. Use a style and underlying tiles, fonts and sprites authorized for Vinergy. The previous demo style referenced a third-party CARTO key. Remove the old `VITE_GOGODUK_STYLE_URL` setting when migrating. Restart Vite or rebuild the deployed frontend after changing the style.
+
+Station positions come from FastAPI and directions open Google Maps. An individual tile failure can leave a gap in the basemap while the station pins remain interactive. If the renderer cannot initialize, the list and directions remain available with a map retry button.
+
+For existing Vercel installations, remove the obsolete `OPNAVI_SECURITY_JS_CODE`, `VITE_OPNAVI_REGION` and `VITE_OPNAVI_API_KEY` environment entries and redeploy the frontend and backend. Revoke the old provider credentials if previous deployments still have access to them.
 
 The app retains React 18 and Vite 5. Tailwind CSS and its Vite plugin are pinned to the compatible 4.1.13 release for the prototype's utility classes and theme. Lucide React supplies the existing icons. The WBS 1.2.1 review harness imports the same controls, cards and drawer and injects its fixture transport and Leaflet map.
 
@@ -42,7 +48,7 @@ The app retains React 18 and Vite 5. Tailwind CSS and its Vite plugin are pinned
 | AE-02 | ST-05 has zero FAM_A batteries and stays discoverable. ST-04 is absent for FAM_A. Switch to FAM_B and inspect ST-04's five FAM_B batteries and unsupported FAM_A row. Direct API detail at `/api/v1/stations/ST-04?family_code=FAM_A` reports `UNSUPPORTED_FAMILY`. |
 | AE-04 / AE-07 | Under **Đổi vị trí**, try browser location on localhost or HTTPS. Deny permission, enter an out-of-range latitude and submit. Correct the coordinates or choose LOC-02 to search again. A blank radius means unlimited range. |
 | AE-05 | Set radius to 0.5 km and choose LOC-03. Both result surfaces clear. Stop FastAPI and search again to see the service error. Restart it and use **Thử lại**. |
-| AE-06 | Block the GoGoDuk style request in browser developer tools, reload, and open a station from the list. **Chỉ đường tới trạm** opens a new tab at that station's coordinates. After unblocking the request and retrying, repeat AE-01 and confirm the tiles, pins, hover and selection on the live map. |
+| AE-06 | Block the basemap style request in browser developer tools, reload, and open a station from the list. **Chỉ đường tới trạm** opens a new tab at that station's coordinates. After unblocking the request and retrying, repeat AE-01 and confirm the tiles, pins, hover and selection on the live map. |
 
 All inventory and locations are simulated. The distance shown is straight-line distance. Charging is discovery-only. Compatible swapping stations can open the Sprint 2 reservation form.
 

@@ -1,12 +1,12 @@
 import StationFinder from './StationFinder.jsx'
-import GoGoDukStationMap from './GoGoDukStationMap.jsx'
+import StationMap from './StationMap.jsx'
 import { getStationDetail, searchStations } from './lib/stationsApi.js'
 import * as reservationApi from './lib/reservationsApi.js'
 
 export default function App() {
   return (
     <StationFinder
-      MapView={GoGoDukStationMap}
+      MapView={StationMap}
       searchStations={searchStations}
       getStationDetail={getStationDetail}
       reservationApi={reservationApi}

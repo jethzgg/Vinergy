@@ -84,8 +84,8 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
 
   test.beforeEach(async ({ page }) => {
     dbExec('reset')
-    // Only abort the external GoGoDuk style; every /api/v1/* call hits the real backend.
-    await page.route('https://map.gogoduk.com/styles/osm-bright/style.json', (route) => route.abort())
+    // Only abort the external basemap style; every /api/v1/* call hits the real backend.
+    await page.route('https://tiles.openfreemap.org/styles/liberty', (route) => route.abort())
   })
 
   test('Full-stack E2E: search -> draft (no stock hold) -> confirm -> reload -> ownership isolation -> cancel -> stock restored', async ({

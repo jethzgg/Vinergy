@@ -4,7 +4,7 @@ const card = (page, id) => page.locator('#station-list').getByRole('button', { n
 const submit = page => page.getByRole('button', { name: 'Tìm trạm', exact: true }).click()
 const dialog = page => page.getByRole('dialog')
 const pins = page => page.locator('#station-map .maplibregl-marker:has(button[title^="ST-"])')
-const styleUrl = 'https://map.gogoduk.com/styles/osm-bright/style.json'
+const styleUrl = 'https://tiles.openfreemap.org/styles/liberty'
 
 test.beforeEach(async ({ page }) => {
   await page.route(styleUrl, route => route.abort())
@@ -47,6 +47,43 @@ test('AE-01 list and map share order, selection, stock and directions', async ({
   await expect(card(page, 'ST-03')).toHaveAttribute('aria-current', 'true')
   await expect(dialog(page)).toContainText('Vinergy Demo Station 03')
   await expect(dialog(page)).toContainText('không hỗ trợ')
+})
+
+async function enableTiledMap(page) {
+  const tiles = 'https://basemap.test/{z}/{x}/{y}.png'
+  await page.route(styleUrl, route => route.fulfill({ json: {
+    version: 8,
+    sources: { vietnam: { type: 'raster', tiles: [tiles], tileSize: 256 } },
+    layers: [{ id: 'base', type: 'raster', source: 'vietnam' }],
+  } }))
+}
+
+test('a 503 on one basemap tile preserves all station pins and their details', async ({ page }) => {
+  await enableTiledMap(page)
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPoWLUbAAOrAe4EZ3drAAAAAElFTkSuQmCC', 'base64')
+  let requests = 0
+  await page.route('https://basemap.test/**', route => {
+    requests++
+    return requests === 1
+      ? route.fulfill({ status: 503, body: 'Unavailable' })
+      : route.fulfill({ contentType: 'image/png', body: pixel })
+  })
+  const failure = page.waitForResponse(res => res.url().startsWith('https://basemap.test/') && res.status() === 503)
+  await page.goto('/')
+  await failure
+  await expect(pins(page)).toHaveCount(4)
+  await pins(page).filter({ hasText: 'ST-03' }).click()
+  await expect(dialog(page)).toContainText('Vinergy Demo Station 03')
+  await expect(page.getByText('Bản đồ tạm thời gián đoạn')).toHaveCount(0)
+  expect(requests).toBeGreaterThan(1)
+})
+
+test('a basemap with every tile unavailable offers retry and preserves the list', async ({ page }) => {
+  await enableTiledMap(page)
+  await page.route('https://basemap.test/**', route => route.fulfill({ status: 503, body: 'Unavailable' }))
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Tải lại bản đồ' })).toBeVisible()
+  await expect(card(page, 'ST-03')).toBeVisible()
 })
 
 test('AE-05 empty, network failure and retry clear stale pins and cards', async ({ page }) => {
@@ -96,7 +133,7 @@ for (const [mode, notice] of [[1, 'Quyền vị trí bị từ chối'], [3, 'H�
   })
 }
 
-test('AE-06 unavailable GoGoDuk map preserves filters, list and station details', async ({ page }) => {
+test('AE-06 unavailable basemap map preserves filters, list and station details', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Bản đồ tạm thời gián đoạn')).toBeVisible()
   await page.locator('#radius').fill('')
@@ -226,7 +263,7 @@ test('a server failure is retryable and does not become an empty search', async 
   await expect(card(page, 'ST-01')).toBeVisible()
 })
 
-test('retry loads GoGoDuk after a failed style request', async ({ page }) => {
+test('retry loads basemap after a failed style request', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Bản đồ tạm thời gián đoạn')).toBeVisible()
   await enableMap(page)
