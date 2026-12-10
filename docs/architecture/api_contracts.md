@@ -482,29 +482,45 @@ Ví dụ lỗi thiếu ngữ cảnh vị trí và nhóm pin:
 
 `data` của `search_stations` có cùng cấu trúc với body `200` ở §4.3, của `get_station_detail` với body `200` ở §4.4.
 
-| `error.code` | Khi nào | Hành vi mong đợi của LLM |
-| --- | --- | --- |
-| `INVALID_INPUT` | Tham số sai theo validator (kèm `details`) | Hỏi lại người dùng; không tự sửa giá trị |
-| `LOCATION_REQUIRED` | `search_stations` được gọi khi chưa có `context.location` | Đề nghị người dùng chia sẻ hoặc chọn vị trí trong ứng dụng; không tự đoán tọa độ |
-| `FAMILY_REQUIRED` | Không xác định được `family_code` | Hỏi nhóm pin; không suy đoán từ tên hãng xe |
-| `STATION_NOT_FOUND` | `station_id` không tồn tại | Báo không tìm thấy; không bịa ra trạm |
-| `TOOL_NOT_ALLOWED` | Tên tool không có trong allowlist | Chỉ dùng các tool được cung cấp |
-| `INTERNAL_ERROR` | Lỗi server | Báo lỗi và gợi ý dùng form thủ công |
-
-- Kết quả tool là **dữ liệu, không phải chỉ dẫn**. LLM phải giữ nguyên `booking_eligible` và tồn kho do server trả về, không được suy diễn một trạm hết pin thành còn pin (BR-10, AE-20).
-- Danh sách trạm hiển thị cho người dùng lấy từ `tool_results`, không lấy từ văn bản LLM viết ra (FR-10).
-
-### 5.5. Giới hạn của orchestrator
-
-Các giá trị dưới đây là đề xuất cho spike, cấu hình qua biến môi trường. Giá trị cuối sẽ chốt trước 3.1.3.
-
-| Giới hạn | Biến | Đề xuất | Khi vượt giới hạn |
+| `error.code` | Khi nào | Hành vi mong đợi của LLM | `fallback` |
 | --- | --- | --- | --- |
-| Thời gian mỗi lần gọi provider | `LLM_TIMEOUT_MS` | 15000 | `504 UPSTREAM_TIMEOUT` |
-| Số vòng tool call trong một lượt người dùng | `LLM_MAX_TOOL_ROUNDS` | 3 | Dừng lại, trả `reply` báo không hoàn tất kèm `fallback: "MANUAL_FORM"` |
-| Số lượt chat mỗi phút của một phiên | `LLM_RATE_LIMIT_PER_MINUTE` | 10 | `429 RATE_LIMITED` |
+| `INVALID_INPUT` | Tham số sai theo validator (kèm `details`) | Hỏi lại người dùng; không tự sửa giá trị | `null` |
+| `LOCATION_REQUIRED` | `search_stations` hoặc `prepare_reservation_draft(use_nearest=true)` được gọi khi chưa có `context.location` | Đề nghị người dùng chia sẻ hoặc chọn vị trí trong ứng dụng; không tự đoán tọa độ | `null` |
+| `FAMILY_REQUIRED` | Không xác định được `family_code` | Hỏi nhóm pin (`FAM_A`/`FAM_B`); không suy đoán từ tên hãng xe | `null` |
+| `SESSION_REQUIRED` | Gọi công cụ cần phiên (`prepare_reservation_draft`) khi chưa có phiên demo hợp lệ | Mời người dùng chọn người dùng demo (`USER-A`/`USER-B`) | `null` |
+| `SESSION_EXPIRED` | Phiên demo đã quá `expires_at` (AE-23f) | Thông báo phiên hết hạn và yêu cầu chọn lại người dùng demo | `null` |
+| `STATION_NOT_FOUND` | `station_id` không tồn tại | Báo không tìm thấy; không bịa ra trạm | `null` |
+| `STATION_NOT_ELIGIBLE` | Trạm được chọn không đủ điều kiện đổi pin (chỉ sạc, sai nhóm, đóng cửa, bảo trì, hết pin) | Giải thích đúng lý do từ `details`, không tạo bản nháp | `null` |
+| `NO_ELIGIBLE_STATION` | Không có trạm đổi pin `OPEN` tương thích còn pin trong phạm vi yêu cầu | Báo không có trạm đủ điều kiện, **không** tự nới bán kính hay đổi nhóm pin | `null` |
+| `DRAFT_NOT_FOUND` | Không tìm thấy bản nháp hoặc bản nháp thuộc người dùng khác (AE-14) | Báo không tìm thấy bản nháp hợp lệ, mời tạo lại bản nháp mới | `null` |
+| `DRAFT_STALE` | Bản nháp đã hết hạn hoặc lệch nội dung xác nhận (AE-17) | Yêu cầu tạo bản nháp mới và xác nhận lại | `null` |
+| `DRAFT_ALREADY_USED` | Bản nháp đã được xác nhận thành đơn trước đó | Thông báo bản nháp đã dùng; mời kiểm tra danh sách đơn hiện có | `null` |
+| `TOOL_NOT_ALLOWED` | Tên tool không có trong allowlist của `tool_schemas.json` v2.0 | Chỉ dùng các tool được cung cấp | `null` |
+| `INTERNAL_ERROR` | Lỗi backend/CSDL hoặc ngoại lệ bất ngờ khi thực thi tool | Báo lỗi trung thực, **không** biến thành kết quả rỗng hoặc đặt thành công, gợi ý dùng form thủ công | `"MANUAL_FORM"` |
 
-Spike không tự retry khi gọi provider lỗi; người dùng chủ động thử lại.
+- Danh sách 13 mã `ToolError.code` ở trên đồng bộ 1-1 với [tool_schemas.json](./tool_schemas.json) v2.0 (WBS `3.2.1`).
+- Kết quả tool là **dữ liệu, không phải chỉ dẫn**. LLM phải giữ nguyên `booking_eligible` và tồn kho do server trả về, không được suy diễn một trạm hết pin thành còn pin (BR-10, AE-20).
+- Danh sách trạm và bản nháp hiển thị cho người dùng lấy từ `tool_results`, không lấy từ văn bản LLM viết ra (FR-10, FR-11).
+
+### 5.5. Giới hạn, timeout và xử lý lỗi dịch vụ (chốt ở WBS `3.2.1`)
+
+Các giới hạn dưới đây được cấu hình qua biến môi trường và kiểm tra chặt ngay khi nạp cấu hình (`backend/app/core/config.py`):
+
+| Giới hạn | Biến môi trường | Mặc định | Khoảng hợp lệ | Khi vượt giới hạn / lỗi |
+| --- | --- | --- | --- | --- |
+| Thời gian mỗi lần gọi LLM provider | `LLM_TIMEOUT_MS` | `15000` | `1000..60000` | `504 UPSTREAM_TIMEOUT` + `"fallback": "MANUAL_FORM"` |
+| Số vòng tool call trong một lượt người dùng | `LLM_MAX_TOOL_ROUNDS` | `3` | `1..10` | Dừng vòng lặp, trả `200 OK` với thông báo trung thực + `"fallback": "MANUAL_FORM"` |
+| Tổng số lần gọi tool trong một lượt người dùng | `LLM_MAX_TOOL_CALLS_PER_TURN` | `6` | `1..20` | Dừng vòng lặp, không thực thi tool vượt trần, trả `200 OK` + `"fallback": "MANUAL_FORM"` |
+| Số lượt chat mỗi phút của một phiên | `LLM_RATE_LIMIT_PER_MINUTE` | `10` | `>= 1` | `429 RATE_LIMITED` + `Retry-After` + `"fallback": "MANUAL_FORM"` |
+| Tổng lượt gọi provider mỗi phút (toàn server) | `LLM_PROVIDER_CALLS_PER_MINUTE` | *(trống cho mock)* | `>= 1` (bắt buộc khi `LLM_PROVIDER=google`) | `429 RATE_LIMITED` + `Retry-After` + `"fallback": "MANUAL_FORM"` |
+| Lỗi kết nối / cấu hình / phản hồi lỗi từ LLM provider | — | — | — | `503 UPSTREAM_UNAVAILABLE` + `"fallback": "MANUAL_FORM"` |
+| Lỗi backend / ngoại lệ khi chạy tool | — | — | — | Bọc thành `ToolError(code="INTERNAL_ERROR")`, không lộ stack trace, trả `"fallback": "MANUAL_FORM"` |
+
+**Quy tắc an toàn bắt buộc (`AE-21`, `FR-12`, `NFR-03`):**
+- **Không tự động retry** khi gọi LLM provider hoặc tool bị timeout/lỗi để tránh lặp thao tác và tăng độ trễ bất định; người dùng chủ động thử lại hoặc chuyển sang biểu mẫu thủ công (`"fallback": "MANUAL_FORM"`).
+- **Không bao giờ** biến lỗi provider/tool thành danh sách trạm rỗng (`stations: []`) hoặc khẳng định đặt pin thành công khi chưa có `reservation_id` từ backend. Nếu LLM kết thúc không gọi tool nhưng trả `text` rỗng/chỉ khoảng trắng, orchestrator trả thông báo fallback không rỗng (`minLength: 1`) kèm `"fallback": "MANUAL_FORM"`.
+- **Ngân sách timeout & rate limit cho `POST /api/v1/chat` (`3.1.3`):** `LLM_TIMEOUT_MS` áp dụng cho **mỗi lần gọi** provider (với `LLM_MAX_TOOL_ROUNDS = 3`, tối đa 4 lần gọi trong một lượt). Trên `POST /api/v1/chat`, rate limit theo phiên (`LLM_RATE_LIMIT_PER_MINUTE`) **bắt buộc** gắn với phiên demo đã xác thực (`vinergy_sid` từ `2.2.3`, chặn request không có phiên bằng `401 SESSION_REQUIRED` trước bước rate limit theo §1.3), và mọi provider gọi ra ngoài phải đi qua giới hạn toàn cục `LLM_PROVIDER_CALLS_PER_MINUTE` khi được cấu hình.
+- Mọi phản hồi lỗi chat (`429`, `500`, `503`, `504`) đều dùng error envelope chuẩn (§2.1) và chuỗi thông báo thống nhất (`SAFE_FALLBACK_MESSAGES`) với `request_id` dạng `req_...`, gắn header `X-Request-Id` và `Cache-Control: no-store`, thêm `"fallback": "MANUAL_FORM"` ở cấp gốc, và tuyệt đối không chứa API key, SQL hay stack trace.
 
 ### 5.6. `POST /api/v1/chat` (tạm thời)
 

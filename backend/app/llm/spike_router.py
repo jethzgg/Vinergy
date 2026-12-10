@@ -13,10 +13,11 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Request, Response
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from app.core.config import DEFAULT_SESSION_SECRET, get_settings
+from app.errors import JsonUtf8Response
+from app.llm.errors import SAFE_FALLBACK_MESSAGES, build_fallback_error_response
 from app.llm.limits import InMemoryRateLimiter
 from app.llm.orchestrator import LLMOrchestrator
 from app.llm.providers.base import ProviderConfigurationError
@@ -111,19 +112,13 @@ def _set_session_cookie(request: Request, response: Response, token: str | None)
 
 def _fallback_response(
     request: Request, status: int, code: str, message: str, *, retry_after: int | None = None, session_token: str | None = None,
-) -> JSONResponse:
-    request_id = getattr(request.state, "request_id", None) or f"req_{uuid.uuid4().hex}"
-    headers = {"X-Request-Id": request_id}
-    if retry_after is not None:
-        headers["Retry-After"] = str(retry_after)
-    response = JSONResponse(
-        status_code=status,
-        headers=headers,
-        content={
-            "error": {"code": code, "message": message, "details": []},
-            "request_id": request_id,
-            "fallback": "MANUAL_FORM",
-        },
+) -> JsonUtf8Response:
+    response = build_fallback_error_response(
+        request,
+        code,
+        message,
+        status=status,
+        retry_after=retry_after,
     )
     _set_session_cookie(request, response, session_token)
     return response
@@ -146,7 +141,7 @@ def spike_llm_chat(req: SpikeChatRequest, request: Request, response: Response):
         settings = get_settings()
     except ValidationError:
         return _fallback_response(
-            request, 503, "UPSTREAM_UNAVAILABLE", "Cấu hình LLM không hợp lệ.",
+            request, 503, "UPSTREAM_UNAVAILABLE", SAFE_FALLBACK_MESSAGES["UPSTREAM_UNAVAILABLE"],
         )
 
     # Identify session (isolated per session, not per shared Wi-Fi IP)
@@ -154,7 +149,7 @@ def spike_llm_chat(req: SpikeChatRequest, request: Request, response: Response):
     allowed, retry_after = rate_limiter.is_allowed(session_id, settings.llm_rate_limit_per_minute)
     if not allowed:
         return _fallback_response(
-            request, 429, "RATE_LIMITED", "Quá giới hạn số lượt yêu cầu. Vui lòng thử lại sau.",
+            request, 429, "RATE_LIMITED", SAFE_FALLBACK_MESSAGES["RATE_LIMITED"],
             retry_after=retry_after, session_token=session_token,
         )
 
@@ -162,7 +157,7 @@ def spike_llm_chat(req: SpikeChatRequest, request: Request, response: Response):
         provider = _create_provider()
     except ProviderConfigurationError:
         return _fallback_response(
-            request, 503, "UPSTREAM_UNAVAILABLE", "Nhà cung cấp LLM chưa được cấu hình.",
+            request, 503, "UPSTREAM_UNAVAILABLE", SAFE_FALLBACK_MESSAGES["UPSTREAM_UNAVAILABLE"],
             session_token=session_token,
         )
 
@@ -186,13 +181,17 @@ def spike_llm_chat(req: SpikeChatRequest, request: Request, response: Response):
         )
     if result.upstream_error:
         status = 504 if result.upstream_error == "UPSTREAM_TIMEOUT" else 503
+        default_msg = SAFE_FALLBACK_MESSAGES.get(
+            result.upstream_error, SAFE_FALLBACK_MESSAGES["UPSTREAM_UNAVAILABLE"]
+        )
         return _fallback_response(
             request, status, result.upstream_error,
-            result.upstream_message or "Không nhận được phản hồi từ nhà cung cấp LLM.",
+            result.upstream_message or default_msg,
             session_token=session_token,
         )
 
     _set_session_cookie(request, response, session_token)
+    response.headers["Cache-Control"] = "no-store"
 
     return SpikeChatResponse(
         reply=result.reply,
