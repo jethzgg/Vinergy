@@ -115,6 +115,45 @@ test('pending tiles reach their own deadline while station pins remain usable', 
   }
 })
 
+test('retry cancels stalled tile requests and loads new tiles without replacing the pins', async ({ page }) => {
+  await page.setViewportSize({ width: 2200, height: 1350 })
+  await page.clock.install()
+  await enableTiledMap(page)
+  const stalledRequests = new Set()
+  let stall = true
+  page.on('requestfailed', request => stalledRequests.delete(request))
+  await page.route('https://basemap.test/**', route => {
+    if (stall) {
+      stalledRequests.add(route.request())
+      return
+    }
+    return route.fulfill({ contentType: 'image/png', body: pixel })
+  })
+
+  await page.goto('/')
+  await expect(pins(page)).toHaveCount(4)
+  // Fill MapLibre's raster image queue so another request cannot go through until a slot is freed.
+  await expect.poll(() => stalledRequests.size).toBeGreaterThanOrEqual(16)
+  await page.clock.runFor(500)
+  await page.clock.fastForward(21_000)
+  const retry = page.getByRole('button', { name: 'Tải lại bản đồ' })
+  await expect(retry).toBeVisible()
+  const marker = await pins(page).filter({ hasText: 'ST-03' }).elementHandle()
+  const before = await marker.boundingBox()
+
+  stall = false
+  const tile = page.waitForResponse(r => r.url().startsWith('https://basemap.test/') && r.ok(), { timeout: 5000 })
+  await retry.click()
+
+  await tile
+  await expect.poll(() => stalledRequests.size).toBe(0)
+  await expect(retry).toHaveCount(0)
+  expect(await marker.evaluate(element => element.isConnected)).toBe(true)
+  const after = await marker.boundingBox()
+  expect(after.x).toBeCloseTo(before.x, 0)
+  expect(after.y).toBeCloseTo(before.y, 0)
+})
+
 test('a 503 on one basemap tile preserves all station pins and their details', async ({ page }) => {
   await enableTiledMap(page)
   let requests = 0

@@ -27,6 +27,7 @@ function hasUsableTile(manager) {
 export default function StationMap({ query, stations, selectedId, hoveredId, onSelect, onHover, onError }) {
   const container = useRef(null)
   const pins = useRef(new Map())
+  const radiusArea = useRef(emptyArea)
   const [missingTiles, setMissingTiles] = useState(false)
   const [renderer, setRenderer] = useState(null)
 
@@ -48,11 +49,12 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
       map.on('error', () => {
         if (!map.getStyle()) unavailable()
       })
+      let styleReady = false
       let waitingSince = null
       const checkCoverage = () => {
         clearTimeout(coverageTimer)
         coverageTimer = undefined
-        if (!active || !container.current?.clientHeight) return
+        if (!active || !styleReady || !container.current?.clientHeight) return
         const sources = visibleBasemapSources(map)
         if (!sources.length || sources.some(hasUsableTile)) {
           waitingSince = null
@@ -70,19 +72,23 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
         coverageTimer ??= setTimeout(checkCoverage, 250)
       }
       const retryTiles = () => {
-        waitingSince = null
+        if (!styleReady) return
+        const style = map.getStyle()
+        styleReady = false
+        waitingSince = performance.now()
         setMissingTiles(false)
-        for (const manager of visibleBasemapSources(map)) {
-          const source = manager.getSource()
-          if (source.url) source.setUrl(source.url)
-          else map.refreshTiles(source.id)
-        }
-        scheduleCheck()
+        // Recreate sources to abort their old tile requests while keeping the map and markers.
+        map.setStyle(style, { diff: false })
       }
       map.on('sourcedataloading', scheduleCheck)
       map.on('moveend', scheduleCheck)
       map.on('idle', checkCoverage)
       map.on('webglcontextlost', unavailable)
+      map.on('style.load', () => {
+        styleReady = true
+        map.getSource('search-radius')?.setData(radiusArea.current)
+        scheduleCheck()
+      })
       map.once('style.load', () => {
         if (!active) return
         clearTimeout(timer)
@@ -92,7 +98,6 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
         map.addLayer({ id: 'search-outline', type: 'line', source: 'search-radius',
           paint: { 'line-color': '#059669', 'line-width': 1 } })
         setRenderer({ map, sdk, retryTiles })
-        scheduleCheck()
       })
     }).catch(unavailable)
     return () => {
@@ -107,7 +112,8 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
     if (!renderer) return
     const { map, sdk } = renderer
     const point = query && position(query)
-    map.getSource('search-radius').setData(query?.radius_km ? circle(point, query.radius_km) : emptyArea)
+    radiusArea.current = query?.radius_km ? circle(point, query.radius_km) : emptyArea
+    map.getSource('search-radius')?.setData(radiusArea.current)
     if (!query) return
     const dot = document.createElement('span')
     dot.className = 'vg-origin__dot block'
