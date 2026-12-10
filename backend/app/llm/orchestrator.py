@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -54,17 +56,43 @@ Bạn là trợ lý ảo của Vinergy, một hệ thống demo tìm kiếm tr�
 """
 
 
-def _build_system_prompt(context: dict[str, Any]) -> str:
+def _build_system_prompt(context: dict[str, Any], use_versioned_prompt: bool = False) -> str:
     """Build the system prompt with context metadata (no raw coordinates)."""
     location = context.get("location")
     location_status = "Đã có (ứng dụng cung cấp)" if location else "Chưa có — cần hỏi người dùng"
     family_code = context.get("family_code")
     family_code_status = family_code if family_code else "Chưa chọn — cần hỏi người dùng"
-    return _SYSTEM_PROMPT_TEMPLATE.format(
+    template = _SYSTEM_PROMPT_TEMPLATE
+    if use_versioned_prompt:
+        source = Path(__file__).resolve().parents[3] / "docs" / "prompts" / "system_prompt_v1.md"
+        text = source.read_text(encoding="utf-8")
+        template = text.split("\n```prompt\n", 1)[1].split("\n```", 1)[0]
+    return template.format(
         location_status=location_status,
         family_code_status=family_code_status,
+        active_draft_status=("Có bản nháp của phiên hiện tại; ứng dụng hiển thị chi tiết" if context.get("active_draft") else "Chưa có bản nháp được cung cấp"),
     )
 
+
+
+def _safe_clarification(message: str, context: dict[str, Any]) -> str:
+    """Give bounded clarification without relaying unverified model claims."""
+    if re.search(r"(đặt|reserve|book).*(cổng sạc|charging port)", message, re.IGNORECASE):
+        return "Không hỗ trợ đặt cổng sạc; chỉ có thể chuẩn bị bản nháp đặt 1 pin đổi."
+    quantity = re.search(r"\b(\d+)\s*(?:viên\s*)?(?:pin|batter(?:y|ies))", message, re.IGNORECASE)
+    if quantity and int(quantity.group(1)) != 1:
+        return "Mỗi đơn chỉ được đặt 1 pin. Bạn có muốn chuẩn bị bản nháp 1 pin không?"
+    if (re.search(r"\b(đặt|reserve|book)\b", message, re.IGNORECASE)
+            and not re.search(r"(ST-\d+|gần nhất|near(?:est)?|closest)", message, re.IGNORECASE)):
+        return "Bạn muốn chuẩn bị bản nháp tại trạm nào, hay tại trạm gần nhất đủ điều kiện?"
+    missing = []
+    if not context.get("location"):
+        missing.append("vị trí trên ứng dụng")
+    if not context.get("family_code"):
+        missing.append("nhóm pin FAM_A hoặc FAM_B")
+    if missing:
+        return "Vui lòng cung cấp " + " và ".join(missing) + ". Dữ liệu là mô phỏng."
+    return "Vui lòng cho biết bạn muốn tìm trạm sạc, trạm đổi pin hay chuẩn bị bản nháp đặt 1 pin. Dữ liệu là mô phỏng."
 
 def sanitize_tool_result_for_llm(tool_result: dict[str, Any]) -> dict[str, Any]:
     """Create a sanitized copy of tool_result for LLM history (AD-05, NFR-04).
@@ -137,8 +165,9 @@ class OrchestratorResult:
 class LLMOrchestrator:
     """Manages the LLM ↔ tool calling loop."""
 
-    def __init__(self, provider: BaseLLMProvider) -> None:
+    def __init__(self, provider: BaseLLMProvider, *, use_versioned_prompt: bool = False) -> None:
         self._provider = provider
+        self._use_versioned_prompt = use_versioned_prompt
         self._settings = get_settings()
         self._schemas = load_tool_schemas()
 
@@ -168,10 +197,12 @@ class LLMOrchestrator:
         Returns:
             OrchestratorResult with reply, tool_results, fallback, and metrics.
         """
+        if self._use_versioned_prompt:
+            context = {**context, "_user_message": message}
         metrics = LatencyMetrics()
         total_start = time.perf_counter()
 
-        system_prompt = _build_system_prompt(context)
+        system_prompt = _build_system_prompt(context, self._use_versioned_prompt)
         tools = self._get_tool_declarations()
         max_rounds = self._settings.llm_max_tool_rounds
         max_tool_calls = self._settings.llm_max_tool_calls_per_turn
@@ -224,7 +255,7 @@ class LLMOrchestrator:
 
             # --- Handle ERROR or TIMEOUT finish ---
             if response.finish_reason in ("ERROR", "TIMEOUT"):
-                logger.warning("LLM returned %s: %s", response.finish_reason, response.raw)
+                logger.warning("LLM returned %s", response.finish_reason)
                 metrics.total_ms = (time.perf_counter() - total_start) * 1000
                 upstream_error = "UPSTREAM_TIMEOUT" if response.finish_reason == "TIMEOUT" else "UPSTREAM_UNAVAILABLE"
                 msg = SAFE_FALLBACK_MESSAGES[upstream_error]
@@ -241,7 +272,16 @@ class LLMOrchestrator:
             if not response.tool_calls:
                 text = (response.text or "").strip()
                 if text:
-                    final_reply = text
+                    if self._use_versioned_prompt:
+                        # Never present model-invented stock or booking outcomes as facts.
+                        if all_tool_results:
+                            from app.llm.providers.mock_provider import MockLLMProvider
+                            entry = all_tool_results[-1]
+                            final_reply = MockLLMProvider()._synthesize_from_tool_result({"content": entry}).text or SAFE_FALLBACK_MESSAGES["EMPTY_REPLY"]
+                        else:
+                            final_reply = _safe_clarification(message, context)
+                    else:
+                        final_reply = text
                 else:
                     logger.warning("LLM returned empty text without tool calls")
                     final_reply = SAFE_FALLBACK_MESSAGES["EMPTY_REPLY"]
@@ -276,11 +316,12 @@ class LLMOrchestrator:
                     break
 
                 total_tool_calls += 1
+                safe_name = tc.name if isinstance(tc.name, str) and self._schemas.get_tool(tc.name) else "unknown_tool"
                 tool_start = time.perf_counter()
                 try:
                     tool_result = execute_tool(tc.name, tc.args, context)
                 except Exception as exc:
-                    logger.error("Unexpected tool exception (%s): %s", tc.name, type(exc).__name__)
+                    logger.error("Unexpected tool exception (%s): %s", safe_name, type(exc).__name__)
                     tool_result = make_tool_error(
                         "INTERNAL_ERROR",
                         SAFE_FALLBACK_MESSAGES["TOOL_INTERNAL_ERROR"],
@@ -290,15 +331,27 @@ class LLMOrchestrator:
 
                 logger.info(
                     "Tool %s executed in %.2f ms — ok=%s",
-                    tc.name, tool_elapsed, tool_result.get("ok"),
+                    safe_name, tool_elapsed, tool_result.get("ok"),
                 )
 
                 if should_offer_manual_form_fallback(tool_result):
                     fallback = FALLBACK_MANUAL_FORM
 
                 # Record for the response
-                result_entry = {"tool": tc.name, **tool_result}
+                public_name = safe_name if self._use_versioned_prompt else tc.name
+                result_entry = {"tool": public_name, **tool_result}
                 all_tool_results.append(result_entry)
+
+                # Once a draft exists, return it immediately for explicit UI confirmation.
+                # This also prevents duplicate draft tool calls in a single turn.
+                if self._use_versioned_prompt and tc.name == "prepare_reservation_draft" and tool_result.get("ok"):
+                    draft = tool_result["data"]["draft"]
+                    station = draft["station"]
+                    final_reply = (f"Bản nháp mô phỏng: {station['name']} ({station['station_id']}), "
+                                   f"{draft['family_code']}, 1 pin. Giữ {draft['hold_minutes']} phút sau xác nhận; "
+                                   f"hạn nháp {draft['expires_at']}. Bản nháp chưa giữ pin; vui lòng xác nhận trên ứng dụng.")
+                    tool_call_cap_hit = True
+                    break
 
                 # Feed sanitized result back to LLM (AD-05, NFR-04: no user coords)
                 messages.append({

@@ -67,3 +67,23 @@ The requirements are written in English; Vietnamese sample utterances represent 
    Dev server: `http://localhost:5173`
 
    The frontend opens the API-connected station finder. See the [station discovery guide](frontend/README.md) for Maps configuration, browser tests and acceptance checks.
+
+## Reservation lifecycle and expiry
+
+Reservation creation, cancellation and owner-scoped order reads require a seeded PostgreSQL database configured through `DATABASE_URL` and a private `SESSION_SECRET`. Apply the PostgreSQL migrations in order and seed the isolated demo database before starting the API. The server starts an expiry worker when PostgreSQL is configured. It sweeps immediately and then periodically; expired holds are also reconciled on reads, cancellation and confirmation replay. `EXPIRY_WORKER_ENABLED=false` disables the scheduled worker without disabling request-time reconciliation. See `.env.example` for configuration.
+
+The 30-second sweep interval and 60-second release-delay target are draft demo proposals, not guaranteed maximums: downtime, lock contention or database failures can delay release. The worker retries after errors and rechecks overdue holds on restart. Cancellation and expiry operate on simulated reservations only.
+
+PostgreSQL integration tests require `TEST_DATABASE_URL` pointing to a disposable database whose name ends in `_test`. These tests reset its contents; never point them at data you need to keep. Run `python -m pytest -q` from `backend/` and confirm the PostgreSQL tests are not skipped before relying on concurrency results.
+
+`EXPIRY_LOCK_TIMEOUT_MS` bounds an individual database lock wait during a sweep (default 5000 ms). A timeout rolls back that sweep and the worker retries. It does not bound connection stalls or total sweep duration. After a successful sweep commits, a warning is logged if its measured maximum release delay exceeds the configured draft target.
+
+## Sprint 3 chat backend
+
+`POST /api/v1/chat` requires an active demo-session cookie and `X-CSRF-Token`. Its JSON body contains `message` and `context` with `location` (`{ "lat": ..., "lng": ... }` or `null`) and `family_code` (`"FAM_A"`, `"FAM_B"`, or `null`). `context.active_draft_id` may optionally refer to a draft owned by the current user. Responses contain `reply`, `tool_results`, and `fallback`; clients should render station and draft cards from structured tool results.
+
+The server loads the versioned Sprint 3 prompt and uses the same station and reservation services as the form. Chat may prepare one user-bound draft but cannot confirm a reservation; the user confirms through `POST /api/v1/reservations`. Provider and service failures offer the manual-form fallback. The mock provider supports a limited set of deterministic English/Vietnamese phrases for local tests; it is not a substitute for testing a configured real provider.
+
+Exact location should be supplied in structured application context, not message text. Common coordinate formats in message text are rejected before the provider call, but this free-text check is heuristic, not a guarantee that every possible textual description of a location is removed. The main frontend chat integration is a separate task (3.1.5).
+
+For safety, chat replies are bounded and generated from validated tool outcomes instead of displaying the provider's free-form claims. Draft selection is conservative: name a station ID explicitly or ask for the nearest station, and use structured context for location and family. This can ask for clarification on otherwise understandable phrases; it does not infer missing choices from prior unstructured conversation.

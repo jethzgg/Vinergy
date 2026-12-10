@@ -371,7 +371,7 @@ test('403 CSRF_INVALID refreshes session token and 409 REQUEST_IN_PROGRESS honor
   await expect(dialog(page).getByRole('alert')).toContainText('thử lại sau 1 giây')
   await dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' }).click()
 
-  expect(confirmCalls).toHaveLength(3)
+  await expect.poll(() => confirmCalls.length).toBe(3)
   expect(confirmCalls[1].csrf).toBe('csrf_refreshed_token')
   expect(confirmCalls[2].key).toBe(confirmCalls[1].key)
   expect(confirmCalls[2].body).toEqual(confirmCalls[1].body)

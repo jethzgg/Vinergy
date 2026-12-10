@@ -99,6 +99,25 @@ class MockLLMProvider(BaseLLMProvider):
         if last_tool_result is not None and messages[-1].get("role") == "tool":
             return self._synthesize_from_tool_result(last_tool_result)
 
+        # Booking prepares a draft only; no provider can confirm a reservation.
+        if re.search(r"\b(đặt|reserve|book)\b", user_msg, re.IGNORECASE):
+            if re.search(r"(cổng sạc|charging port|trạm sạc)", user_msg, re.IGNORECASE):
+                return LLMResponse(text="Không hỗ trợ đặt cổng sạc; chỉ có thể đặt pin đổi.", finish_reason="STOP")
+            quantity = re.search(r"\b(\d+)\s*(?:viên\s*)?(?:pin|batter(?:y|ies))", user_msg, re.IGNORECASE)
+            if quantity and int(quantity.group(1)) != 1:
+                return LLMResponse(text="Mỗi đơn chỉ được đặt 1 pin. Bạn có muốn tạo bản nháp 1 pin không?", finish_reason="STOP")
+            station = _STATION_ID_PATTERN.search(user_msg)
+            if not station and not re.search(r"(gần nhất|near(?:est)?|closest)", user_msg, re.IGNORECASE):
+                return LLMResponse(text="Bạn muốn đặt tại trạm nào hay trạm gần nhất?", finish_reason="STOP")
+            args = {"quantity": 1, "station_id": station.group(1).upper()} if station else {"quantity": 1, "use_nearest": True}
+            family = _extract_family_code(user_msg)
+            if family:
+                args["family_code"] = family
+            distance = re.search(r"(?<![\w.])(\d+(?:[.,]\d+)?)\s*km\b", user_msg, re.IGNORECASE)
+            if distance and not station:
+                args["radius_km"] = float(distance.group(1).replace(",", "."))
+            return LLMResponse(tool_calls=[ToolCall(name="prepare_reservation_draft", args=args)], finish_reason="TOOL_CALL")
+
         # Check for detail intent
         for pattern in _DETAIL_PATTERNS:
             match = pattern.search(user_msg)
@@ -118,11 +137,16 @@ class MockLLMProvider(BaseLLMProvider):
         # Check for search intent
         for pattern in _SEARCH_PATTERNS:
             if pattern.search(user_msg):
-                service_type = _extract_service_type(user_msg) or "SWAPPING"
+                service_type = _extract_service_type(user_msg)
+                if service_type is None:
+                    return LLMResponse(text="Bạn muốn tìm trạm sạc hay trạm đổi pin?", finish_reason="STOP")
                 args = {"service_type": service_type}
                 fc = _extract_family_code(user_msg)
                 if fc:
                     args["family_code"] = fc
+                distance = re.search(r"(?<![\w.])(\d+(?:[.,]\d+)?)\s*km\b", user_msg, re.IGNORECASE)
+                if distance:
+                    args["radius_km"] = float(distance.group(1).replace(",", "."))
                 return LLMResponse(
                     tool_calls=[ToolCall(name="search_stations", args=args)],
                     finish_reason="TOOL_CALL",
@@ -149,6 +173,11 @@ class MockLLMProvider(BaseLLMProvider):
             code = error.get("code", "UNKNOWN")
             message = error.get("message", "An error occurred.")
             if code == "LOCATION_REQUIRED":
+                if any(item.get("field") == "family_code" for item in error.get("details", [])):
+                    return LLMResponse(
+                        text="Hãy chia sẻ vị trí trong ứng dụng và chọn nhóm pin FAM_A hoặc FAM_B.",
+                        finish_reason="STOP",
+                    )
                 return LLMResponse(
                     text="Tôi cần biết vị trí của bạn để tìm trạm. Hãy chia sẻ vị trí trong ứng dụng.",
                     finish_reason="STOP",
