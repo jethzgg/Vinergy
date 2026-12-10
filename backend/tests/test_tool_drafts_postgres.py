@@ -277,6 +277,60 @@ class OneToolProvider(BaseLLMProvider):
         return LLMResponse(tool_calls=[self.call], finish_reason="TOOL_CALL")
 
 
+class ScriptProvider(BaseLLMProvider):
+    """One step per call: tool calls, a text reply, or an exception to raise."""
+
+    def __init__(self, steps: list):
+        self.steps = list(steps)
+        self.sent: list = []
+
+    def send_message(self, *, messages, tools, system_prompt) -> LLMResponse:
+        self.sent.append(json.dumps(messages, default=str))
+        step = self.steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        if isinstance(step, str):
+            return LLMResponse(text=step, finish_reason="STOP")
+        return LLMResponse(tool_calls=step, finish_reason="TOOL_CALL")
+
+
+def test_dlg18_chat_turn_never_widens_the_radius(url, services):
+    """Review P1: after NO_ELIGIBLE_STATION at 0.5 km, the model retries without radius_km, then
+    names ST-03 (1.2 km). Before the fix the retry drafted ST-03; now the turn keeps 0.5 km."""
+    context, turn = draft_turn("DLG-18")
+    args = draft_args(turn)
+    retry = {k: v for k, v in args.items() if k != "radius_km"}
+    provider = ScriptProvider([
+        [ToolCall("prepare_reservation_draft", args)],
+        [ToolCall("prepare_reservation_draft", retry)],
+        [ToolCall("prepare_reservation_draft", {"station_id": "ST-03", "quantity": 1})],
+        "Không có trạm đổi pin FAM_A còn pin trong bán kính 0.5 km.",
+    ])
+    before = totals(url)
+    result = LLMOrchestrator(provider, services).handle(
+        message=turn["user_utterance"],
+        context=build_context(user_id="USER-A", location=context["location"], family_code=context["family_code"]),
+    )
+    codes = [r["error"]["code"] for r in result.tool_results]
+    assert codes == ["NO_ELIGIBLE_STATION", "NO_ELIGIBLE_STATION", "INVALID_INPUT"]
+    assert [(d["field"], d["reason"]) for d in result.tool_results[2]["error"]["details"]] == [("station_id", "OUT_OF_RANGE")]
+    assert draft_rows(url) == 0 and totals(url) == before
+
+
+@pytest.mark.parametrize("failure", [TimeoutError("read timed out"), RuntimeError("provider 500")])
+def test_provider_failure_after_the_draft_still_returns_it(url, services, failure):
+    """Review P2: the draft row is written, so the turn answers with it instead of 503/504."""
+    provider = ScriptProvider([[ToolCall("prepare_reservation_draft", {"station_id": "ST-01", "quantity": 1})], failure])
+    result = LLMOrchestrator(provider, services).handle(
+        message="Đặt 1 pin ở ST-01.", context=build_context(user_id="USER-A", location=LOC_01, family_code="FAM_A"))
+    assert result.upstream_error is None and result.fallback is None
+    draft = result.tool_results[0]["data"]["draft"]
+    assert sql(url, "SELECT draft_id::text, user_id FROM reservation_draft") == [(draft["draft_id"], "USER-A")]
+    assert "Vinergy Demo Station 01 (ST-01)" in result.reply and "Xác nhận" in result.reply
+    assert stock(url) == 6
+    assert len(provider.sent) == 1
+
+
 def test_conv01_chat_turn_drafts_st03_for_the_session_user(url, services):
     context, turn = draft_turn("DLG-15")
     provider = OneToolProvider(ToolCall("prepare_reservation_draft", draft_args(turn)))

@@ -16,9 +16,12 @@ api_contracts §5, architecture P1/P3, AD-05, AD-06:
   session user, station, family and quantity 1, immutable, holding no stock (BR-06).
   No tool confirms: the user confirms in the UI with POST /api/v1/reservations, the endpoint
   the form uses, which re-checks owner, content, expiry and stock (BR-07, BR-08, D-01).
+- Radius limit of the turn (TurnLimits, DLG-18 / AE-18): once a call of the turn used radius_km,
+  later calls cannot widen it, by omitting it, raising it or naming a station outside it.
 
-Arguments whose value is JSON null are treated as omitted (models often send null for optional
-parameters); the name still counts for the unknown-parameter check.
+tool_schemas.json is the contract for arguments, checked exactly: an argument that is present is
+validated even when it is JSON null, as in the form's body (`radius_km: null` is NOT_A_NUMBER,
+not "no limit"). The schema does not allow null for any parameter.
 """
 
 from __future__ import annotations
@@ -82,6 +85,19 @@ class ToolServices:
 def default_services() -> ToolServices:
     """Seed-fixture stations and no reservations: for scripts and tests that run without the app."""
     return ToolServices(StationService(InMemoryStationRepository.from_fixture()))
+
+
+@dataclass
+class TurnLimits:
+    """Limits set earlier in the same user turn, kept on the server (DLG-18, AE-18, BR-04).
+
+    The orchestrator makes one per user message and passes it to every tool call of that turn.
+    The tightest radius_km applied so far binds the location-based calls that follow: an omitted
+    radius gets it, a wider one is refused, and a station named by id must lie inside it. The
+    model cannot widen it within the turn; only the user can, in a new message.
+    """
+
+    radius_km: Optional[float] = None
 
 
 def build_context(
@@ -167,6 +183,15 @@ def _missing_context(location_missing: bool, family_missing: bool) -> dict[str, 
     )
 
 
+def _beyond_radius(field: str, what: str, limit: float) -> dict[str, Any]:
+    return _invalid_input([_detail(
+        field,
+        "OUT_OF_RANGE",
+        f"{what} vượt bán kính {limit:g} km đã dùng trong lượt này. Không tự nới bán kính: "
+        "hãy báo kết quả và hỏi người dùng trước khi tìm hoặc đặt xa hơn.",
+    )])
+
+
 def _from_api_error(exc: ApiError, field_names: Optional[dict] = None) -> dict[str, Any]:
     """Pass a service rejection through unchanged (code, message, details). A code outside the tool
     contract would mean a service bug, so it becomes INTERNAL_ERROR instead of leaking."""
@@ -181,10 +206,6 @@ def _from_api_error(exc: ApiError, field_names: Optional[dict] = None) -> dict[s
 # ---------------------------------------------------------------------------
 # Argument validation (same JSON field rules as the HTTP bodies, AD-06)
 # ---------------------------------------------------------------------------
-
-def _present(args: dict) -> dict:
-    return {name: value for name, value in args.items() if value is not None}
-
 
 def _check_radius(issues: Issues, value) -> None:
     number = as_finite_float(value)
@@ -201,57 +222,87 @@ def _check_unknown(issues: Issues, args: dict, allowed: tuple) -> None:
 
 
 def _validate_search_params(args: dict[str, Any]) -> list[dict]:
-    present, issues = _present(args), Issues()
-    if "service_type" not in present:
+    issues = Issues()
+    if "service_type" not in args:
         issues.add("service_type", "REQUIRED", "service_type là bắt buộc.")
-    elif not isinstance(present["service_type"], str):
+    elif not isinstance(args["service_type"], str):
         issues.add("service_type", "INVALID_FORMAT", "service_type phải là chuỗi.")
-    elif present["service_type"] not in SERVICE_TYPES:
+    elif args["service_type"] not in SERVICE_TYPES:
         issues.add("service_type", "NOT_IN_ENUM", f"service_type phải là một trong: {', '.join(SERVICE_TYPES)}.")
-    if "family_code" in present:
-        check_family(issues, present)
-    if "only_open" in present and not isinstance(present["only_open"], bool):
+    if "family_code" in args:
+        check_family(issues, args)
+    if "only_open" in args and not isinstance(args["only_open"], bool):
         issues.add("only_open", "NOT_BOOLEAN", "only_open phải là true hoặc false.")
-    if "radius_km" in present:
-        _check_radius(issues, present["radius_km"])
+    if "radius_km" in args:
+        _check_radius(issues, args["radius_km"])
     _check_unknown(issues, args, SEARCH_PARAMS)
     return issues.items
 
 
 def _validate_detail_params(args: dict[str, Any]) -> list[dict]:
-    present, issues = _present(args), Issues()
-    check_station_id(issues, present, required=True)
-    if "family_code" in present:
-        check_family(issues, present)
+    issues = Issues()
+    check_station_id(issues, args, required=True)
+    if "family_code" in args:
+        check_family(issues, args)
     _check_unknown(issues, args, DETAIL_PARAMS)
     return issues.items
 
 
 def _validate_draft_params(args: dict[str, Any]) -> list[dict]:
-    """prepare_reservation_draft: the `oneOf`/`const` rules of the schema, enforced explicitly."""
-    present, issues = _present(args), Issues()
-    has_station, has_nearest = "station_id" in present, "use_nearest" in present
+    """prepare_reservation_draft: the schema's `oneOf`, `const` and `dependentRequired`, enforced
+    here because provider adapters strip them before the model sees the schema."""
+    issues = Issues()
+    has_station, has_nearest = "station_id" in args, "use_nearest" in args
     if has_station:
-        check_station_id(issues, present, required=True)
+        check_station_id(issues, args, required=True)
     if has_nearest:
-        if not isinstance(present["use_nearest"], bool):
+        if not isinstance(args["use_nearest"], bool):
             issues.add("use_nearest", "NOT_BOOLEAN", "use_nearest phải là boolean true.")
-        elif present["use_nearest"] is not True:
+        elif args["use_nearest"] is not True:
             issues.add("use_nearest", "NOT_IN_ENUM", "use_nearest chỉ nhận giá trị true.")
     if not has_station and not has_nearest:
         issues.add("station_id", "ONE_OF_REQUIRED", "Cần đúng một trong hai: station_id hoặc use_nearest = true.")
     elif has_station and has_nearest:
         issues.add("use_nearest", "MUTUALLY_EXCLUSIVE", "Chỉ được gửi một trong hai: station_id hoặc use_nearest.")
-    if "family_code" in present:
-        check_family(issues, present)
-    check_quantity(issues, present)  # BR-05: only the JSON integer 1, exactly as the form
-    if "radius_km" in present:
-        if has_station and not has_nearest:
+    if "family_code" in args:
+        check_family(issues, args)
+    check_quantity(issues, args)  # BR-05: only the JSON integer 1, exactly as the form
+    if "radius_km" in args:
+        if has_station and not has_nearest:  # dependentRequired: radius_km needs use_nearest
             issues.add("radius_km", "MUTUALLY_EXCLUSIVE", "radius_km chỉ dùng được với use_nearest = true.")
         else:
-            _check_radius(issues, present["radius_km"])
+            _check_radius(issues, args["radius_km"])
     _check_unknown(issues, args, DRAFT_PARAMS)
     return issues.items
+
+
+def _bound_radius(limits: Optional[TurnLimits], requested: Optional[float]) -> tuple[Optional[float], Optional[dict]]:
+    """(radius to use, error) under the turn's limit. Narrowing tightens the limit; widening is refused."""
+    if limits is None:
+        return requested, None
+    if limits.radius_km is not None:
+        if requested is None:
+            return limits.radius_km, None
+        if requested > limits.radius_km:
+            return None, _beyond_radius("radius_km", f"radius_km = {requested:g} km", limits.radius_km)
+    if requested is not None:
+        limits.radius_km = requested
+    return requested, None
+
+
+def _station_outside_limit(
+    services: ToolServices, station_id: str, family: str, location: tuple[float, float], limit: float,
+) -> Optional[dict]:
+    """A station named by id must lie inside the turn's radius (read only, nothing is written)."""
+    try:
+        station = services.stations.detail(
+            DetailQuery(station_id=station_id, family_code=family, lat=location[0], lng=location[1])
+        )["station"]
+    except ApiError as exc:
+        return _from_api_error(exc)
+    if station["distance_km"] > limit:
+        return _beyond_radius("station_id", f"Trạm {station_id} cách {station['distance_display']},", limit)
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -263,6 +314,7 @@ def execute_tool(
     tool_args: Any,
     context: dict[str, Any],
     services: Optional[ToolServices] = None,
+    limits: Optional[TurnLimits] = None,
 ) -> dict[str, Any]:
     """Validate a tool call, inject trusted context and run it on the backend services.
 
@@ -274,6 +326,8 @@ def execute_tool(
             - location: {"lat": float, "lng": float} or None
             - family_code: battery family selected in the UI, or None
         services: Backend services; defaults to seed-fixture stations without reservations.
+        limits: The turn's TurnLimits, shared by all calls of one user message (the orchestrator
+            passes one). None: the call is checked on its own.
 
     Returns:
         Canonical ToolResult: {"ok": True, "data": ...} or {"ok": False, "error": ...}.
@@ -289,32 +343,33 @@ def execute_tool(
     context = context if isinstance(context, dict) else {}
     services = services or default_services()
     if tool_name == "search_stations":
-        return _execute_search(tool_args, context, services)
+        return _execute_search(tool_args, context, services, limits)
     if tool_name == "get_station_detail":
         return _execute_detail(tool_args, context, services)
     if tool_name == "prepare_reservation_draft":
-        return _execute_draft(tool_args, context, services)
+        return _execute_draft(tool_args, context, services, limits)
     logger.error("Allowlisted tool %s has no handler", tool_name)
     return _internal_error()
 
 
-def _execute_search(args: dict, context: dict, services: ToolServices) -> dict[str, Any]:
+def _execute_search(args: dict, context: dict, services: ToolServices, limits: Optional[TurnLimits]) -> dict[str, Any]:
     """search_stations == GET /api/v1/stations with lat/lng injected (§5.3)."""
     errors = _validate_search_params(args)
     if errors:
         return _invalid_input(errors)
-    args = _present(args)
     location, family = _context_location(context), _family(args, context)
     if location is None or family is None:
         return _missing_context(location is None, family is None)
-    radius = args.get("radius_km")
+    radius, error = _bound_radius(limits, as_finite_float(args["radius_km"]) if "radius_km" in args else None)
+    if error:
+        return error
     query = SearchQuery(
         lat=location[0],
         lng=location[1],
         service_type=args["service_type"],
         family_code=family,
         only_open=args.get("only_open", True),
-        radius_km=None if radius is None else as_finite_float(radius),
+        radius_km=radius,
     )
     return _ok(services.stations.search(query))
 
@@ -324,7 +379,6 @@ def _execute_detail(args: dict, context: dict, services: ToolServices) -> dict[s
     errors = _validate_detail_params(args)
     if errors:
         return _invalid_input(errors)
-    args = _present(args)
     location = _context_location(context)
     query = DetailQuery(
         station_id=args["station_id"],
@@ -338,11 +392,12 @@ def _execute_detail(args: dict, context: dict, services: ToolServices) -> dict[s
         return _from_api_error(exc)
 
 
-def _execute_draft(args: dict, context: dict, services: ToolServices) -> dict[str, Any]:
+def _execute_draft(args: dict, context: dict, services: ToolServices, limits: Optional[TurnLimits]) -> dict[str, Any]:
     """prepare_reservation_draft == POST /api/v1/reservation-drafts for the session user (§6.4).
 
     Same check order as the HTTP route: session, then input, then business rules. Missing
-    context is reported before the database is touched, so nothing is written on any rejection.
+    context and the turn's radius limit are checked before the database is written, so nothing
+    is written on any rejection.
     """
     user_id = _context_user(context)
     if user_id is None:
@@ -350,7 +405,6 @@ def _execute_draft(args: dict, context: dict, services: ToolServices) -> dict[st
     errors = _validate_draft_params(args)
     if errors:
         return _invalid_input(errors)
-    args = _present(args)
     use_nearest = "use_nearest" in args
     location, family = _context_location(context), _family(args, context)
     if (use_nearest and location is None) or family is None:
@@ -361,11 +415,18 @@ def _execute_draft(args: dict, context: dict, services: ToolServices) -> dict[st
 
     body: dict[str, Any] = {"family_code": family, "quantity": args["quantity"]}
     if use_nearest:
+        radius, error = _bound_radius(limits, as_finite_float(args["radius_km"]) if "radius_km" in args else None)
+        if error:
+            return error
         nearest = {"lat": location[0], "lng": location[1]}
-        if "radius_km" in args:
-            nearest["radius_km"] = args["radius_km"]
+        if radius is not None:
+            nearest["radius_km"] = radius
         body["nearest"] = nearest
     else:
+        if limits is not None and limits.radius_km is not None and location is not None:
+            error = _station_outside_limit(services, args["station_id"], family, location, limits.radius_km)
+            if error:
+                return error
         body["station_id"] = args["station_id"]
     try:
         draft = services.reservations.create_draft(user_id, parse_draft_request(body))

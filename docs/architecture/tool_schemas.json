@@ -31,7 +31,7 @@
           "radius_km": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "Optional maximum straight-line distance in km (e.g. remaining battery range). Omit to search all simulated stations without a hidden cap."
+            "description": "Optional maximum straight-line distance in km (e.g. remaining battery range). Omit to search all simulated stations without a hidden cap. Once a call of the same user turn used radius_km, that limit stays: omitting it applies the limit and a larger value is rejected as INVALID_INPUT with reason OUT_OF_RANGE; ask the user before searching farther."
           }
         }
       }
@@ -70,6 +70,7 @@
           { "required": ["station_id"] },
           { "required": ["use_nearest"] }
         ],
+        "dependentRequired": { "radius_km": ["use_nearest"] },
         "properties": {
           "station_id": {
             "type": "string",
@@ -94,7 +95,7 @@
           "radius_km": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "Optional maximum straight-line distance in km (only valid when use_nearest is true; passing radius_km alongside station_id is rejected as INVALID_INPUT with reason MUTUALLY_EXCLUSIVE). Never widened silently."
+            "description": "Optional maximum straight-line distance in km (only valid when use_nearest is true; passing radius_km alongside station_id is rejected as INVALID_INPUT with reason MUTUALLY_EXCLUSIVE). Never widened silently: once a call of the same user turn used radius_km, omitting it applies that limit, and a larger radius_km or a station_id farther than the limit is rejected as INVALID_INPUT with reason OUT_OF_RANGE. Ask the user before going farther."
           }
         }
       }
