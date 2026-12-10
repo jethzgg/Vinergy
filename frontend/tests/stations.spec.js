@@ -1,27 +1,19 @@
 import { test, expect } from '@playwright/test'
-import { installMapSdk } from './mapSdk.js'
 
 const card = (page, id) => page.locator('#station-list').getByRole('button', { name: new RegExp(id) })
 const submit = page => page.getByRole('button', { name: 'Tìm trạm', exact: true }).click()
 const dialog = page => page.getByRole('dialog')
-const pins = page => page.locator('#station-map [data-position]:has(button[title^="ST-"])')
-const sdkUrl = 'https://sg-webapi.opnavi.com/maps?**'
+const pins = page => page.locator('#station-map .maplibregl-marker:has(button[title^="ST-"])')
+const styleUrl = 'https://map.gogoduk.com/styles/osm-bright/style.json'
 
 test.beforeEach(async ({ page }) => {
-  await page.route(sdkUrl, route => route.abort())
+  await page.route(styleUrl, route => route.abort())
 })
 
 async function enableMap(page) {
-  await page.route(sdkUrl, async route => {
-    const url = new URL(route.request().url())
-    expect(url.searchParams.get('key')).toBe('test-web-key')
-    expect(url.searchParams.get('v')).toBe('2.0')
-    const callback = JSON.stringify(url.searchParams.get('callback'))
-    await route.fulfill({
-      contentType: 'application/javascript',
-      body: `(${installMapSdk.toString()})(); window[${callback}]();`,
-    })
-  })
+  await page.route(styleUrl, route => route.fulfill({
+    json: { version: 8, sources: {}, layers: [{ id: 'background', type: 'background' }] },
+  }))
 }
 
 test('AE-01 list and map share order, selection, stock and directions', async ({ page, context }) => {
@@ -32,14 +24,7 @@ test('AE-01 list and map share order, selection, stock and directions', async ({
     /ST-01.*0\.0 km/s, /ST-03.*0\.9 km/s, /ST-05.*1\.3 km/s, /ST-06.*1\.7 km/s,
   ])
   await expect(pins(page)).toHaveText(['ST-01', 'ST-03', 'ST-05', 'ST-06'])
-  await expect(pins(page).first()).toHaveAttribute('data-position', '[105.8435,21.005]')
-  expect(await page.evaluate(() => ({
-    region: window._AMapServiceConfig.type,
-    security: window._AMapSecurityConfig,
-  }))).toEqual({
-    region: 'oversea_sg',
-    security: { serviceHost: 'http://127.0.0.1:5183/_AMapService' },
-  })
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible()
   const detailRequest = page.waitForRequest(/stations\/ST-05\?/)
   await card(page, 'ST-05').click()
   const params = new URL((await detailRequest).url()).searchParams
@@ -111,7 +96,7 @@ for (const [mode, notice] of [[1, 'Quyền vị trí bị từ chối'], [3, 'H�
   })
 }
 
-test('AE-06 unavailable OpNavi SDK preserves filters, list and station details', async ({ page }) => {
+test('AE-06 unavailable GoGoDuk map preserves filters, list and station details', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Bản đồ tạm thời gián đoạn')).toBeVisible()
   await page.locator('#radius').fill('')
@@ -241,11 +226,11 @@ test('a server failure is retryable and does not become an empty search', async 
   await expect(card(page, 'ST-01')).toBeVisible()
 })
 
-test('retry loads OpNavi after a failed script request', async ({ page }) => {
+test('retry loads GoGoDuk after a failed style request', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Bản đồ tạm thời gián đoạn')).toBeVisible()
   await enableMap(page)
   await page.getByRole('button', { name: 'Tải lại bản đồ' }).click()
   await expect(pins(page)).toHaveCount(4)
-  await expect(page.locator('[data-oversea="true"]')).toBeVisible()
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible()
 })
