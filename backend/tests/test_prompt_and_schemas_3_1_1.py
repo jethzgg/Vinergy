@@ -43,6 +43,9 @@ def test_system_prompt_v1_contract() -> None:
     assert "FAM_A" in prompt_body and "FAM_B" in prompt_body
     assert "MANUAL_FORM" in prompt_body
     assert "reservation_id" in prompt_body
+    assert "location_available: false" not in prompt_body
+    assert "DRAFT_NOT_FOUND" in prompt_body
+    assert "DRAFT_ALREADY_USED" in prompt_body
 
 
 def test_tool_schemas_v2_loads_and_matches_3_1_1_contract() -> None:
@@ -74,6 +77,7 @@ def test_tool_schemas_v2_loads_and_matches_3_1_1_contract() -> None:
     assert draft_params["properties"]["use_nearest"]["const"] is True
     assert draft_params["properties"]["family_code"]["enum"] == ["FAM_A", "FAM_B"]
     assert draft_params["properties"]["radius_km"]["exclusiveMinimum"] == 0
+    assert "MUTUALLY_EXCLUSIVE" in draft_params["properties"]["radius_km"]["description"]
 
 
 def test_tool_result_schemas_align_with_api_contracts_v2_2() -> None:
@@ -94,6 +98,14 @@ def test_tool_result_schemas_align_with_api_contracts_v2_2() -> None:
         "DRAFT_ALREADY_USED",
     }.issubset(set(defs["ToolError"]["properties"]["code"]["enum"]))
 
+    assert defs["DraftStaleReason"]["enum"] == ["DRAFT_EXPIRED", "CONTENT_MISMATCH"]
+    reason_one_of = defs["ErrorDetail"]["properties"]["reason"]["oneOf"]
+    assert reason_one_of == [
+        {"$ref": "#/$defs/ValidationReason"},
+        {"$ref": "#/$defs/IneligibilityReason"},
+        {"$ref": "#/$defs/DraftStaleReason"},
+    ]
+
     draft_props = defs["ReservationDraft"]["properties"]
     assert draft_props["quantity"]["const"] == 1
     assert draft_props["status"]["enum"] == ["OPEN", "USED", "EXPIRED"]
@@ -112,6 +124,11 @@ def test_dialogue_spec_contains_all_ten_sample_conversations() -> None:
     content = DIALOGUES_PATH.read_text(encoding="utf-8")
     for idx in range(1, 11):
         assert f"CONV-{idx:02d}" in content
+
+    seed = json.loads((REPO_ROOT / "data" / "seed_stations_v0.json").read_text(encoding="utf-8"))
+    st02 = next(s for s in seed["stations"] if s["station_id"] == "ST-02")
+    expected_coord = f"{st02['coordinates']['lat']}, {st02['coordinates']['lng']}"
+    assert f"ST-02 ({expected_coord})" in content
 
 
 def test_tool_schemas_v2_builds_valid_google_function_declarations() -> None:

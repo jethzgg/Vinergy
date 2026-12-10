@@ -94,7 +94,7 @@
           "radius_km": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "Optional maximum straight-line distance in km (only valid when use_nearest is true). Never widened silently."
+            "description": "Optional maximum straight-line distance in km (only valid when use_nearest is true; passing radius_km alongside station_id is rejected as INVALID_INPUT with reason MUTUALLY_EXCLUSIVE). Never widened silently."
           }
         }
       }
@@ -125,6 +125,13 @@
           "OUT_OF_STOCK"
         ]
       },
+      "DraftStaleReason": {
+        "type": "string",
+        "enum": [
+          "DRAFT_EXPIRED",
+          "CONTENT_MISMATCH"
+        ]
+      },
       "ValidationReason": {
         "type": "string",
         "enum": [
@@ -152,7 +159,13 @@
         "required": ["field", "reason", "message"],
         "properties": {
           "field": { "type": "string", "minLength": 1 },
-          "reason": { "$ref": "#/$defs/ValidationReason" },
+          "reason": {
+            "oneOf": [
+              { "$ref": "#/$defs/ValidationReason" },
+              { "$ref": "#/$defs/IneligibilityReason" },
+              { "$ref": "#/$defs/DraftStaleReason" }
+            ]
+          },
           "message": { "type": "string", "minLength": 1 }
         }
       },
