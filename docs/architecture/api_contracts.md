@@ -418,21 +418,27 @@ Schema máy đọc được nằm ở [tool_schemas.json](./tool_schemas.json).
 
 1. **Allowlist:** chỉ các tool có trong `tool_schemas.json` được thực thi. Tên tool lạ trả lỗi `TOOL_NOT_ALLOWED` cho LLM.
 2. **Validate lại:** tool adapter dùng chung validator với HTTP layer (AD-06), dù provider đã kiểm schema hay chưa.
-3. **Gọi trực tiếp trong tiến trình:** adapter gọi Station Service, không gọi vòng qua HTTP. Kết quả có cùng cấu trúc với body `200` của REST.
-4. **Chỉ đọc ở Sprint 1:** chưa có tool nào thay đổi dữ liệu. Tool đặt pin sẽ được thêm ở Sprint 3, sau khi §6 đã chốt.
-5. **Tương thích provider:** `tool_schemas.json` dùng JSON Schema Draft 2020-12 làm chuẩn nội bộ. Lớp adapter của provider chịu trách nhiệm bọc định dạng SDK (ví dụ `functionDeclarations` hoặc `type: "function"`) và lược bỏ từ khóa nếu SDK không hỗ trợ (ví dụ `default`, `exclusiveMinimum`), trong khi validator phía server luôn kiểm tra đủ toàn bộ ràng buộc.
+3. **Gọi trực tiếp trong tiến trình:** adapter gọi đúng các instance Station Service và Reservation Service mà REST dùng (`app.state`), không gọi vòng qua HTTP. Kết quả có cùng cấu trúc với body `200`/`201` của REST (§4.3, §4.4, §6.4).
+4. **Tool đặt pin chỉ tạo bản nháp (Sprint 3, WBS 3.1.4):** `prepare_reservation_draft` dựng đúng body của `POST /api/v1/reservation-drafts`, chạy qua cùng parser của biểu mẫu rồi gọi `ReservationService.create_draft` cho người dùng của phiên. Bản nháp không giữ tồn kho (BR-06). Không có tool xác nhận: người dùng bấm xác nhận trên thẻ, UI gọi `POST /api/v1/reservations` như biểu mẫu (§6.7), nơi kiểm tra lại chủ sở hữu, nội dung, hạn và tồn kho.
+5. **Tương thích provider:** `tool_schemas.json` dùng JSON Schema Draft 2020-12 làm chuẩn nội bộ. Lớp adapter của provider chịu trách nhiệm bọc định dạng SDK (ví dụ `functionDeclarations` hoặc `type: "function"`) và lược bỏ từ khóa nếu SDK không hỗ trợ (ví dụ `default`, `exclusiveMinimum`, `oneOf`, `const`), trong khi validator phía server luôn kiểm tra đủ toàn bộ ràng buộc.
+6. **Hợp đồng cấu trúc tham số là `tool_schemas.json`:** adapter từ chối tham số sai cấu trúc bằng `INVALID_INPUT`. So với schema, server kiểm chặt hơn `quantity: 1.0` để khớp biểu mẫu (BR-05, AE-08). Tham số có mặt với giá trị `null` bị từ chối như mọi giá trị sai kiểu (`radius_km: null` là `NOT_A_NUMBER`, `station_id: null` là `INVALID_FORMAT`). Các ràng buộc theo nội dung lượt được kiểm riêng theo mục 7 và §5.2.
+7. **Giới hạn bán kính trong lượt (DLG-18, AE-18):** server lấy giới hạn người dùng nói rõ bằng m hoặc km từ tin nhắn hiện tại, trước lần gọi tool đầu tiên. Nếu yêu cầu có nêu giới hạn mà số đo chưa rõ, server hỏi lại và chưa chạy tool. Các lời gọi tìm trạm hoặc tạo nháp kế tiếp có thể thu hẹp giới hạn. Bỏ `radius_km` áp giới hạn hiện tại. Giá trị lớn hơn bị `INVALID_INPUT` (`radius_km`, `OUT_OF_RANGE`). Tạo nháp theo `station_id` khi đã có giới hạn cần vị trí và từ chối trạm ngoài tầm (`station_id`, `OUT_OF_RANGE`). Lượt mới xác lập lại giới hạn từ tin nhắn mới.
+8. **Bản nháp kết thúc lượt:** khi `prepare_reservation_draft` thành công, orchestrator dừng ngay và trả `reply` do server dựng bằng mẫu tiếng Việt hoặc tiếng Anh theo lời nhắn. Reply nêu trạm, khoảng cách, nhóm pin và bước xác nhận trên thẻ. Các tool call còn lại trong cùng phản hồi không chạy. Provider timeout hoặc lỗi ở bước diễn đạt vì vậy không làm mất bản nháp đã ghi.
+9. **Provider chỉ nhận tập trường tối thiểu (AD-05, NFR-04):** `tool_results` trả cho UI giữ đầy đủ, nhưng phần gửi lại provider là allowlist: `query` (`service_type`, `family_code`, `only_open`, `radius_km`); trạm (`station_id`, `name`, `area_label`, `opening_status`, `services`, `supported_families`, `available_batteries_by_family`, `available_charging_ports_by_family`, `distance_display`, `family_supported`, `booking_eligible`, `ineligibility_reason`); bản nháp (`status`, `family_code`, `quantity`, `available_batteries`, `hold_minutes`, trạm gồm `station_id`, `name`, `area_label`, `distance_display`). Không gửi `query.lat/lng`, `coordinates` của trạm, `distance_km` (tọa độ trạm cộng khoảng cách chính xác đủ để suy ngược vị trí người dùng), `draft_id` và các mốc thời gian. Kết quả lỗi gửi nguyên (`code`, `message`, `details` không chứa tọa độ).
 
 ### 5.2. Ngữ cảnh do orchestrator chèn
 
 | Ngữ cảnh | Nguồn | LLM thấy gì |
 | --- | --- | --- |
-| Người dùng | Phiên phía server | Không thấy; không có tham số `user_id` |
-| Vị trí (`lat`, `lng`) | `context.location` từ UI (GPS hoặc người dùng chọn trên bản đồ hay form) | Chỉ thấy `location_available: true` hoặc `false`. Tọa độ **không** được gửi cho provider. |
-| `family_code` mặc định | `context.family_code`: nhóm pin đang chọn và hiển thị trên UI | Thấy giá trị này trong ngữ cảnh hệ thống |
+| Người dùng | Phiên demo phía server (`vinergy_sid`), endpoint chat chèn `context.user_id` sau khi kiểm tra phiên và CSRF | Không thấy; không có tham số `user_id`. `user_id`, `owner`, `demo_user` trong tham số tool bị từ chối `UNKNOWN_PARAM`. Thiếu người dùng: `prepare_reservation_draft` trả `SESSION_REQUIRED`. |
+| Vị trí (`lat`, `lng`) | `context.location` từ UI (GPS hoặc người dùng chọn trên bản đồ hay form) | Chỉ thấy `location_available: true` hoặc `false`. Tọa độ **không** được gửi cho provider, kể cả gián tiếp qua tọa độ trạm và `distance_km` (§5.1 mục 9). |
+| `family_code` | Mã nhóm người dùng nói rõ trong tin nhắn hiện tại, nếu không có thì dùng `context.family_code` đang chọn trên UI | Thấy nhóm đã xác định trong ngữ cảnh hệ thống |
 
 **Cách xác định `family_code` và ngữ cảnh thiếu:**
-- Với `search_stations`: ưu tiên `family_code` do LLM truyền (chỉ khi người dùng nói rõ trong hội thoại), nếu không có thì lấy `context.family_code`. Giá trị thực tế được lặp lại ở `query.family_code`. Nếu thiếu `context.location` (kể cả khi cũng thiếu `family_code`), trả `LOCATION_REQUIRED` (và ghi thêm `family_code` vào `details` nếu cũng thiếu để LLM hỏi một lần). Nếu chỉ thiếu `family_code`, trả `FAMILY_REQUIRED`.
-- Với `get_station_detail`: `family_code` là tùy chọn giống REST §4.4. Dùng tham số LLM truyền hoặc fallback sang `context.family_code`; nếu cả hai đều không có thì bỏ qua (`family_supported`, `booking_eligible`, `ineligibility_reason` trả `null`).
+- Orchestrator xác lập một nhóm cho cả lượt. Nếu lời nhắn có lựa chọn xung đột, server hỏi lại trước khi gọi tool. Nhóm khác do model đề xuất bị `INVALID_INPUT` (`family_code`, `OUT_OF_RANGE`). Model không thể tự điền nhóm khi người dùng chưa xác định.
+- Với `search_stations`: nhóm thực tế được lặp lại ở `query.family_code`. Nếu thiếu vị trí, trả `LOCATION_REQUIRED` và ghi thêm `family_code` vào `details` nếu cũng thiếu nhóm. Nếu chỉ thiếu nhóm, trả `FAMILY_REQUIRED`.
+- Với `get_station_detail`: nếu chưa xác định nhóm, kết quả chi tiết có `family_supported`, `booking_eligible` và `ineligibility_reason` bằng `null` như REST §4.4.
+- Với `prepare_reservation_draft`: kiểm tra phiên (`SESSION_REQUIRED`), tham số (`INVALID_INPUT`), ngữ cảnh rồi mới đến quy tắc nghiệp vụ. Thiếu nhóm trả `FAMILY_REQUIRED`. Thiếu vị trí khi đặt trạm gần nhất hoặc có bán kính trả `LOCATION_REQUIRED`, kèm `family_code` nếu cũng thiếu nhóm. Bị từ chối ở bất kỳ bước nào thì không ghi gì vào CSDL.
 
 ### 5.3. Ánh xạ tool
 
@@ -440,6 +446,19 @@ Schema máy đọc được nằm ở [tool_schemas.json](./tool_schemas.json).
 | --- | --- | --- |
 | `search_stations` | `service_type` (bắt buộc), `family_code`, `only_open`, `radius_km` | `GET /api/v1/stations`, với `lat`/`lng` được chèn |
 | `get_station_detail` | `station_id` (bắt buộc), `family_code` | `GET /api/v1/stations/{station_id}`, với `lat`/`lng` được chèn nếu có |
+| `prepare_reservation_draft` | `quantity` (bắt buộc, đúng `1`), **một trong** `station_id` / `use_nearest: true`, `family_code`, `radius_km` (chỉ đi với `use_nearest`) | `POST /api/v1/reservation-drafts` của người dùng phiên: `{family_code, quantity, station_id}` hoặc `{family_code, quantity, nearest: {lat, lng, radius_km?}}` với `lat`/`lng` được chèn. `data` = body `201` của §6.4 (`{ is_simulated, draft }`). |
+
+Validate riêng của `prepare_reservation_draft` (provider lược `oneOf`/`const`/`dependentRequired` nên adapter tự kiểm tra; `details` theo thứ tự tham số trong schema, tham số lạ cuối cùng; `null` là giá trị sai kiểu như §5.1 mục 6):
+
+| Tham số | `reason` khi sai |
+| --- | --- |
+| `quantity` | Cùng quy tắc §6.2: thiếu `REQUIRED`, không phải `number` (kể cả `null`) `NOT_A_NUMBER`, khác số nguyên `1` `MUST_BE_ONE` |
+| `station_id` / `use_nearest` | Thiếu cả hai: `ONE_OF_REQUIRED` (`field: "station_id"`). Có cả hai (kể cả khi một bên là `null`): `MUTUALLY_EXCLUSIVE` (`field: "use_nearest"`). `station_id` sai mẫu hoặc `null`: `INVALID_FORMAT`. `use_nearest` không phải boolean (kể cả `null`): `NOT_BOOLEAN`; là `false`: `NOT_IN_ENUM`. `station_id` xa hơn giới hạn bán kính của lượt: `OUT_OF_RANGE` (§5.1 mục 7) |
+| `radius_km` | Đi cùng `station_id` (schema: `dependentRequired`): `MUTUALLY_EXCLUSIVE`. Không phải số hữu hạn (kể cả `null`): `NOT_A_NUMBER`. `<= 0`: `NOT_POSITIVE`. Lớn hơn giới hạn của lượt: `OUT_OF_RANGE`. Không bao giờ tự nới. |
+| `family_code` | `INVALID_FORMAT` (không phải string, kể cả `null`), `NOT_IN_ENUM`, `OUT_OF_RANGE` nếu khác nhóm người dùng đã xác định cho lượt |
+| Tham số lạ (`user_id`, `owner`, `demo_user`, `lat`, `lng`, `nearest`, …) | `UNKNOWN_PARAM` |
+
+Lỗi nghiệp vụ của Reservation Service (`STATION_NOT_FOUND`, `STATION_NOT_ELIGIBLE` kèm `ineligibility_reason`, `NO_ELIGIBLE_STATION`) được trả nguyên `code`, `message`, `details`. Mã ngoài danh sách `ToolError` và lỗi CSDL trở thành `INTERNAL_ERROR` với `fallback: "MANUAL_FORM"`.
 
 ### 5.4. Kết quả tool
 
@@ -897,3 +916,4 @@ Các thay đổi khác so với rev 2: bản nháp bất biến nên không còn
 | v2.0 draft | 2026-11-23 | (2.1.3, M4) Thay §6 tạm thời bằng hợp đồng đặt pin đầy đủ: đối tượng `draft`/`reservation`, 6 endpoint, quy tắc validate `quantity`/`Idempotency-Key`/`nearest`, thứ tự xử lý xác nhận và gửi lại, bảng hủy theo thời điểm, mã lỗi §6.11. Bỏ `draft_revision` (bản nháp bất biến), body xác nhận lặp lại `station_id`/`family_code`, thêm `GET /reservation-drafts/{draft_id}`, thêm `reason` mới vào §2.3. |
 | v2.1 draft | 2026-11-24 | (2.1.3, M4) Đối chiếu 2.1.1: ví dụ dùng hạn nháp 5 phút và giữ pin 15 phút (AE-09a, AE-10b); `ACTIVE_RESERVATION_LIMIT` ghi rõ không dùng theo đề xuất cho phép nhiều đơn (AE-11a); bổ sung truy vết AE-09a/10a/10b/11a. §3.4: thống nhất với §1.3 — `user_id`/`owner` trong body/query bị từ chối là trường lạ, không còn ghi "bị bỏ qua". |
 | v2.2 draft | 2026-11-25 | (2.1.3, M4) Theo góp ý review: thêm §6.12, liệt kê từng thay đổi client 2.1.2 cần làm so với bản tạm rev 2 (body xác nhận, gửi lại, `draft.hold_minutes`, cấu trúc lồng `station`, phản hồi hủy). Ghi nhận `server_time` là điểm chưa chốt. |
+| v2.3 draft | 2026-12-10 | (3.1.4, M4) §5.1–§5.3: tool chạy trên cùng Station/Reservation Service với REST; thêm `prepare_reservation_draft` (ánh xạ `POST /api/v1/reservation-drafts`, người dùng chèn từ phiên, bảng validate riêng). Bỏ `station_stub`. Sau review: §5.1 mục 6–9 — tham số kiểm đúng `tool_schemas.json` (bỏ quy tắc "`null` = không truyền", thêm `dependentRequired: {radius_km: [use_nearest]}`), giới hạn bán kính trong lượt, bản nháp kết thúc lượt bằng reply của server, provider chỉ nhận allowlist trường (không tọa độ trạm, không `distance_km`). |

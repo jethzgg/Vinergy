@@ -42,31 +42,11 @@ _SERVICE_KEYWORDS = {
     "charging": "CHARGING",
 }
 
-_FAMILY_KEYWORDS = {
-    "fam_a": "FAM_A",
-    "fam a": "FAM_A",
-    "nhóm a": "FAM_A",
-    "family a": "FAM_A",
-    "fam_b": "FAM_B",
-    "fam b": "FAM_B",
-    "nhóm b": "FAM_B",
-    "family b": "FAM_B",
-}
-
-
 def _extract_service_type(text: str) -> str | None:
     lower = text.lower()
     for keyword, service in _SERVICE_KEYWORDS.items():
         if keyword in lower:
             return service
-    return None
-
-
-def _extract_family_code(text: str) -> str | None:
-    lower = text.lower()
-    for keyword, family in _FAMILY_KEYWORDS.items():
-        if keyword in lower:
-            return family
     return None
 
 
@@ -106,12 +86,8 @@ class MockLLMProvider(BaseLLMProvider):
                 station_id_match = _STATION_ID_PATTERN.search(user_msg)
                 if station_id_match:
                     station_id = station_id_match.group(1).upper()
-                    args: dict[str, Any] = {"station_id": station_id}
-                    fc = _extract_family_code(user_msg)
-                    if fc:
-                        args["family_code"] = fc
                     return LLMResponse(
-                        tool_calls=[ToolCall(name="get_station_detail", args=args)],
+                        tool_calls=[ToolCall(name="get_station_detail", args={"station_id": station_id})],
                         finish_reason="TOOL_CALL",
                     )
 
@@ -119,12 +95,8 @@ class MockLLMProvider(BaseLLMProvider):
         for pattern in _SEARCH_PATTERNS:
             if pattern.search(user_msg):
                 service_type = _extract_service_type(user_msg) or "SWAPPING"
-                args = {"service_type": service_type}
-                fc = _extract_family_code(user_msg)
-                if fc:
-                    args["family_code"] = fc
                 return LLMResponse(
-                    tool_calls=[ToolCall(name="search_stations", args=args)],
+                    tool_calls=[ToolCall(name="search_stations", args={"service_type": service_type})],
                     finish_reason="TOOL_CALL",
                 )
 

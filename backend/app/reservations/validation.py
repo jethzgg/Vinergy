@@ -163,6 +163,16 @@ def _unknown_params(issues: _Issues, query_names) -> None:
         issues.add(name, "UNKNOWN_PARAM", f"Tham số {name} không được hỗ trợ.")
 
 
+# Public names for the LLM tool adapter (AD-06): tool arguments are JSON values like these
+# bodies, so the tools reuse the same field rules instead of a second implementation.
+Issues = _Issues
+is_json_number = _is_number
+as_finite_float = _as_float
+check_family = _check_family
+check_quantity = _check_quantity
+check_station_id = _check_station_id
+
+
 @dataclass(frozen=True)
 class DraftRequest:
     family_code: str

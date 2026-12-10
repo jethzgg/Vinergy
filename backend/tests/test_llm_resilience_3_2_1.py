@@ -171,7 +171,7 @@ def test_orchestrator_enforces_max_tool_calls_per_turn(monkeypatch) -> None:
     get_settings.cache_clear()
     executed: list[str] = []
 
-    def fake_execute(name: str, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+    def fake_execute(name: str, args: dict[str, Any], ctx: dict[str, Any], **_: Any) -> dict[str, Any]:
         executed.append(name)
         return {"ok": True, "data": {"is_simulated": True, "total": 0, "stations": [], "query": {}}}
 
@@ -196,7 +196,7 @@ def test_orchestrator_enforces_max_tool_calls_per_turn(monkeypatch) -> None:
 
 
 def test_orchestrator_catches_unexpected_tool_exception_and_offers_fallback(monkeypatch) -> None:
-    def exploding_tool(name: str, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+    def exploding_tool(name: str, args: dict[str, Any], ctx: dict[str, Any], **_: Any) -> dict[str, Any]:
         raise RuntimeError("postgresql://secret:password@db/internal")
 
     monkeypatch.setattr(orchestrator_mod, "execute_tool", exploding_tool)

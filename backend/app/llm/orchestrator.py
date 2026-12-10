@@ -5,12 +5,16 @@ Responsibilities (architecture.md §3, api_contracts §5):
 - Runs the send → tool_call → execute → feed_back loop.
 - Enforces LLM_MAX_TOOL_ROUNDS.
 - Tracks latency per stage (T_llm, T_tool, T_total) for NFR-06.
-- Never sends user coordinates to the LLM provider (AD-05, NFR-04).
+- Never sends user coordinates to the LLM provider (AD-05, NFR-04): the provider gets an
+  allowlisted subset of each tool result, without coordinates or exact distances.
+- Keeps the turn's radius limit on the server (TurnLimits, DLG-18).
+- Ends the turn with a server-built reply as soon as a draft is prepared, so a provider failure
+  after the draft was written cannot hide it from the UI (3.1.4).
 """
 
 from __future__ import annotations
 
-import json
+import copy
 import logging
 import time
 from dataclasses import dataclass, field
@@ -26,7 +30,8 @@ from app.llm.errors import (
 from app.llm.limits import RateLimitExceeded
 from app.llm.providers.base import BaseLLMProvider, LLMResponse, is_transport_timeout
 from app.llm.schemas import load_tool_schemas
-from app.llm.tool_adapter import execute_tool
+from app.llm.tool_adapter import ToolServices, TurnLimits, execute_tool
+from app.llm.turn_input import ReplyLanguage, read_turn_input
 
 logger = logging.getLogger(__name__)
 
@@ -66,21 +71,80 @@ def _build_system_prompt(context: dict[str, Any]) -> str:
     )
 
 
-def sanitize_tool_result_for_llm(tool_result: dict[str, Any]) -> dict[str, Any]:
-    """Create a sanitized copy of tool_result for LLM history (AD-05, NFR-04).
+# What the provider may see of a successful tool result (AD-05, NFR-04). An allowlist, so a new
+# field stays out until it is added here. Left out: the injected user coordinates (query.lat/lng),
+# station coordinates and the exact distance_km (with several stations they locate the user),
+# draft ids and timestamps. distance_display (0.1 km) stays so the model can answer "how far".
+_LLM_QUERY_FIELDS = ("service_type", "family_code", "only_open", "radius_km")
+_LLM_STATION_FIELDS = (
+    "station_id", "name", "area_label", "opening_status", "services", "supported_families",
+    "available_batteries_by_family", "available_charging_ports_by_family", "distance_display",
+    "family_supported", "booking_eligible", "ineligibility_reason",
+)
+_LLM_DRAFT_FIELDS = ("status", "family_code", "quantity", "available_batteries", "hold_minutes")
+_LLM_DRAFT_STATION_FIELDS = ("station_id", "name", "area_label", "distance_display")
 
-    Removes user coordinates (lat/lng) from data.query so the LLM provider
-    never receives user location details across multi-round conversations.
-    The full unsanitized tool_result is preserved for app/client consumption.
+
+def _pick(value: Any, fields: tuple[str, ...]) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        return {}
+    return {name: copy.deepcopy(value[name]) for name in fields if name in value}
+
+
+def sanitize_tool_result_for_llm(tool_result: dict[str, Any]) -> dict[str, Any]:
+    """The part of a tool result the LLM provider receives (AD-05, NFR-04).
+
+    Errors pass unchanged (code, message, details hold no location). Successful results keep
+    only the allowlisted fields above. The full result is still returned to the app for the UI.
     """
-    import copy
-    sanitized = copy.deepcopy(tool_result)
-    if sanitized.get("ok") and isinstance(sanitized.get("data"), dict):
-        data = sanitized["data"]
-        if "query" in data and isinstance(data["query"], dict):
-            data["query"].pop("lat", None)
-            data["query"].pop("lng", None)
-    return sanitized
+    if tool_result.get("ok") is not True:
+        return copy.deepcopy(tool_result)
+    data = tool_result.get("data")
+    data = data if isinstance(data, dict) else {}
+    out: dict[str, Any] = {name: data[name] for name in ("is_simulated", "total") if name in data}
+    if "query" in data:
+        out["query"] = _pick(data["query"], _LLM_QUERY_FIELDS)
+    if isinstance(data.get("stations"), list):
+        out["stations"] = [_pick(station, _LLM_STATION_FIELDS) for station in data["stations"]]
+    if "station" in data:
+        out["station"] = _pick(data["station"], _LLM_STATION_FIELDS)
+    if "draft" in data:
+        draft = _pick(data["draft"], _LLM_DRAFT_FIELDS)
+        if isinstance(data["draft"], dict) and "station" in data["draft"]:
+            draft["station"] = _pick(data["draft"]["station"], _LLM_DRAFT_STATION_FIELDS)
+        out["draft"] = draft
+    return {"ok": True, "data": out}
+
+
+def draft_ready_reply(draft: dict[str, Any], language: ReplyLanguage = "vi") -> str:
+    """The reply that ends a turn whose draft was prepared, built from the draft itself so it
+    cannot misstate it. The draft card in the UI carries the confirm button (D-01)."""
+    station = draft.get("station") if isinstance(draft.get("station"), dict) else {}
+    name, station_id = station.get("name"), station.get("station_id")
+    where = f"{name} ({station_id})" if name and station_id else (name or station_id)
+    distance = station.get("distance_display")
+    family = draft.get("family_code")
+    hold = draft.get("hold_minutes")
+    hold_minutes = hold if type(hold) is int else None
+    if language == "en":
+        battery = f"one {family} battery" if family else "one battery"
+        reply = (
+            f"I prepared a draft for {battery} at {where or 'the selected station'}"
+            f"{f', {distance} away' if distance else ''} (simulated data). "
+            "Nothing is held yet. Review the draft card and select Confirm if you agree."
+        )
+        if hold_minutes is not None:
+            reply += f" After confirmation, the battery is held for {hold_minutes} minutes."
+        return reply
+    reply = (
+        f"Đã chuẩn bị bản nháp đặt 1 pin{f' {family}' if family else ''} tại {where or 'trạm đã chọn'}"
+        f"{f', cách {distance}' if distance else ''} (dữ liệu mô phỏng). "
+        "Bản nháp chưa giữ pin và chưa phải là đơn đặt: vui lòng kiểm tra thẻ bản nháp "
+        "và bấm Xác nhận nếu bạn đồng ý."
+    )
+    if hold_minutes is not None:
+        reply += f" Sau khi xác nhận, pin được giữ cho bạn {hold_minutes} phút."
+    return reply
 
 
 # ---------------------------------------------------------------------------
@@ -137,8 +201,9 @@ class OrchestratorResult:
 class LLMOrchestrator:
     """Manages the LLM ↔ tool calling loop."""
 
-    def __init__(self, provider: BaseLLMProvider) -> None:
+    def __init__(self, provider: BaseLLMProvider, services: ToolServices | None = None) -> None:
         self._provider = provider
+        self._services = services  # same Station/Reservation services as REST (3.1.4)
         self._settings = get_settings()
         self._schemas = load_tool_schemas()
 
@@ -171,6 +236,11 @@ class LLMOrchestrator:
         metrics = LatencyMetrics()
         total_start = time.perf_counter()
 
+        turn = read_turn_input(message, context.get("family_code"))
+        if turn.clarification is not None:
+            metrics.total_ms = (time.perf_counter() - total_start) * 1000
+            return OrchestratorResult(reply=turn.clarification, tool_results=[], fallback=None, metrics=metrics)
+        context = {**context, "family_code": turn.family_code}
         system_prompt = _build_system_prompt(context)
         tools = self._get_tool_declarations()
         max_rounds = self._settings.llm_max_tool_rounds
@@ -185,6 +255,7 @@ class LLMOrchestrator:
         total_tool_calls = 0
         final_reply = ""
         fallback = None
+        limits = TurnLimits(radius_km=turn.radius_km)
 
         for round_num in range(max_rounds + 1):
             # --- Call LLM ---
@@ -267,6 +338,7 @@ class LLMOrchestrator:
             })
 
             tool_call_cap_hit = False
+            draft_prepared = False
             for tc in response.tool_calls:
                 if total_tool_calls >= max_tool_calls:
                     logger.warning("Max tool calls per turn (%d) exceeded", max_tool_calls)
@@ -278,7 +350,7 @@ class LLMOrchestrator:
                 total_tool_calls += 1
                 tool_start = time.perf_counter()
                 try:
-                    tool_result = execute_tool(tc.name, tc.args, context)
+                    tool_result = execute_tool(tc.name, tc.args, context, services=self._services, limits=limits)
                 except Exception as exc:
                     logger.error("Unexpected tool exception (%s): %s", tc.name, type(exc).__name__)
                     tool_result = make_tool_error(
@@ -300,6 +372,16 @@ class LLMOrchestrator:
                 result_entry = {"tool": tc.name, **tool_result}
                 all_tool_results.append(result_entry)
 
+                # A draft row now exists: end the turn here with a server-built reply instead of
+                # asking the provider to phrase it. A provider timeout or error at that step would
+                # turn the response into 503/504 without the draft, and a retry would write a
+                # second draft. Remaining tool calls of this response are not run.
+                if tc.name == "prepare_reservation_draft" and tool_result.get("ok") is True:
+                    final_reply = draft_ready_reply(tool_result["data"]["draft"], turn.language)
+                    fallback = None  # the draft card is the way forward, not the manual form
+                    draft_prepared = True
+                    break
+
                 # Feed sanitized result back to LLM (AD-05, NFR-04: no user coords)
                 messages.append({
                     "role": "tool",
@@ -307,7 +389,7 @@ class LLMOrchestrator:
                     "content": sanitize_tool_result_for_llm(tool_result),
                 })
 
-            if tool_call_cap_hit:
+            if tool_call_cap_hit or draft_prepared:
                 break
 
         metrics.total_ms = (time.perf_counter() - total_start) * 1000
