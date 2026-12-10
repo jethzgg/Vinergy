@@ -1,7 +1,24 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@playwright/test'
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const baseURL = 'http://127.0.0.1:5184'
 const backend = 'http://127.0.0.1:8014'
+
+function resolveBackendPython() {
+  const candidates = [
+    path.resolve(__dirname, '../backend/.venv/Scripts/python.exe'),
+    path.resolve(__dirname, '../backend/.venv/bin/python'),
+  ]
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return `"${candidate}"`
+    }
+  }
+  return process.platform === 'win32' ? 'python' : 'python3'
+}
 
 export default defineConfig({
   testDir: './tests',
@@ -12,7 +29,7 @@ export default defineConfig({
   webServer: [
     {
       cwd: '../backend',
-      command: 'python -m uvicorn app.main:app --host 127.0.0.1 --port 8014 --no-access-log',
+      command: `${resolveBackendPython()} -m uvicorn app.main:app --host 127.0.0.1 --port 8014 --no-access-log`,
       url: backend + '/health',
       env: {
         DATABASE_URL: process.env.TEST_DATABASE_URL || '',
