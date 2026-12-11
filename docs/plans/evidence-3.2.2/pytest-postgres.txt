@@ -1,0 +1,33 @@
+============================= test session starts =============================
+platform win32 -- Python 3.10.11, pytest-8.4.2, pluggy-1.7.0 -- D:\se\Vinergy\backend\.venv\Scripts\python.exe
+rootdir: d:\se\Vinergy\backend
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-0.26.0, cov-7.1.0
+asyncio: mode=strict, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 17 items
+
+tests/test_confirmation_security_3_2_2.py::test_chat_draft_is_a_normal_user_bound_draft_holding_no_stock PASSED [  5%]
+tests/test_confirmation_security_3_2_2.py::test_wrong_user_cannot_read_reuse_or_confirm_a_chat_draft PASSED [ 11%]
+tests/test_confirmation_security_3_2_2.py::test_dlg22_form_takes_the_last_battery_after_the_chat_draft PASSED [ 17%]
+tests/test_confirmation_security_3_2_2.py::test_dlg22_chat_takes_the_last_battery_after_the_form_draft PASSED [ 23%]
+tests/test_confirmation_security_3_2_2.py::test_station_change_after_the_chat_draft_is_caught_at_confirmation[STATION_CLOSED] PASSED [ 29%]
+tests/test_confirmation_security_3_2_2.py::test_station_change_after_the_chat_draft_is_caught_at_confirmation[STATION_MAINTENANCE] PASSED [ 35%]
+tests/test_confirmation_security_3_2_2.py::test_station_change_after_the_chat_draft_is_caught_at_confirmation[OUT_OF_STOCK] PASSED [ 41%]
+tests/test_confirmation_security_3_2_2.py::test_station_change_after_the_chat_draft_is_caught_at_confirmation[CHARGING_ONLY] PASSED [ 47%]
+tests/test_confirmation_security_3_2_2.py::test_station_change_after_the_chat_draft_is_caught_at_confirmation[UNSUPPORTED_FAMILY] PASSED [ 52%]
+tests/test_confirmation_security_3_2_2.py::test_stock_is_read_at_confirmation_not_copied_from_the_draft PASSED [ 58%]
+tests/test_confirmation_security_3_2_2.py::test_reg08_form_and_chat_race_for_the_last_battery[0-chat] PASSED [ 64%]
+tests/test_confirmation_security_3_2_2.py::test_reg08_form_and_chat_race_for_the_last_battery[0-form] PASSED [ 70%]
+tests/test_confirmation_security_3_2_2.py::test_reg08_form_and_chat_race_for_the_last_battery[1-chat] PASSED [ 76%]
+tests/test_confirmation_security_3_2_2.py::test_reg08_form_and_chat_race_for_the_last_battery[1-form] PASSED [ 82%]
+tests/test_confirmation_security_3_2_2.py::test_reg08_form_and_chat_race_for_the_last_battery[2-chat] PASSED [ 88%]
+tests/test_confirmation_security_3_2_2.py::test_reg08_form_and_chat_race_for_the_last_battery[2-form] PASSED [ 94%]
+tests/test_confirmation_security_3_2_2.py::test_reg08_free_running_rounds_never_overbook PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\lib\site-packages\fastapi\testclient.py:1
+  D:\se\Vinergy\backend\.venv\lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 17 passed, 1 warning in 25.33s ========================
