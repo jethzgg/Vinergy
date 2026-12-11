@@ -66,9 +66,34 @@ Open the frontend at `http://127.0.0.1:5173` when using the default API URL. Use
 | Endpoint under `/api/v1` | Availability on the base revision |
 | --- | --- |
 | `GET/POST /demo-session`, `POST /reservation-drafts`, `GET /reservation-drafts/{id}`, `POST /reservations` | Implemented. Sessions and reservation writes require PostgreSQL. |
-| `GET /reservations`, `GET /reservations/{id}`, `POST /reservations/{id}/cancel` | Specified in API contract sections 6.8–6.10 and pending backend implementation on the base revision. |
+| `GET /reservations`, `GET /reservations/{id}`, `POST /reservations/{id}/cancel` | Implemented in the reservation router. These endpoints require PostgreSQL and an authenticated demo session. |
 
-With the current backend, the order screen reports an unavailable service for missing routes. The production UI always calls the API. Playwright supplies HTTP fixtures for these three endpoints to cover history, ownership errors, cancellation and expiry. Once the backend routes land, repeat the steps above with two demo users and verify expiry and stock release against PostgreSQL.
+Order Management reads the selected order again on navigation to `/#orders/{reservation_id}`. Its Playwright tests use HTTP fixtures for ownership, cancellation and expiry.
+
+## Use the station and reservation assistant (WBS 3.1.5)
+
+1. Configure the seeded PostgreSQL database, session secret, demo login and cookie settings described above. From `backend/`, activate its virtual environment, install `requirements.txt` and run `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`. From `frontend/`, run `npm ci` and `npm run dev -- --host 127.0.0.1`. Open `http://127.0.0.1:5173`. The default API base is `http://127.0.0.1:8000/api/v1`. For a different deployment set `VITE_API_BASE_URL` and the backend's `CORS_ORIGINS` for the frontend origin.
+2. Select a user in **Phiên demo** to create the session. Open **Trợ lý chat** in the header. Expand **Vị trí và nhóm pin** to edit the current form coordinates and fictional family, use browser location, or select LOC-01. Clearing a coordinate or the family sends the corresponding context as `null`. Enter sends a message, Shift+Enter adds a line, and Escape closes the panel. Closing cancels a pending chat read. A confirmation already sent can still finish.
+3. The client posts the trimmed message and only `context.location` and `context.family_code` to `POST /api/v1/chat`. The existing cookie and CSRF header identify and protect the session. Search and detail cards show the station service's stock, port counts, straight-line distances and eligibility. **Xem chi tiết** requests a new detail turn. When context is missing, supply it and press **Tiếp tục yêu cầu** to resend the original request, including its radius.
+4. For a battery request, review the server-issued draft ID, station, family, one-battery quantity, hold duration and draft expiry. The draft holds no inventory. Press **Xác nhận đặt 1 pin** to submit the displayed contents to the existing Reservation API. A new turn or changed station/context retires the previous open approval. A matching reservation from a 201 or a 200 with `Idempotent-Replayed: true` displays the order ID, current status and hold expiry. **Xem đơn của tôi** opens the existing order detail.
+5. For a timeout or incomplete confirmation, **Đối soát bằng khóa cũ** repeats the original four-field body and UUID idempotency key. **Kiểm tra Đơn của tôi** opens order history. The tab retains only the pending write and its key in session storage, scoped to the demo user, until resolution. Without browser storage, recovery is available while the page remains loaded. Switching accounts clears the conversation. For an unavailable assistant, **Chuyển sang biểu mẫu thủ công** opens the station form with the active location and family available for review.
+
+### Backend and provider availability
+
+The chat panel uses the authenticated `POST /api/v1/chat` route with the shared station and reservation adapters. A seeded PostgreSQL database and an active demo session are required. The deterministic mock provider is used by default for local verification. The Spike route retains its separate session.
+
+Provider settings belong in the repository-root, untracked `.env`. For deterministic backend provider development use `LLM_PROVIDER=mock`. For Google, configure `LLM_PROVIDER=google`, a supported `LLM_MODEL`, private `LLM_API_KEY`, dedicated `SESSION_SECRET` and a positive `LLM_PROVIDER_CALLS_PER_MINUTE`. Restart FastAPI after changing them.
+
+The UI consumes the documented `reply`, `tool_results` and `fallback` envelope. It derives questions and recovery actions from tool errors, reply cues and the pending request. Free-form prose cannot supply inventory, drafts or order success. The contract has no top-level `clarification`, client user ID, conversation history or server clock field. The UI uses the returned expiry timestamp and the browser clock for the local deadline. The server decides whether a submitted draft has expired.
+
+### Verify the two conversations
+
+Run `npm test -- chat.spec.js` from `frontend/` with the backend environment activated. The tests start FastAPI with the seeded SQLite station repository. The chat HTTP fixture passes through actual station search/detail data. Demo sessions, chat orchestration, draft issuance, reservation writes and order reads are fixtures. An ID received in this suite is a test ID.
+
+- **Target A.** Clear the location and family in chat. Ask “Tìm trạm đổi pin gần tôi trong bán kính 2 km.” Supply LOC-01 and FAM_A when prompted, resume, and inspect ST-05. At the original seed it supports FAM_A with zero batteries. A valid empty search and a service error have different presentations.
+- **Target B / CONV-01.** Set coordinates to `20.9958, 105.8675` and choose FAM_A. Ask “Tìm giúp tôi trạm sạc gần tôi nhất.” Then ask “Đặt giúp tôi 1 pin ở trạm gần nhất.” At the original seed, ST-02 is the closest charging station and ST-03 is the nearest eligible swapping station. Confirm the actual draft and follow the returned order link. Later inventory can change the eligible station.
+
+Run `npm run test:fullstack` with a disposable `TEST_DATABASE_URL` to exercise the chat route and reservation confirmation against FastAPI and PostgreSQL.
 
 ## Automated checks
 

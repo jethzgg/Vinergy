@@ -88,6 +88,31 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
     await page.route('https://tiles.openfreemap.org/styles/liberty', (route) => route.abort())
   })
 
+  test('chat uses the live station data and confirms a draft through the reservation API', async ({ page }) => {
+    await page.goto('/')
+    await selectDemoUser(page, 'USER-A')
+    await page.getByRole('button', { name: 'Trợ lý chat' }).click()
+
+    const chat = page.getByRole('dialog', { name: 'Trợ lý Vinergy' })
+    const message = chat.getByLabel('Tin nhắn')
+    const startingStock = getStock('ST-01', 'FAM_A')
+    await message.fill('Tìm trạm đổi pin trong 2 km')
+    await message.press('Enter')
+    await expect(chat.getByTestId('chat-station-row-ST-01')).toContainText(`${startingStock} pin khả dụng`)
+
+    await message.fill('Đặt giúp tôi 1 pin FAM_A tại trạm ST-01.')
+    await message.press('Enter')
+    const confirm = chat.getByRole('button', { name: 'Xác nhận đặt 1 pin' })
+    await expect(confirm).toBeEnabled()
+    expect(getStock('ST-01', 'FAM_A')).toBe(startingStock)
+
+    await confirm.click()
+    await expect(chat.getByRole('heading', { name: /Đã xác nhận đơn/ })).toBeVisible()
+    expect(getStock('ST-01', 'FAM_A')).toBe(startingStock - 1)
+    await chat.getByRole('link', { name: 'Xem đơn của tôi' }).click()
+    await expect(orderPanel(page)).toContainText('ACTIVE')
+  })
+
   test('Full-stack E2E: search -> draft (no stock hold) -> confirm -> reload -> ownership isolation -> cancel -> stock restored', async ({
     page,
   }) => {

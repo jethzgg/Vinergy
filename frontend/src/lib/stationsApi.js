@@ -17,7 +17,7 @@ function isFamilyCountMap(counts) {
     FAMILY_CODES.includes(family) && Number.isInteger(count) && count >= 0)
 }
 
-function isStationDetail(station, expectedId) {
+export function isStationDetail(station, expectedId) {
   if (station?.station_id !== expectedId) return false
   const { coordinates, booking_eligible, ineligibility_reason, distance_display } = station
   return typeof station.name === 'string' && station.name.length > 0
