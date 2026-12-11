@@ -45,7 +45,7 @@ async function request(path, params, { signal } = {}) {
   if (signal?.aborted) cancel()
   const timeout = setTimeout(cancel, 15000)
   try {
-    const response = await fetch(`${apiBase}/stations${path}?${query}`, { signal: controller.signal })
+    const response = await fetch(`${apiBase}/stations${path}?${query}`, { cache: 'no-store', signal: controller.signal })
     const body = await response.json().catch((error) => {
       if (controller.signal.aborted) throw error
       return null

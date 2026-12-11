@@ -181,6 +181,12 @@ export async function confirmReservation(payload, idempotencyKey, options = {}) 
   return res
 }
 
+export function isDefinitiveConfirmationRejection({ status, body }) {
+  const code = body?.error?.code
+  return (status === 409 && ['DRAFT_STALE', 'DRAFT_ALREADY_USED', 'IDEMPOTENCY_KEY_REUSED', 'STATION_NOT_ELIGIBLE'].includes(code)) ||
+    (status === 404 && code === 'DRAFT_NOT_FOUND') || (status === 400 && code === 'INVALID_INPUT')
+}
+
 // Order history endpoints (§6.8–6.10). Ownership comes from the session cookie.
 async function orderRequest(path, options) {
   const res = await jsonRequest(path, options)

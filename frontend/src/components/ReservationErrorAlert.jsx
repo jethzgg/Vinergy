@@ -20,6 +20,8 @@ export default function ReservationErrorAlert({
   error,
   retryAfter,
   busy = false,
+  needsReconciliation = false,
+  confirmationOwner,
   onRetrySameKey,
   onCreateFreshDraft,
   onFindNearest,
@@ -32,7 +34,7 @@ export default function ReservationErrorAlert({
 
   const code = error.code ?? 'INTERNAL_ERROR'
   const reason = error.details?.[0]?.reason ?? null
-  const isUnknown = code === 'UNKNOWN_OUTCOME' || code === 'REQUEST_IN_PROGRESS'
+  const isUnknown = needsReconciliation || code === 'UNKNOWN_OUTCOME' || code === 'REQUEST_IN_PROGRESS'
   const isAuth = code === 'SESSION_EXPIRED' || code === 'SESSION_REQUIRED'
   const isCsrf = code === 'CSRF_INVALID'
   const isStock = code === 'STATION_NOT_ELIGIBLE' || code === 'NO_ELIGIBLE_STATION'
@@ -95,7 +97,7 @@ export default function ReservationErrorAlert({
           </button>
         )}
 
-        {isStock && onFindNearest && (
+        {!isUnknown && isStock && onFindNearest && (
           <button
             type="button"
             disabled={busy}
@@ -107,7 +109,7 @@ export default function ReservationErrorAlert({
           </button>
         )}
 
-        {isDraft && onCreateFreshDraft && (
+        {!isUnknown && isDraft && onCreateFreshDraft && (
           <button
             type="button"
             disabled={busy}
@@ -133,22 +135,22 @@ export default function ReservationErrorAlert({
 
         {isAuth && onSelectDemoUser && (
           <>
-            <button
+            {(!confirmationOwner || confirmationOwner === 'USER-A') && <button
               type="button"
               disabled={busy}
               onClick={() => onSelectDemoUser('USER-A')}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
             >
               Đăng nhập demo USER-A
-            </button>
-            <button
+            </button>}
+            {(!confirmationOwner || confirmationOwner === 'USER-B') && <button
               type="button"
               disabled={busy}
               onClick={() => onSelectDemoUser('USER-B')}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
             >
               USER-B
-            </button>
+            </button>}
           </>
         )}
 
@@ -164,7 +166,7 @@ export default function ReservationErrorAlert({
           </button>
         )}
 
-        {code === 'INTERNAL_ERROR' && onRetry && (
+        {!isUnknown && code === 'INTERNAL_ERROR' && onRetry && (
           <button
             type="button"
             disabled={busy}

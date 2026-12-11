@@ -3,7 +3,7 @@ import { formatUtc } from '../../lib/formatUtc.js'
 import { OrderStatusBadge } from '../OrderStatusBadge.jsx'
 import { buildDirectionsUrl } from './StationChatCards.jsx'
 
-export default function DraftConfirmChatCard({ draft, transaction, active, busy, onConfirm, onPrepare, onOrders, onRefresh }) {
+export default function DraftConfirmChatCard({ draft, transaction, active, stale, busy, onConfirm, onPrepare, onOrders, onRefresh }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const deadline = transaction?.retryAt ?? (active && !transaction && draft.status === 'OPEN' ? Date.parse(draft.expires_at) : null)
@@ -34,7 +34,10 @@ export default function DraftConfirmChatCard({ draft, transaction, active, busy,
         <p>Bản nháp chưa giữ tồn kho.</p>
         {phase === 'ready' && <button disabled={busy} onClick={onConfirm}>Xác nhận đặt 1 pin</button>}
         {phase === 'submitting' && <p role="status">Đang gửi xác nhận…</p>}
-        {phase === 'superseded' && <p>Đã thay đổi lựa chọn. Bản nháp cũ đã bị thay thế.</p>}
+        {phase === 'superseded' && (stale ? <div>
+          <p>Mất kết nối. Hãy tạo bản nháp mới để cập nhật tồn kho.</p>
+          <button disabled={busy} onClick={onPrepare}>Tạo bản nháp mới</button>
+        </div> : <p>Đã thay đổi lựa chọn. Bản nháp cũ đã bị thay thế.</p>)}
         {['unknown', 'csrf'].includes(phase) && <div role="alert">
           <h3>{phase === 'csrf' ? 'Cần làm mới phiên demo' : 'Chưa rõ kết quả'}</h3><p>{transaction.message}</p>
           <button disabled={busy || transaction.retryAt > Math.max(now, Date.now())} onClick={onConfirm}>Đối soát bằng khóa cũ</button>

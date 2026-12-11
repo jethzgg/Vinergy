@@ -79,6 +79,37 @@ async function renderDraft(page, state, draft) {
   await expect(chat(page).getByRole('article').last()).toContainText(draft.draft_id)
 }
 
+test('offline invalidates chat inventory and unsubmitted drafts across reconnection', async ({ page, request, context }) => {
+  const state = await setup(page)
+  const params = { lat: 21.005, lng: 105.8435, family_code: 'FAM_A', service_type: 'SWAPPING' }
+  const data = await stationData(request, '/stations', params)
+  state.onChat = route => route.fulfill({ json: reply(result('search_stations', data)) })
+  await submit(page, 'Tìm trạm đổi pin.')
+  const row = chat(page).getByTestId('chat-station-row-ST-01')
+  await expect(row).toContainText('6 pin khả dụng')
+  await renderDraft(page, state, await draftFixture(request))
+  await expect(confirm(page)).toBeEnabled()
+
+  await chat(page).getByLabel('Tin nhắn').fill('Tìm lại trạm đổi pin.')
+  await context.setOffline(true)
+  await expect(chat(page).getByRole('button', { name: 'Gửi' })).toBeDisabled()
+  await expect(row).toHaveCount(0)
+  await expect(confirm(page)).toHaveCount(0)
+
+  await context.setOffline(false)
+  await expect(chat(page)).toContainText('Dữ liệu trạm đã cũ')
+  await expect(row).toHaveCount(0)
+  await expect(confirm(page)).toHaveCount(0)
+  const stations = data.stations.map(station => station.station_id === 'ST-01' ? {
+    ...station, available_batteries_by_family: { ...station.available_batteries_by_family, FAM_A: 0 },
+    booking_eligible: false, ineligibility_reason: 'OUT_OF_STOCK',
+  } : station)
+  state.onChat = route => route.fulfill({ json: reply(result('search_stations', { ...data, stations })) })
+  await submit(page, 'Tìm lại trạm đổi pin.')
+  await expect(row).toContainText('0 pin khả dụng')
+  expect(state.writes).toHaveLength(0)
+})
+
 test('Target A · clarify both fields, resume original radius, inspect fresh FastAPI detail', async ({ page, request }) => {
   const s = await setup(page)
   const pane = chat(page)
@@ -159,7 +190,7 @@ test('Target B · CONV-01 to explicit confirmation and authoritative order deep 
 })
 
 for (const fault of ['lost response', 'missing ID', 'mismatched draft', '200 without replay header', 'timeout']) {
-  test(fault + ' · reconcile identical frozen request after reopening', async ({ page, request }) => {
+  test(fault + ' · reconcile identical frozen request after reopening', async ({ page, request, context }) => {
     const s = await setup(page)
     const draft = await draftFixture(request)
     const order = orderFor(draft)
@@ -186,6 +217,11 @@ for (const fault of ['lost response', 'missing ID', 'mismatched draft', '200 wit
     }
     await expect(chat(page)).toContainText('Chưa rõ kết quả')
     await expect(confirmed(page)).toHaveCount(0)
+    if (fault === 'lost response') {
+      await context.setOffline(true)
+      await expect(chat(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' })).toBeDisabled()
+      await context.setOffline(false)
+    }
     await page.keyboard.press('Escape')
     if (fault === 'lost response') {
       await page.reload()

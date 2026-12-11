@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sendChat, confirmedOrder, contextFromForm, describeError, bookingClarification } from '../../lib/chatApi.js'
+import { isDefinitiveConfirmationRejection } from '../../lib/reservationsApi.js'
 import { StationSearchChatCard, StationDetailChatCard } from './StationChatCards.jsx'
 import ManualFormFallbackCard from './ManualFormFallbackCard.jsx'
 import ClarificationChatCard from './ClarificationChatCard.jsx'
@@ -36,7 +37,7 @@ function manualFilters(turn) {
   return fields
 }
 
-export default function ChatPanel({ open, onClose, form, onContext, selectedId, user, sessionBusy,
+export default function ChatPanel({ open, online, connectionRevision, onClose, form, onContext, selectedId, user, sessionBusy,
   sessionError, onRefresh, onUnauthorized, onManual, api, pendingByUser, onOrderCreated }) {
   const dialog = useRef(null)
   const thread = useRef(null)
@@ -56,7 +57,7 @@ export default function ChatPanel({ open, onClose, form, onContext, selectedId, 
   const context = contextFromForm(form)
   const pending = pendingByUser.get(user)
   const busy = sending || sessionBusy || Object.values(transactions).some(tx => tx.phase === 'submitting')
-  const chatDisabled = busy || !user || Boolean(pending)
+  const chatDisabled = !online || busy || !user || Boolean(pending)
   const cancelChat = useCallback(() => {
     const current = request.current
     if (!current) return
@@ -68,7 +69,7 @@ export default function ChatPanel({ open, onClose, form, onContext, selectedId, 
   useLayoutEffect(() => {
     setLatest(null)
     cancelChat()
-  }, [form.family_code, form.lat, form.lng, selectedId, cancelChat])
+  }, [form.family_code, form.lat, form.lng, selectedId, connectionRevision, cancelChat])
   useLayoutEffect(() => () => {
     request.current?.abort()
     confirmRequest.current?.abort()
@@ -88,7 +89,7 @@ export default function ChatPanel({ open, onClose, form, onContext, selectedId, 
     setTransactions(prev => ({ ...prev, [draft.draft_id]: tx }))
   }
   async function confirm(draft) {
-    if (!user || busy || request.current || confirmRequest.current) return
+    if (!online || !navigator.onLine || !user || busy || request.current || confirmRequest.current) return
     let attempt = pendingByUser.get(user)
     if (attempt && attempt.draft.draft_id !== draft.draft_id) return
     if (!attempt) {
@@ -116,9 +117,7 @@ export default function ChatPanel({ open, onClose, form, onContext, selectedId, 
         const code = res.body.error?.code
         // Only a definitive Reservation API rejection resolves a pending write.
         // A proxy error on a retry cannot settle what happened on the first POST.
-        const rejected = (res.status === 409 && ['DRAFT_STALE', 'DRAFT_ALREADY_USED',
-          'IDEMPOTENCY_KEY_REUSED', 'STATION_NOT_ELIGIBLE'].includes(code)) ||
-          (res.status === 404 && code === 'DRAFT_NOT_FOUND') || (res.status === 400 && code === 'INVALID_INPUT')
+        const rejected = isDefinitiveConfirmationRejection(res)
         const csrf = res.status === 403
         if (rejected) pendingByUser.delete(user)
         const retrySeconds = Number(res.headers.retryAfter)
@@ -135,13 +134,13 @@ export default function ChatPanel({ open, onClose, form, onContext, selectedId, 
 
   async function send(raw) {
     const message = raw.trim()
-    if (!message || message.length > 1000 || chatDisabled || pendingByUser.get(user) || request.current) return
+    if (!message || message.length > 1000 || !navigator.onLine || chatDisabled || pendingByUser.get(user) || request.current) return
     const controller = new AbortController()
     request.current = controller
     setSending(true)
     setInput('')
     setLatest(null)
-    setTurns(prev => [...prev, { id: controller, message, context }])
+    setTurns(prev => [...prev, { id: controller, message, context, connectionRevision }])
     const finish = patch => setTurns(prev => prev.map(turn => turn.id === controller ? { ...turn, ...patch } : turn))
     try {
       const res = await sendChat(message, context, controller.signal)
@@ -177,10 +176,18 @@ export default function ChatPanel({ open, onClose, form, onContext, selectedId, 
 
   const prepare = (id, family) => send(`Tạo bản nháp đặt 1 pin ${family} tại trạm ${id}.`)
   const detail = (id, family) => send(`Xem chi tiết trạm ${id} cho nhóm pin ${family}.`)
-  function draftCard(draft) {
+  function draftCard(draft, stale) {
     return <DraftConfirmChatCard key={draft.draft_id} draft={draft} transaction={transactions[draft.draft_id]}
-      active={draft === latest} busy={busy || !user} onConfirm={() => confirm(draft)}
+      active={!stale && draft === latest} stale={stale} busy={!online || busy || !user} onConfirm={() => confirm(draft)}
       onOrders={onClose} onPrepare={() => prepare(draft.station.station_id, draft.family_code)} onRefresh={onRefresh}/>
+  }
+
+  function toolCard(tool, index, stale) {
+    if (tool.tool === 'prepare_reservation_draft') return draftCard(tool.data.draft, stale)
+    if (stale) return null
+    if (tool.tool === 'search_stations') return <StationSearchChatCard key={index} data={tool.data}
+      disabled={chatDisabled} onPrepareDraft={prepare} onDetail={detail}/>
+    return <StationDetailChatCard key={index} data={tool.data} disabled={chatDisabled} onPrepareDraft={prepare}/>
   }
 
   return <dialog ref={dialog} id="vinergy-chat" className="chat-panel" aria-labelledby="chat-title"
@@ -189,6 +196,7 @@ export default function ChatPanel({ open, onClose, form, onContext, selectedId, 
       <header><div><h2 id="chat-title">Trợ lý Vinergy</h2>
         <p>Dữ liệu mô phỏng · {user || 'Chưa chọn phiên demo'}</p></div>
         <button onClick={onClose} aria-label="Đóng trò chuyện">Đóng</button></header>
+      {!online && <p className="chat-card" role="status">Bạn đang ngoại tuyến. Kết nối mạng để hỏi dữ liệu trạm mới.</p>}
       {open && <details className="chat-settings" open={!context.location || !context.family_code || undefined}>
         <summary>Vị trí và nhóm pin · {context.family_code || 'Chưa chọn'} · {context.location ?
           `${context.location.lat}, ${context.location.lng}` : 'Chưa có vị trí'}</summary>
@@ -209,15 +217,12 @@ export default function ChatPanel({ open, onClose, form, onContext, selectedId, 
           {turn.failure && <>
             <ManualFormFallbackCard {...turn.failure} disabled={chatDisabled} onRetryMessage={() => send(turn.message)}
               onOpenManualForm={() => onManual(manualFilters(turn))}/>
-            {turn.failure.csrf && <button onClick={onRefresh} disabled={busy}>Làm mới phiên</button>}
+            {turn.failure.csrf && <button onClick={onRefresh} disabled={!online || busy}>Làm mới phiên</button>}
           </>}
-          {turn.response?.tool_results.filter(r => r.ok).map((r, i) => {
-            if (r.tool === 'search_stations') return <StationSearchChatCard key={i} data={r.data}
-              disabled={chatDisabled} onPrepareDraft={prepare} onDetail={detail}/>
-            if (r.tool === 'get_station_detail') return <StationDetailChatCard key={i} data={r.data}
-              disabled={chatDisabled} onPrepareDraft={prepare}/>
-            return draftCard(r.data.draft)
-          })}
+          {turn.response?.tool_results.filter(r => r.ok).map((tool, i) =>
+            toolCard(tool, i, !online || turn.connectionRevision !== connectionRevision))}
+          {turn.connectionRevision !== connectionRevision && turn.response?.tool_results.some(r =>
+            r.ok && r.tool !== 'prepare_reservation_draft') && <p>Dữ liệu trạm đã cũ. Hãy hỏi lại để cập nhật.</p>}
           {turn.response && (!turn.response.tool_results.length || turn.response.tool_results.some(r => !r.ok)) &&
             <ClarificationChatCard turn={turn} context={context} busy={chatDisabled} onSend={send}
               onEdit={message => { setInput(message); composer.current?.focus() }}

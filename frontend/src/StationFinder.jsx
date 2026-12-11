@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, BatteryCharging, Clock, Compass, Crosshair, Info, Loader2, MapPin, MapPinOff, RotateCcw, Search, Zap } from 'lucide-react'
 import DetailDrawer from './DetailDrawer.jsx'
 import StationCard from './StationCard.jsx'
+import OfflineBanner from './components/OfflineBanner.jsx'
 import OrderManagement from './components/OrderManagement.jsx'
 import DemoSessionBar from './components/DemoSessionBar.jsx'
 import ReservationFormModal from './components/ReservationFormModal.jsx'
@@ -69,6 +70,9 @@ export default function StationFinder({
 }) {
   const [form, setForm] = useState(initialForm)
   const [fieldErrors, setFieldErrors] = useState({})
+  const [{ online, connectionRevision }, setConnection] = useState(() => ({
+    online: navigator.onLine, connectionRevision: 0,
+  }))
   const [phase, setPhase] = useState('loading')
   const phaseRef = useRef(phase)
   phaseRef.current = phase
@@ -136,7 +140,7 @@ export default function StationFinder({
   }, [clearOrderSelection])
 
   const syncSession = useCallback(async (demoUser) => {
-    if (!reservationApi) return false
+    if (!reservationApi || !navigator.onLine) return false
     sessionRequest.current?.abort()
     const controller = new AbortController()
     sessionRequest.current = controller
@@ -166,6 +170,7 @@ export default function StationFinder({
       }
       return false
     } finally {
+      if (sessionRequest.current === controller) sessionRequest.current = null
       if (!controller.signal.aborted) setSessionBusy(false)
     }
   }, [reservationApi, clearOrderSelection])
@@ -184,7 +189,7 @@ export default function StationFinder({
   }
 
   const openNearestReservation = useCallback(() => {
-    if (!query) return
+    if (!query || !navigator.onLine) return
     const nearest = { lat: query.lat, lng: query.lng }
     if (query.radius_km !== null && query.radius_km !== undefined) {
       nearest.radius_km = query.radius_km
@@ -198,6 +203,10 @@ export default function StationFinder({
   const runSearch = useCallback(
     async (nextForm) => {
       searchRequest.current?.abort()
+      if (!navigator.onLine) {
+        setPhase('offline')
+        return
+      }
       const controller = new AbortController()
       searchRequest.current = controller
       locationRequest.current += 1
@@ -236,7 +245,7 @@ export default function StationFinder({
           },
           { signal: controller.signal },
         )
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted || !navigator.onLine) return
         if (!res.ok) {
           // A 4xx/5xx is never shown as an empty result (AE-05): stale rows go.
           setApiError(res.body.error)
@@ -256,6 +265,30 @@ export default function StationFinder({
     },
     [searchStations],
   )
+
+  useEffect(() => {
+    const disconnect = () => {
+      searchRequest.current?.abort()
+      locationRequest.current += 1
+      setResult(null)
+      setSelectedId(null)
+      setHoveredId(null)
+      setDrawerId(null)
+      setPhase('offline')
+      setConnection(previous => ({ online: false, connectionRevision: previous.connectionRevision + 1 }))
+    }
+    const reconnect = () => {
+      setConnection(previous => ({ ...previous, online: true }))
+      if (!ordersOpen) runSearch(form)
+      if (!sessionUser || sessionRequest.current) handleRefreshSession()
+    }
+    window.addEventListener('offline', disconnect)
+    window.addEventListener('online', reconnect)
+    return () => {
+      window.removeEventListener('offline', disconnect)
+      window.removeEventListener('online', reconnect)
+    }
+  }, [form, handleRefreshSession, ordersOpen, runSearch, sessionUser])
 
   useEffect(() => {
     if (initialNotice) setPhase('noLocation')
@@ -397,6 +430,7 @@ export default function StationFinder({
   }
 
   const selectStation = useCallback((id) => {
+    if (!navigator.onLine) return
     setSelectedId(id)
     setDrawerId(id)
   }, [])
@@ -453,16 +487,18 @@ export default function StationFinder({
               </a>
               <DemoSessionBar
                 sessionUser={sessionUser}
-                busy={sessionBusy}
+                busy={!online || sessionBusy}
                 onSelectUser={handleSelectDemoUser}
               />
             </div>
           )}
         </div>
+        <OfflineBanner online={online} />
         {children}
       </header>
 
       {reservationApi && <ChatPanel key={sessionUser ?? 'signed-out'} open={chatOpen}
+        online={online} connectionRevision={connectionRevision}
         onClose={() => setChatOpen(false)} form={form} onContext={changeChatContext}
         selectedId={selectedId} user={sessionUser} sessionBusy={sessionBusy} sessionError={sessionError}
         onRefresh={handleRefreshSession} onUnauthorized={handleUnauthorized} onManual={openManualSearch}
@@ -681,7 +717,7 @@ export default function StationFinder({
 
             <button
               type="submit"
-              disabled={phase === 'loading'}
+              disabled={!online || phase === 'loading'}
               className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-3 py-3 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-slate-800 active:scale-[0.99] disabled:opacity-60 disabled:active:scale-100"
             >
               {phase === 'loading' ? (
@@ -719,6 +755,7 @@ export default function StationFinder({
             <div id="station-list" className="min-h-0 bg-slate-50 lg:flex-1 lg:overflow-y-auto">
               {phase === 'loading' && <SkeletonList />}
               {phase === 'editing' && <p className="p-4 text-sm text-slate-600">Nhấn Tìm trạm để áp dụng thay đổi.</p>}
+              {phase === 'offline' && <p className="p-4 text-sm text-slate-600">Kết nối mạng để cập nhật kết quả tìm trạm.</p>}
 
               {phase === 'results' && (
                 <ul className="space-y-2 p-3" onKeyDown={onListKeyDown}>
@@ -874,7 +911,11 @@ export default function StationFinder({
             showMapOnMobile ? 'h-[46vh]' : 'h-0 overflow-hidden border-b-0'
           } lg:h-full`}
         >
-          {mapDegraded ? (
+          {!online ? (
+            <div className="grid h-full place-items-center bg-slate-200 p-6 text-center text-sm text-slate-700">
+              Kết nối mạng để cập nhật bản đồ trạm.
+            </div>
+          ) : mapDegraded ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 bg-slate-200 p-6 text-center">
               <span className="flex size-10 items-center justify-center rounded-full bg-white">
                 <MapPinOff aria-hidden="true" className="size-5 text-warn-600" />
@@ -947,6 +988,7 @@ export default function StationFinder({
           onStartReservation={
             reservationApi
               ? (req) => {
+                  if (!navigator.onLine) return
                   setDrawerId(null)
                   setReservationRequest(req)
                 }
@@ -958,7 +1000,10 @@ export default function StationFinder({
       {!ordersOpen && reservationApi && reservationRequest && (
         <ReservationFormModal
           request={reservationRequest}
+          online={online}
+          connectionRevision={connectionRevision}
           sessionUser={sessionUser}
+          sessionBusy={sessionBusy}
           reservationApi={reservationApi}
           onSelectDemoUser={handleSelectDemoUser}
           onRefreshSession={handleRefreshSession}

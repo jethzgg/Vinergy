@@ -90,6 +90,36 @@ test('AE-09 creates no order before confirmation and displays server hold_minute
   expect(confirmCalls).toBe(0)
 })
 
+test('an unsubmitted manual draft needs new stock after a connection loss', async ({ page, context }) => {
+  let availableBatteries = 6
+  let writes = 0
+  await page.route('**/api/v1/reservation-drafts', route => route.fulfill({
+    status: 201, json: { is_simulated: true, draft: sampleDraft({ available_batteries: availableBatteries }) },
+  }))
+  await page.route('**/api/v1/reservations', route => {
+    writes += 1
+    return route.abort()
+  })
+
+  await page.goto('/')
+  await card(page, 'ST-01').click()
+  await dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ }).click()
+  const confirm = dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' })
+  await expect(dialog(page)).toContainText('6 pin khả dụng')
+  await expect(confirm).toBeEnabled()
+
+  await context.setOffline(true)
+  await expect(confirm).toBeDisabled()
+  await expect(dialog(page)).not.toContainText('6 pin khả dụng')
+  availableBatteries = 2
+  await context.setOffline(false)
+  await expect(confirm).toBeDisabled()
+  await dialog(page).getByRole('button', { name: 'Tạo bản nháp mới' }).click()
+  await expect(dialog(page)).toContainText('2 pin khả dụng')
+  await expect(confirm).toBeEnabled()
+  expect(writes).toBe(0)
+})
+
 test('AE-10 sends exact v2.2 4-field confirm payload and opens backend-created order', async ({ page }) => {
   let capturedConfirm = null
   let capturedHeaders = null
@@ -203,7 +233,7 @@ test('AE-10 / AE-13 reports changed stock accurately and offers nearest eligible
   expect(draftBodies.at(-1).nearest).toEqual({ lat: 21.005, lng: 105.8435, radius_km: 2 })
 })
 
-test('AE-11 / AE-21 retries lost response with exact same Idempotency-Key and 4-field payload', async ({ page }) => {
+test('AE-11 / AE-21 reconciles a lost confirmation across reconnect and transient retry failures', async ({ page, context }) => {
   const attempts = []
   await page.route('**/api/v1/reservation-drafts', async (route) => {
     await route.fulfill({ status: 201, json: { is_simulated: true, draft: sampleDraft() } })
@@ -215,6 +245,14 @@ test('AE-11 / AE-21 retries lost response with exact same Idempotency-Key and 4-
     })
     if (attempts.length === 1) {
       await route.abort('failed')
+      return
+    }
+    if (attempts.length === 2) {
+      await route.fulfill({ status: 503, body: 'Service unavailable' })
+      return
+    }
+    if (attempts.length === 3) {
+      await route.fulfill({ status: 403, json: { error: { code: 'CSRF_INVALID', message: 'Cần làm mới phiên.' } } })
       return
     }
     await route.fulfill({
@@ -234,12 +272,22 @@ test('AE-11 / AE-21 retries lost response with exact same Idempotency-Key and 4-
 
   await expect(dialog(page).getByRole('alert')).toContainText('Chưa rõ kết quả xác nhận')
   await expect(dialog(page).getByRole('button', { name: 'Kiểm tra Đơn của tôi' })).toBeVisible()
-  await dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' }).click()
+  const reconcile = dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' })
+  await context.setOffline(true)
+  await expect(reconcile).toBeDisabled()
+  await context.setOffline(false)
+  await expect(dialog(page).getByRole('button', { name: 'Tạo bản nháp mới' })).toHaveCount(0)
+  await reconcile.click()
+  await expect(dialog(page).getByRole('alert')).toContainText('503')
+  await expect(dialog(page).getByRole('button', { name: 'Tạo bản nháp mới' })).toHaveCount(0)
+  await reconcile.click()
+  await dialog(page).getByRole('button', { name: 'Làm mới phiên' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Phiên demo đã được làm mới')
+  await expect(dialog(page).getByRole('button', { name: 'Tạo bản nháp mới' })).toHaveCount(0)
+  await reconcile.click()
 
-  expect(attempts).toHaveLength(2)
-  expect(attempts[1].key).toBe(attempts[0].key)
-  expect(attempts[1].body).toEqual(attempts[0].body)
   await expect(dialog(page)).toContainText('Đơn đặt pin đã được tạo')
+  expect(attempts).toEqual(Array(4).fill(attempts[0]))
   await expect(dialog(page)).toContainText('Idempotent-Replayed: true')
   await expect(dialog(page)).toContainText(ORDER_UUID)
 })

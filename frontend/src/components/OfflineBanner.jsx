@@ -1,44 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { Wifi, WifiOff } from 'lucide-react'
 
-const readOnlineStatus = () =>
-  typeof navigator === 'undefined' ? true : navigator.onLine !== false
-
-export default function OfflineBanner() {
-  const [isOnline, setIsOnline] = useState(readOnlineStatus)
+export default function OfflineBanner({ online }) {
   const [reconnected, setReconnected] = useState(false)
-  const wasOffline = useRef(!readOnlineStatus())
+  const wasOffline = useRef(!online)
 
   useEffect(() => {
-    let hideTimer = null
-
-    const handleOffline = () => {
-      if (hideTimer) clearTimeout(hideTimer)
+    if (!online) {
       wasOffline.current = true
       setReconnected(false)
-      setIsOnline(false)
+      return
     }
+    if (!wasOffline.current) return
+    wasOffline.current = false
+    setReconnected(true)
+    const timer = window.setTimeout(() => setReconnected(false), 4000)
+    return () => window.clearTimeout(timer)
+  }, [online])
 
-    const handleOnline = () => {
-      setIsOnline(true)
-      if (wasOffline.current) {
-        wasOffline.current = false
-        setReconnected(true)
-        hideTimer = window.setTimeout(() => setReconnected(false), 4000)
-      }
-    }
-
-    window.addEventListener('offline', handleOffline)
-    window.addEventListener('online', handleOnline)
-
-    return () => {
-      if (hideTimer) clearTimeout(hideTimer)
-      window.removeEventListener('offline', handleOffline)
-      window.removeEventListener('online', handleOnline)
-    }
-  }, [])
-
-  if (!isOnline) {
+  if (!online) {
     return (
       <div
         role="alert"
@@ -53,13 +33,6 @@ export default function OfflineBanner() {
             Tìm trạm, bản đồ và đặt giữ pin cần internet để cập nhật dữ liệu mới nhất.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="rounded border border-warn-600/30 bg-white px-2.5 py-1 text-xs font-medium text-warn-700 hover:bg-warn-50"
-        >
-          Thử lại
-        </button>
       </div>
     )
   }
@@ -74,8 +47,7 @@ export default function OfflineBanner() {
       >
         <Wifi aria-hidden="true" className="size-4 shrink-0" />
         <p>
-          <span className="font-semibold">Đã kết nối lại mạng</span> — Bạn có thể tiếp tục tìm trạm
-          và đặt giữ pin.
+          <span className="font-semibold">Đã kết nối lại mạng</span> — Dữ liệu trạm sẽ được tải lại.
         </p>
       </div>
     )

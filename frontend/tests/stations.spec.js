@@ -55,6 +55,54 @@ test('AE-01 list and map share order, selection, stock and directions', async ({
   await expect(dialog(page)).toContainText('không hỗ trợ')
 })
 
+test('offline removes stock from list, map and details until the active filters fetch fresh results', async ({ page, context }) => {
+  await enableMap(page)
+  let fresh = false
+  const outOfStock = station => ({
+    ...station, available_batteries_by_family: { ...station.available_batteries_by_family, FAM_A: 0 },
+    booking_eligible: false, ineligibility_reason: 'OUT_OF_STOCK',
+  })
+  await page.route('**/api/v1/stations?**', async route => {
+    if (!fresh) return route.continue()
+    const response = await route.fetch()
+    const data = await response.json()
+    const stations = data.stations.map(station => station.station_id === 'ST-01' ? outOfStock(station) : station)
+    await route.fulfill({ response, json: { ...data, stations } })
+  })
+  await page.route('**/api/v1/stations/ST-01?**', async route => {
+    if (!fresh) return route.continue()
+    const response = await route.fetch()
+    const data = await response.json()
+    await route.fulfill({ response, json: { ...data, station: outOfStock(data.station) } })
+  })
+
+  await page.goto('/')
+  const filter = page.getByRole('checkbox', { name: 'Chỉ trạm đang mở' })
+  await filter.check()
+  const row = card(page, 'ST-01')
+  await expect(row).toContainText(/6\s*pin FAM_A/)
+  await expect(pins(page).filter({ hasText: 'ST-01' })).toBeVisible()
+  await row.click()
+  await expect(dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ })).toBeEnabled()
+
+  await context.setOffline(true)
+  await expect(page.getByTestId('offline-banner')).toBeVisible()
+  await expect(page.locator('#header-demo-user')).toBeDisabled()
+  await expect(row).toHaveCount(0)
+  await expect(pins(page)).toHaveCount(0)
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Đặt tại trạm gần nhất đủ điều kiện' })).toHaveCount(0)
+
+  fresh = true
+  const refreshed = page.waitForRequest(request => /\/api\/v1\/stations\?/.test(request.url()))
+  await context.setOffline(false)
+  expect(new URL((await refreshed).url()).searchParams.get('only_open')).toBe('true')
+  await expect(row).toContainText(/0\s*pin FAM_A/)
+  await expect(pins(page).filter({ hasText: 'ST-01' })).toBeVisible()
+  await row.click()
+  await expect(dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ })).toBeDisabled()
+})
+
 async function enableTiledMap(page) {
   const tiles = 'https://basemap.test/{z}/{x}/{y}.png'
   await page.route(styleUrl, route => route.fulfill({ json: {
