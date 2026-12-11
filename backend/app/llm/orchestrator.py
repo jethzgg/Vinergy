@@ -137,8 +137,12 @@ def _missing_context_reply(location_missing: bool, family_missing: bool, languag
     if family_missing:
         missing.append("battery family FAM_A or FAM_B" if language == "en" else "nhóm pin FAM_A hoặc FAM_B")
     if language == "en":
-        return "Please provide " + " and ".join(missing) + "."
-    return "Vui lòng cung cấp " + " và ".join(missing) + "."
+        reply = "Please provide " + " and ".join(missing) + "."
+        explanation = " These simulated battery families are independent of real vehicle brands."
+    else:
+        reply = "Vui lòng cung cấp " + " và ".join(missing) + "."
+        explanation = " Đây là các nhóm pin mô phỏng, độc lập với hãng xe thực tế."
+    return reply + explanation if family_missing else reply
 
 
 # What the provider may see of a successful tool result (AD-05, NFR-04). An allowlist, so a new

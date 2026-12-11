@@ -53,8 +53,9 @@ def test_make_tool_error_validates_code() -> None:
         make_tool_error("NON_EXISTENT_CODE", "bad")
 
 
-def test_should_offer_manual_form_fallback_only_for_internal_error() -> None:
+def test_should_offer_manual_form_fallback_for_internal_error_and_disallowed_tools() -> None:
     assert should_offer_manual_form_fallback(make_tool_error("INTERNAL_ERROR", "db down")) is True
+    assert should_offer_manual_form_fallback(make_tool_error("TOOL_NOT_ALLOWED", "blocked")) is True
     assert should_offer_manual_form_fallback(make_tool_error("NO_ELIGIBLE_STATION", "none")) is False
     assert should_offer_manual_form_fallback({"ok": True, "data": {}}) is False
 

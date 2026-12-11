@@ -89,11 +89,11 @@ def make_tool_error(code: str, message: str, details: list[dict[str, Any]] | Non
 
 
 def should_offer_manual_form_fallback(tool_result: dict[str, Any]) -> bool:
-    """Return True when a tool result represents a service failure warranting MANUAL_FORM fallback."""
+    """Offer the manual form when a tool fails internally or is disallowed."""
     if tool_result.get("ok") is not False:
         return False
     error = tool_result.get("error")
-    return isinstance(error, dict) and error.get("code") == "INTERNAL_ERROR"
+    return isinstance(error, dict) and error.get("code") in ("INTERNAL_ERROR", "TOOL_NOT_ALLOWED")
 
 
 def build_fallback_error_response(

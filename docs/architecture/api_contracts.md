@@ -514,7 +514,7 @@ Ví dụ lỗi thiếu ngữ cảnh vị trí và nhóm pin:
 | `DRAFT_NOT_FOUND` | Không tìm thấy bản nháp hoặc bản nháp thuộc người dùng khác (AE-14) | Báo không tìm thấy bản nháp hợp lệ, mời tạo lại bản nháp mới | `null` |
 | `DRAFT_STALE` | Bản nháp đã hết hạn hoặc lệch nội dung xác nhận (AE-17) | Yêu cầu tạo bản nháp mới và xác nhận lại | `null` |
 | `DRAFT_ALREADY_USED` | Bản nháp đã được xác nhận thành đơn trước đó | Thông báo bản nháp đã dùng; mời kiểm tra danh sách đơn hiện có | `null` |
-| `TOOL_NOT_ALLOWED` | Tên tool không có trong allowlist của `tool_schemas.json` v2.0 | Chỉ dùng các tool được cung cấp | `null` |
+| `TOOL_NOT_ALLOWED` | Tên tool không có trong allowlist của `tool_schemas.json` v2.0 | Chặn tool và gợi ý dùng biểu mẫu thủ công khi lượt chat chưa tạo bản nháp hợp lệ | `"MANUAL_FORM"` |
 | `INTERNAL_ERROR` | Lỗi backend/CSDL hoặc ngoại lệ bất ngờ khi thực thi tool | Báo lỗi trung thực, **không** biến thành kết quả rỗng hoặc đặt thành công, gợi ý dùng form thủ công | `"MANUAL_FORM"` |
 
 - Danh sách 13 mã `ToolError.code` ở trên đồng bộ 1-1 với [tool_schemas.json](./tool_schemas.json) v2.0 (WBS `3.2.1`).

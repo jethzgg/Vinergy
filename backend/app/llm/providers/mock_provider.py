@@ -35,6 +35,11 @@ _DETAIL_PATTERNS = [
 
 _STATION_ID_PATTERN = re.compile(r"(ST-\d+)", re.IGNORECASE)
 
+_INCLUDE_INACTIVE_STATIONS = re.compile(
+    r"^[ \t]*(?:hiển thị|liệt kê|tìm)(?: giúp tôi)? cả(?: các)? trạm (?:đang )?(?:đóng cửa|bảo trì)\b",
+    re.IGNORECASE | re.MULTILINE,
+)
+
 _SERVICE_KEYWORDS = {
     "đổi pin": "SWAPPING",
     "swap": "SWAPPING",
@@ -114,6 +119,8 @@ class MockLLMProvider(BaseLLMProvider):
                 if service_type is None:
                     return LLMResponse(text="Bạn muốn tìm trạm sạc hay trạm đổi pin?", finish_reason="STOP")
                 args = {"service_type": service_type}
+                if _INCLUDE_INACTIVE_STATIONS.search(user_msg):
+                    args["only_open"] = False
                 if turn.radius_km is not None:
                     args["radius_km"] = turn.radius_km
                 return LLMResponse(

@@ -680,7 +680,8 @@ def test_3_3_2_dlg_27_to_30_provider_and_tool_failures(integrated_app, url, monk
     assert ok_res.json()["fallback"] == "MANUAL_FORM"
     chat_router.rate_limiter.reset()
 
-    # DLG-30: Provider attempts confirm_reservation -> TOOL_NOT_ALLOWED, zero reservations created
+    # DLG-30: Reject a disallowed tool and offer the manual form without changing business state.
+    before = totals(url), scalar(url, "SELECT count(*) FROM reservation_draft")
     disallowed_provider = Mock()
     disallowed_provider.send_message.side_effect = [
         LLMResponse(tool_calls=[ToolCall("confirm_reservation", {"station_id": "ST-01"})]),
@@ -689,21 +690,14 @@ def test_3_3_2_dlg_27_to_30_provider_and_tool_failures(integrated_app, url, monk
     monkeypatch.setattr(chat_router, "_create_provider", lambda: disallowed_provider)
     r30 = _chat(integrated_app, sess, DIALOGUES["DLG-30"]["turns"][0]["user_utterance"], location=loc_01, family_code="FAM_A")
     assert r30.status_code == 200
-    assert r30.json()["tool_results"][0]["error"]["code"] == "TOOL_NOT_ALLOWED"
-    assert scalar(url, "SELECT count(*) FROM reservation") == 0
+    body = r30.json()
+    assert body["tool_results"][0]["error"]["code"] == "TOOL_NOT_ALLOWED"
+    assert body["fallback"] == "MANUAL_FORM"
+    assert (totals(url), scalar(url, "SELECT count(*) FROM reservation_draft")) == before
 
 
-# ---------------------------------------------------------------------------
-# 4. Defect-exposing regression checks on main (xfail until fixed in 3.3.3)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="DEF-02: MockLLMProvider ignores 'đang đóng cửa hoặc bảo trì' and never passes only_open=False (DLG-04).",
-)
 def test_3_3_2_dlg_04_closed_and_maintenance_utterance_sets_only_open_false(integrated_app, url):
-    """DLG-04: 'Hiển thị cả trạm đang đóng cửa hoặc bảo trì đổi pin FAM_A giúp tôi.' must include ST-09 & ST-13."""
+    """DLG-04: explicitly including inactive stations preserves their booking ineligibility."""
     sess = login(url, "USER-A")
     case = DIALOGUES["DLG-04"]
     res = _chat(
@@ -714,19 +708,52 @@ def test_3_3_2_dlg_04_closed_and_maintenance_utterance_sets_only_open_false(inte
         family_code=case["context"]["family_code"],
     )
     assert res.status_code == 200
-    stations = res.json()["tool_results"][0]["data"]["stations"]
-    ids = {s["station_id"] for s in stations}
-    assert {"ST-09", "ST-13"} <= ids
+    body = res.json()
+    assert body["fallback"] is None
+    assert body["tool_results"][0]["tool"] == "search_stations"
+    data = body["tool_results"][0]["data"]
+    assert data["query"]["only_open"] is False
+    stations = {station["station_id"]: station for station in data["stations"]}
+    for station_id, status, reason in (
+        ("ST-09", "CLOSED", "STATION_CLOSED"),
+        ("ST-13", "MAINTENANCE", "STATION_MAINTENANCE"),
+    ):
+        assert stations[station_id]["opening_status"] == status
+        assert stations[station_id]["booking_eligible"] is False
+        assert stations[station_id]["ineligibility_reason"] == reason
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="DEF-03: _grounded_chat_reply on FAMILY_REQUIRED does not explain that vehicle brands (VinFast/Dat Bike) do not map to FAM_A/FAM_B (DLG-14).",
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Tìm trạm đổi pin FAM_A gần tôi.",
+        "Tìm trạm đổi pin FAM_A. Không hiển thị cả trạm đang đóng cửa hoặc bảo trì.",
+    ],
 )
+def test_3_3_2_dlg_04_open_only_search_still_excludes_inactive_stations(
+    integrated_app, url, message: str
+) -> None:
+    sess = login(url, "USER-A")
+    context = DIALOGUES["DLG-04"]["context"]
+    res = _chat(
+        integrated_app,
+        sess,
+        message,
+        location=context["location"],
+        family_code=context["family_code"],
+    )
+    assert res.status_code == 200
+    data = res.json()["tool_results"][0]["data"]
+    assert data["query"]["only_open"] is True
+    assert data["stations"]
+    assert all(station["opening_status"] == "OPEN" for station in data["stations"])
+
+
 def test_3_3_2_dlg_14_vehicle_brand_mentions_simulated_family_rule(integrated_app, url):
-    """DLG-14: Real vehicle brand names must trigger explicit explanation that FAM_A/FAM_B are simulated."""
+    """DLG-14: Asking by vehicle brand never selects a simulated battery family."""
     sess = login(url, "USER-A")
     case = DIALOGUES["DLG-14"]
+    before = totals(url), scalar(url, "SELECT count(*) FROM reservation_draft")
     for turn in case["turns"]:
         res = _chat(
             integrated_app,
@@ -736,5 +763,14 @@ def test_3_3_2_dlg_14_vehicle_brand_mentions_simulated_family_rule(integrated_ap
             family_code=case["context"]["family_code"],
         )
         assert res.status_code == 200
-        assert res.json()["tool_results"][0]["error"]["code"] == "FAMILY_REQUIRED"
-        assert "mô phỏng" in res.json()["reply"].lower() or "hãng" in res.json()["reply"].lower()
+        body = res.json()
+        assert body["fallback"] is None
+        (result,) = body["tool_results"]
+        assert result["ok"] is False
+        assert result["error"]["code"] == "FAMILY_REQUIRED"
+        reply = body["reply"].lower()
+        assert "fam_a hoặc fam_b" in reply
+        assert "nhóm pin mô phỏng" in reply
+        assert "độc lập với hãng xe thực tế" in reply
+
+    assert (totals(url), scalar(url, "SELECT count(*) FROM reservation_draft")) == before
