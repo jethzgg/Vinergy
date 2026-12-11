@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "playwright test",
+    "test:pwa": "playwright test --config=playwright.pwa.config.js",
     "test:fullstack": "playwright test --config=playwright.fullstack.config.js"
   },
   "dependencies": {
