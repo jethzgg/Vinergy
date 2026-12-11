@@ -505,13 +505,13 @@ export default function StationFinder({
         api={reservationApi} pendingByUser={pendingChatAttempts}
         onOrderCreated={() => { if (query) runSearch(form) }} />}
 
-      {ordersOpen && (sessionUser && !sessionBusy ? (
+      {ordersOpen && (online && sessionUser && !sessionBusy ? (
         <OrderManagement key={sessionUser} api={reservationApi} selectedId={orderId} onSelect={viewOrder}
           onUnauthorized={handleUnauthorized} onRefreshSession={handleRefreshSession} />
       ) : (
         <main className="mx-auto w-full max-w-xl p-5">
           <h2 className="text-lg font-semibold">Đơn của tôi</h2>
-          {sessionBusy ? <p role="status">Đang kiểm tra phiên demo…</p> : <>
+          {!online ? <p role="status">Kết nối mạng để cập nhật trạng thái đơn.</p> : sessionBusy ? <p role="status">Đang kiểm tra phiên demo…</p> : <>
             <p role="alert" className="my-3">{sessionError || 'Hãy chọn người dùng ở mục Phiên demo để xem đơn.'}</p>
             <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={handleRefreshSession}>Làm mới phiên</button>
           </>}

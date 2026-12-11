@@ -110,3 +110,7 @@ Playwright starts FastAPI on port 8013 and Vite on 5183 using an isolated seeded
 Run `python -m pytest -q` from `backend/` for the service suite and `npm run check:oracle` from `prototypes/station-search/` for the prototype oracle. PostgreSQL tests require a separately provisioned, disposable `TEST_DATABASE_URL` as described in the backend test module.
 
 Run `npm test -- orders.spec.js` in `frontend/` for the order screen and `npm test -- reservation.spec.js` for navigation after confirmation. The full `npm test` runs both together with station discovery checks.
+
+## Installed PWA verification
+
+Run `npm run test:pwa` to build and exercise the production shell offline. Use the [platform checklist and evidence template](../docs/plans/PWA-acceptance.md) for installation, reconnection and release updates on devices.
