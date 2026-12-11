@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import demo_session, errors
 from app.core.config import get_settings
 from app.demo_session_router import router as demo_session_router
+from app.llm.chat_router import router as chat_router
 from app.llm.spike_router import router as spike_router
 from app.reservations.config import ReservationSettings
 from app.reservations.router import router as reservations_router
@@ -96,6 +97,7 @@ app.include_router(stations_router)
 app.include_router(demo_session_router)
 app.include_router(reservations_router)
 app.include_router(spike_router)
+app.include_router(chat_router)
 
 allowed_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 app.add_middleware(

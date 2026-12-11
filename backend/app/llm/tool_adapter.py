@@ -342,8 +342,8 @@ def execute_tool(
         into INTERNAL_ERROR with the MANUAL_FORM fallback.
     """
     if load_tool_schemas().get_tool(tool_name) is None:
-        logger.warning("Tool not in allowlist: %s", tool_name)
-        return make_tool_error("TOOL_NOT_ALLOWED", f"Công cụ '{tool_name}' không nằm trong danh sách cho phép.")
+        logger.warning("Tool not in allowlist")
+        return make_tool_error("TOOL_NOT_ALLOWED", "Công cụ này không nằm trong danh sách cho phép.")
     if not isinstance(tool_args, dict):
         return _invalid_input([_detail("parameters", "INVALID_FORMAT", "Tham số công cụ phải là một đối tượng JSON.")])
 

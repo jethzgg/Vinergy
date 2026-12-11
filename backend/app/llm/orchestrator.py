@@ -18,9 +18,12 @@ import copy
 import logging
 import time
 from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from app.core.config import get_settings
+from app.llm.draft_intent import DraftIntent, read_draft_intent
 from app.llm.errors import (
     FALLBACK_MANUAL_FORM,
     SAFE_FALLBACK_MESSAGES,
@@ -59,16 +62,83 @@ Bạn là trợ lý ảo của Vinergy, một hệ thống demo tìm kiếm tr�
 """
 
 
-def _build_system_prompt(context: dict[str, Any]) -> str:
+@lru_cache(maxsize=1)
+def _versioned_prompt() -> str:
+    path = Path(__file__).resolve().parents[3] / "docs" / "prompts" / "system_prompt_v1.md"
+    text = path.read_text(encoding="utf-8")
+    _, begin, fenced = text.partition("\n```prompt\n")
+    template, end, _ = fenced.partition("\n```")
+    if not begin or not end or not template:
+        raise ValueError("Missing versioned chat prompt block")
+    return template
+
+
+def _build_system_prompt(context: dict[str, Any], versioned: bool) -> str:
     """Build the system prompt with context metadata (no raw coordinates)."""
     location = context.get("location")
     location_status = "Đã có (ứng dụng cung cấp)" if location else "Chưa có — cần hỏi người dùng"
     family_code = context.get("family_code")
     family_code_status = family_code if family_code else "Chưa chọn — cần hỏi người dùng"
-    return _SYSTEM_PROMPT_TEMPLATE.format(
+    template = _versioned_prompt() if versioned else _SYSTEM_PROMPT_TEMPLATE
+    return template.format(
         location_status=location_status,
         family_code_status=family_code_status,
+        active_draft_status=(
+            "Có bản nháp thuộc phiên hiện tại"
+            if context.get("active_draft")
+            else "Chưa có bản nháp được cung cấp"
+        ),
     )
+
+
+def _grounded_chat_reply(
+    results: list[dict[str, Any]],
+    context: dict[str, Any],
+    draft_intent: DraftIntent | None,
+    language: ReplyLanguage,
+) -> str:
+    if results:
+        last = results[-1]
+        if not last["ok"]:
+            error = last["error"]
+            if error["code"] in {"LOCATION_REQUIRED", "FAMILY_REQUIRED"}:
+                fields = {detail["field"] for detail in error["details"]}
+                return _missing_context_reply("location" in fields, "family_code" in fields, language)
+            return (
+                "I could not complete that step. Please check the details or use the manual form."
+                if language == "en"
+                else error["message"]
+            )
+        if last["tool"] == "search_stations":
+            total = last["data"]["total"]
+            if language == "en":
+                return f"Matching stations in the simulated data: {total}." if total else "No matching stations were found."
+            return f"Tìm thấy {total} trạm trong dữ liệu mô phỏng." if total else "Không tìm thấy trạm phù hợp."
+        return (
+            "Here are the station details from the simulated data."
+            if language == "en"
+            else "Đây là thông tin trạm từ dữ liệu mô phỏng."
+        )
+    if draft_intent and draft_intent.clarification:
+        return draft_intent.clarification
+    if not context.get("location") or not context.get("family_code"):
+        return _missing_context_reply(not context.get("location"), not context.get("family_code"), language)
+    return (
+        "Would you like to find a charging or swapping station, or prepare a draft for one battery?"
+        if language == "en"
+        else "Bạn muốn tìm trạm sạc, trạm đổi pin hay chuẩn bị bản nháp đặt 1 pin?"
+    )
+
+
+def _missing_context_reply(location_missing: bool, family_missing: bool, language: ReplyLanguage) -> str:
+    missing = []
+    if location_missing:
+        missing.append("your app location" if language == "en" else "vị trí trên ứng dụng")
+    if family_missing:
+        missing.append("battery family FAM_A or FAM_B" if language == "en" else "nhóm pin FAM_A hoặc FAM_B")
+    if language == "en":
+        return "Please provide " + " and ".join(missing) + "."
+    return "Vui lòng cung cấp " + " và ".join(missing) + "."
 
 
 # What the provider may see of a successful tool result (AD-05, NFR-04). An allowlist, so a new
@@ -201,8 +271,11 @@ class OrchestratorResult:
 class LLMOrchestrator:
     """Manages the LLM ↔ tool calling loop."""
 
-    def __init__(self, provider: BaseLLMProvider, services: ToolServices | None = None) -> None:
+    def __init__(
+        self, provider: BaseLLMProvider, services: ToolServices | None = None, *, use_versioned_prompt: bool = False
+    ) -> None:
         self._provider = provider
+        self._use_versioned_prompt = use_versioned_prompt
         self._services = services  # same Station/Reservation services as REST (3.1.4)
         self._settings = get_settings()
         self._schemas = load_tool_schemas()
@@ -241,7 +314,8 @@ class LLMOrchestrator:
             metrics.total_ms = (time.perf_counter() - total_start) * 1000
             return OrchestratorResult(reply=turn.clarification, tool_results=[], fallback=None, metrics=metrics)
         context = {**context, "family_code": turn.family_code}
-        system_prompt = _build_system_prompt(context)
+        draft_intent = read_draft_intent(message, turn.language) if self._use_versioned_prompt else None
+        system_prompt = _build_system_prompt(context, self._use_versioned_prompt)
         tools = self._get_tool_declarations()
         max_rounds = self._settings.llm_max_tool_rounds
         max_tool_calls = self._settings.llm_max_tool_calls_per_turn
@@ -275,7 +349,7 @@ class LLMOrchestrator:
                     metrics=metrics,
                     retry_after=exc.retry_after,
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - sanitize provider errors.
                 logger.error("LLM provider error (round %d): %s", round_num, type(exc).__name__)
                 metrics.llm_durations_ms.append((time.perf_counter() - llm_start) * 1000)
                 metrics.total_ms = (time.perf_counter() - total_start) * 1000
@@ -295,7 +369,7 @@ class LLMOrchestrator:
 
             # --- Handle ERROR or TIMEOUT finish ---
             if response.finish_reason in ("ERROR", "TIMEOUT"):
-                logger.warning("LLM returned %s: %s", response.finish_reason, response.raw)
+                logger.warning("LLM returned %s", response.finish_reason)
                 metrics.total_ms = (time.perf_counter() - total_start) * 1000
                 upstream_error = "UPSTREAM_TIMEOUT" if response.finish_reason == "TIMEOUT" else "UPSTREAM_UNAVAILABLE"
                 msg = SAFE_FALLBACK_MESSAGES[upstream_error]
@@ -312,7 +386,11 @@ class LLMOrchestrator:
             if not response.tool_calls:
                 text = (response.text or "").strip()
                 if text:
-                    final_reply = text
+                    final_reply = (
+                        _grounded_chat_reply(all_tool_results, context, draft_intent, turn.language)
+                        if self._use_versioned_prompt
+                        else text
+                    )
                 else:
                     logger.warning("LLM returned empty text without tool calls")
                     final_reply = SAFE_FALLBACK_MESSAGES["EMPTY_REPLY"]
@@ -348,11 +426,23 @@ class LLMOrchestrator:
                     break
 
                 total_tool_calls += 1
+                safe_name = tc.name if isinstance(tc.name, str) and self._schemas.get_tool(tc.name) else "unknown_tool"
                 tool_start = time.perf_counter()
                 try:
-                    tool_result = execute_tool(tc.name, tc.args, context, services=self._services, limits=limits)
-                except Exception as exc:
-                    logger.error("Unexpected tool exception (%s): %s", tc.name, type(exc).__name__)
+                    if (
+                        self._use_versioned_prompt
+                        and tc.name == "prepare_reservation_draft"
+                        and isinstance(tc.args, dict)
+                        and (draft_intent is None or not draft_intent.allows(tc.args))
+                    ):
+                        clarification = draft_intent.clarification if draft_intent else None
+                        tool_result = make_tool_error(
+                            "INVALID_INPUT", clarification or "Hãy chọn mã trạm hoặc yêu cầu trạm gần nhất."
+                        )
+                    else:
+                        tool_result = execute_tool(tc.name, tc.args, context, services=self._services, limits=limits)
+                except Exception as exc:  # noqa: BLE001 - sanitize service errors.
+                    logger.error("Unexpected tool exception (%s): %s", safe_name, type(exc).__name__)
                     tool_result = make_tool_error(
                         "INTERNAL_ERROR",
                         SAFE_FALLBACK_MESSAGES["TOOL_INTERNAL_ERROR"],
@@ -362,14 +452,14 @@ class LLMOrchestrator:
 
                 logger.info(
                     "Tool %s executed in %.2f ms — ok=%s",
-                    tc.name, tool_elapsed, tool_result.get("ok"),
+                    safe_name, tool_elapsed, tool_result.get("ok"),
                 )
 
                 if should_offer_manual_form_fallback(tool_result):
                     fallback = FALLBACK_MANUAL_FORM
 
                 # Record for the response
-                result_entry = {"tool": tc.name, **tool_result}
+                result_entry = {"tool": safe_name, **tool_result}
                 all_tool_results.append(result_entry)
 
                 # A draft row now exists: end the turn here with a server-built reply instead of

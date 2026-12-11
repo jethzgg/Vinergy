@@ -12,7 +12,9 @@ import logging
 import re
 from typing import Any
 
+from app.llm.draft_intent import read_draft_intent
 from app.llm.providers.base import BaseLLMProvider, LLMResponse, ToolCall
+from app.llm.turn_input import read_turn_input
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +81,20 @@ class MockLLMProvider(BaseLLMProvider):
         if last_tool_result is not None and messages[-1].get("role") == "tool":
             return self._synthesize_from_tool_result(last_tool_result)
 
+        turn = read_turn_input(user_msg, None)
+        draft_intent = read_draft_intent(user_msg, turn.language)
+        if draft_intent:
+            if draft_intent.clarification or turn.clarification:
+                return LLMResponse(text=draft_intent.clarification or turn.clarification, finish_reason="STOP")
+            args: dict[str, Any] = {"quantity": 1}
+            if draft_intent.station_id is not None:
+                args["station_id"] = draft_intent.station_id
+            else:
+                args["use_nearest"] = True
+                if turn.radius_km is not None:
+                    args["radius_km"] = turn.radius_km
+            return LLMResponse(tool_calls=[ToolCall("prepare_reservation_draft", args)], finish_reason="TOOL_CALL")
+
         # Check for detail intent
         for pattern in _DETAIL_PATTERNS:
             match = pattern.search(user_msg)
@@ -94,9 +110,14 @@ class MockLLMProvider(BaseLLMProvider):
         # Check for search intent
         for pattern in _SEARCH_PATTERNS:
             if pattern.search(user_msg):
-                service_type = _extract_service_type(user_msg) or "SWAPPING"
+                service_type = _extract_service_type(user_msg.splitlines()[-1]) or _extract_service_type(user_msg)
+                if service_type is None:
+                    return LLMResponse(text="Bạn muốn tìm trạm sạc hay trạm đổi pin?", finish_reason="STOP")
+                args = {"service_type": service_type}
+                if turn.radius_km is not None:
+                    args["radius_km"] = turn.radius_km
                 return LLMResponse(
-                    tool_calls=[ToolCall(name="search_stations", args={"service_type": service_type})],
+                    tool_calls=[ToolCall(name="search_stations", args=args)],
                     finish_reason="TOOL_CALL",
                 )
 
