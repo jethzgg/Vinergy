@@ -100,7 +100,7 @@ flowchart LR
 | **Expiry Worker** | Chạy định kỳ, chuyển đơn `ACTIVE` quá hạn sang `EXPIRED` bằng cùng thao tác có điều kiện với Reservation Service. Phục hồi phi trạng thái bằng cách quét lại toàn bộ đơn quá hạn khi khởi động và ở mỗi chu kỳ. Chu kỳ và độ trễ tối đa chốt ở 2.1.3. | 2 | M6 |
 | **Clock** | Nguồn thời gian duy nhất (`now()` theo UTC), dùng cho `Session`, `Reservation Service` và rate limiter. Test dùng đồng hồ giả lập để kiểm tra mốc hết hạn (AE-16). | 1 | M4 |
 | **Repository & PostgreSQL** | Lưu trạm, tồn kho theo nhóm, phiên, bản nháp, đơn, khóa idempotency. Toàn bộ thao tác giữ/hoàn pin thực hiện trong transaction (AD-09). | 1 (trạm, phiên), 2 (đặt pin) | M4 |
-| **Seed/Reset CLI** | Nạp [seed_stations_v0.json](../../data/seed_stations_v0.json) vào DB. Từ chối chạy khi `APP_ENV` không phải `development` hoặc `test`, hoặc khi thiếu cờ xác nhận `--confirm-reset`. Không có endpoint HTTP tương ứng (FR-13, AE-22). | 1 (seed), 3 (reset có bảo vệ) | M4, M1 |
+| **Seed/Reset CLI** | Nạp [seed_stations_v0.json](../../data/seed_stations_v0.json) vào DB. Từ chối chạy khi `APP_ENV` không phải `development` hoặc `test`, hoặc khi thiếu xác nhận `--confirm-reset TEN_DB` cho thao tác reset. Không có endpoint HTTP tương ứng (FR-13, AE-22). | 1 (seed), 3 (reset có bảo vệ) | M4, M1 |
 | **Spike harness** | Chạy kịch bản gọi tool có kiểm soát cho 1.3.2 và ghi lại bằng chứng. Không phải chatbot hoàn chỉnh (FR-05). | 1 | M6 |
 
 ---

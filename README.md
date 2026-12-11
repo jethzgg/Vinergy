@@ -14,7 +14,8 @@ An academic web demo for finding charging/swapping stations and reserving one co
 | [Reservation design](docs/design/Reservation_Design.md) / [evidence](docs/design/Reservation_Design_Evidence.md) | Task 2.1.3 draft v2.2: session, draft, reservation and idempotency states; sequence diagrams; ERD v2 (no schema change); atomic confirm/cancel/expiry SQL; `python db/check_reservation_tx.py` verifies them on a `*_test` PostgreSQL database. Booking API contract in [api_contracts.md §6](docs/architecture/api_contracts.md) |
 | [Create-reservation API evidence](docs/design/Reservation_Create_API_Evidence.md) | Task 2.2.1: `POST /reservation-drafts`, `GET /reservation-drafts/{id}`, `POST /reservations` with atomic stock hold on PostgreSQL; validation, retry and last-battery concurrency tests |
 | [Migrations](db/migrations/) / [seed](db/seed.sql) SQL | Numbered PostgreSQL schema migrations (`001_initial_schema.sql`, then `002_reservation_stock.sql`) and insert-only seed generated from the station fixture |
-| [Reset](db/reset.sql) / [validation](db/validate_seed.sql) SQL, [check script](db/check_seed.py) | Repeatable reset for isolated dev/test databases (no environment guard yet), 38 seed checks, and `python db/check_seed.py` to verify both on a throwaway SQLite database |
+| [Demo database CLI](scripts/demo_database.py) / [runbook](docs/plans/3.2.3-demo-runbook.md) | Guarded seed and reset for an isolated PostgreSQL demo database, with 38 checks in the same transaction |
+| [Seed check](db/check_seed.py) | SQL smoke check on throwaway in-memory SQLite |
 
 Task 1.1.1 (2–4 Nov 2026) produces these draft inputs for architecture, UI, data and test planning. Review/approval and implementation evidence must be recorded later. The [master plan](../Vinergy_Project_Plan.xlsx) and [detailed plan](../Vinergy_Detail_Plan.xlsx) own scheduling and Story Points; this package does not alter them or introduce work-hour assumptions.
 
@@ -70,7 +71,7 @@ The requirements are written in English; Vietnamese sample utterances represent 
 
 ## Reservation lifecycle and expiry
 
-Reservation creation, cancellation and owner-scoped order reads require a seeded PostgreSQL database configured through `DATABASE_URL` and a private `SESSION_SECRET`. Apply the PostgreSQL migrations in order and seed the isolated demo database before starting the API. The server starts an expiry worker when PostgreSQL is configured. It sweeps immediately and then periodically; expired holds are also reconciled on reads, cancellation and confirmation replay. `EXPIRY_WORKER_ENABLED=false` disables the scheduled worker without disabling request-time reconciliation. See `.env.example` for configuration.
+Reservation creation, cancellation and owner-scoped order reads require a seeded PostgreSQL database configured through `DATABASE_URL` and a private `SESSION_SECRET`. For a local demonstration, prepare the PostgreSQL database with the [demo runbook](docs/plans/3.2.3-demo-runbook.md) before starting the API. The server starts an expiry worker when PostgreSQL is configured. It sweeps immediately and then periodically; expired holds are also reconciled on reads, cancellation and confirmation replay. `EXPIRY_WORKER_ENABLED=false` disables the scheduled worker without disabling request-time reconciliation. See `.env.example` for configuration.
 
 The 30-second sweep interval and 60-second release-delay target are draft demo proposals, not guaranteed maximums: downtime, lock contention or database failures can delay release. The worker retries after errors and rechecks overdue holds on restart. Cancellation and expiry operate on simulated reservations only.
 
