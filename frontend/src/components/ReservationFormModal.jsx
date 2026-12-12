@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { FAMILIES } from '../lib/searchOptions.js'
+import { confirmedOrder } from '../lib/chatApi.js'
 import { isDefinitiveConfirmationRejection, makeIdempotencyKey } from '../lib/reservationsApi.js'
 import { formatCountdown, useDialogFocusTrap } from '../lib/useDialogFocusTrap.js'
 import ReservationErrorAlert from './ReservationErrorAlert.jsx'
@@ -35,8 +36,17 @@ function buildConfirmPayload(draft) {
   }
 }
 
+function wasRejected(response, isRetry) {
+  const code = response.body.error?.code
+  return isDefinitiveConfirmationRejection(response) || (!isRetry && (
+    (response.status === 401 && ['SESSION_REQUIRED', 'SESSION_EXPIRED'].includes(code)) ||
+    (response.status === 403 && code === 'CSRF_INVALID')
+  ))
+}
+
 export default function ReservationFormModal({
   request,
+  pendingByUser,
   online,
   connectionRevision,
   sessionUser,
@@ -50,23 +60,29 @@ export default function ReservationFormModal({
   onClose,
 }) {
   const [phase, setPhase] = useState('creating')
-  const [draft, setDraft] = useState(null)
+  const [draftState, setDraft] = useState(null)
   const [idempotencyKey, setIdempotencyKey] = useState('')
-  // §6.12 #2: Frozen { payload, idempotencyKey } from first submit, reused verbatim on retry.
-  const [pendingConfirm, setPendingConfirm] = useState(null)
   const [error, setError] = useState(null)
   const [retryAfter, setRetryAfter] = useState(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [draftAttempt, setDraftAttempt] = useState(() => ({ connectionRevision }))
   const staleDraft = draftAttempt.connectionRevision !== connectionRevision
   const stockCurrent = online && !staleDraft
-  const needsReconciliation = pendingConfirm?.needsReconciliation === true
-  const confirmationOwner = needsReconciliation ? pendingConfirm.user : null
+  const draftUser = sessionBusy && !sessionUser ? undefined : sessionUser
+  const draft = draftState?.user === draftUser ? draftState?.value : null
+  const pendingConfirm = pendingByUser.get(sessionUser)
+  const needsReconciliation = Boolean(pendingConfirm)
+  const submitting = phase === 'submitting'
 
+  const confirmationRequest = useRef(null)
+  const activeUser = useRef(sessionUser)
+  activeUser.current = sessionUser
   const panelRef = useRef(null)
   const closeRef = useRef(null)
   const titleId = useId()
   const descId = useId()
+
+  useEffect(() => () => confirmationRequest.current?.abort(), [])
 
   useEffect(() => {
     if (!draft) return undefined
@@ -77,12 +93,11 @@ export default function ReservationFormModal({
 
   // Create draft (holds NO stock — BR-06 / AE-09). Never calls POST /reservations automatically.
   useEffect(() => {
-    if (!request || !navigator.onLine) return
+    if (!request || !navigator.onLine || draftUser === undefined || pendingByUser.get(draftUser)) return
     let alive = true
     const controller = new AbortController()
     setPhase('creating')
     setDraft(null)
-    setPendingConfirm(null)
     setError(null)
     setRetryAfter(null)
 
@@ -99,7 +114,7 @@ export default function ReservationFormModal({
           setPhase('draftError')
           return
         }
-        setDraft(res.body.draft)
+        setDraft({ user: draftUser, value: res.body.draft })
         setIdempotencyKey(makeIdempotencyKey())
         setPhase('ready')
       })
@@ -113,10 +128,15 @@ export default function ReservationFormModal({
       alive = false
       controller.abort()
     }
-  }, [request, draftAttempt, reservationApi])
+  }, [request, draftAttempt, draftUser, pendingByUser, reservationApi])
 
   // Focus trap & Escape handling (mount-only effect; Escape locked while submitting).
-  useDialogFocusTrap(panelRef, closeRef, onClose, phase !== 'submitting')
+  useDialogFocusTrap(panelRef, closeRef, onClose, !submitting)
+
+  useEffect(() => {
+    if (submitting) panelRef.current?.focus()
+    else if (needsReconciliation || document.activeElement === panelRef.current) closeRef.current?.focus()
+  }, [needsReconciliation, submitting])
 
   const refreshDraft = useCallback(() => {
     if (!navigator.onLine || needsReconciliation) return
@@ -125,51 +145,47 @@ export default function ReservationFormModal({
     setDraftAttempt({ connectionRevision })
   }, [connectionRevision, needsReconciliation])
 
-  const submitConfirmation = useCallback(
-    async ({ isRetry = false } = {}) => {
-      if (!navigator.onLine || !online || sessionBusy || !draft) return
-      if (!isRetry && (!stockCurrent || needsReconciliation)) return
-      if (isRetry && (!pendingConfirm || (confirmationOwner && confirmationOwner !== sessionUser))) return
-      setPhase('submitting')
-      setError(null)
-      setRetryAfter(null)
+  async function submitConfirmation(isRetry = false) {
+    if (!navigator.onLine || !online || sessionBusy || !sessionUser || confirmationRequest.current) return
+    const saved = pendingByUser.get(sessionUser)
+    if (isRetry ? !saved : saved || !stockCurrent || !draft) return
+    const submission = saved ?? { payload: Object.freeze(buildConfirmPayload(draft)), key: idempotencyKey }
+    pendingByUser.set(sessionUser, submission)
 
-      const submission = isRetry ? pendingConfirm : { payload: buildConfirmPayload(draft), idempotencyKey, user: sessionUser }
-      setPendingConfirm(submission)
+    const controller = new AbortController()
+    confirmationRequest.current = controller
+    setPhase('submitting')
+    setError(null)
+    setRetryAfter(null)
 
-      try {
-        const res = await reservationApi.confirmReservation(
-          submission.payload,
-          submission.idempotencyKey,
-        )
-        if (!res.ok) {
-          // A proxy or session error during a replay cannot settle an earlier write.
-          const unresolved = res.status >= 500 || res.body.error?.code === 'REQUEST_IN_PROGRESS' ||
-            (isRetry && !isDefinitiveConfirmationRejection(res))
-          setPendingConfirm({ ...submission, needsReconciliation: unresolved })
-          setError(res.body.error)
-          setRetryAfter(res.headers?.retryAfter ?? null)
-          setPhase('ready')
-          return
-        }
-        onOrderCreated({
-          reservation: res.body.reservation,
-          idempotentReplayed: Boolean(res.headers?.idempotentReplayed),
-          locationHeader: res.headers?.location ?? null,
-        })
-      } catch (err) {
-        setPendingConfirm({ ...submission, needsReconciliation: isRetry || err.isNetworkUnknown === true })
-        setError({
-          code: err.isNetworkUnknown ? 'UNKNOWN_OUTCOME' : 'INTERNAL_ERROR',
-          message: err.message,
-          details: [],
-        })
-        setPhase('ready')
+    try {
+      const res = await reservationApi.confirmReservation(submission.payload, submission.key, { signal: controller.signal })
+      if (controller.signal.aborted) return
+      if (!res.ok) {
+        const rejected = wasRejected(res, isRetry)
+        if (rejected) pendingByUser.delete(sessionUser)
+        if (activeUser.current !== sessionUser) return
+        setError(res.body.error)
+        setRetryAfter(res.headers?.retryAfter ?? null)
+        setPhase(rejected && !draft ? 'draftError' : 'ready')
+        return
       }
-    },
-    [confirmationOwner, draft, idempotencyKey, needsReconciliation, onOrderCreated, online, pendingConfirm,
-      reservationApi, sessionBusy, sessionUser, stockCurrent],
-  )
+      const reservation = confirmedOrder(res, submission.payload)
+      pendingByUser.delete(sessionUser)
+      if (activeUser.current !== sessionUser) return
+      onOrderCreated({
+        reservation,
+        idempotentReplayed: Boolean(res.headers?.idempotentReplayed),
+        locationHeader: res.headers?.location ?? null,
+      })
+    } catch (err) {
+      if (controller.signal.aborted || activeUser.current !== sessionUser) return
+      setError({ code: 'UNKNOWN_OUTCOME', message: err.message })
+      setPhase('ready')
+    } finally {
+      confirmationRequest.current = null
+    }
+  }
 
   const handleSessionRestored = useCallback(() => {
     setError(needsReconciliation ? { code: 'UNKNOWN_OUTCOME', message: 'Phiên demo đã được làm mới. Hãy đối soát yêu cầu đã gửi.' } : null)
@@ -177,35 +193,46 @@ export default function ReservationFormModal({
 
   const handleSelectDemoUser = useCallback(
     async (user) => {
-      if (confirmationOwner && user !== confirmationOwner) return
+      if (needsReconciliation && user !== sessionUser) return
       const ok = await onSelectDemoUser(user)
       if (!ok) return
-      if (!needsReconciliation && (!draft || user !== sessionUser)) {
+      if (!needsReconciliation && !draft && user === sessionUser) {
         refreshDraft()
       } else {
         handleSessionRestored()
       }
     },
-    [confirmationOwner, draft, handleSessionRestored, needsReconciliation, onSelectDemoUser, refreshDraft, sessionUser],
+    [draft, handleSessionRestored, needsReconciliation, onSelectDemoUser, refreshDraft, sessionUser],
   )
 
   const handleRefreshSession = useCallback(async () => {
     const ok = await onRefreshSession()
-    if (ok && !draft) refreshDraft()
-    if (ok && draft) handleSessionRestored()
-  }, [draft, handleSessionRestored, onRefreshSession, refreshDraft])
+    if (ok && (needsReconciliation || draft)) handleSessionRestored()
+    else if (ok) refreshDraft()
+  }, [draft, handleSessionRestored, needsReconciliation, onRefreshSession, refreshDraft])
 
   if (!request) return null
 
-  const submitting = phase === 'submitting'
   const countdown = draft ? formatCountdown(draft.expires_at, nowMs) : null
   const familyMeta = draft ? FAMILIES.find((f) => f.family_code === draft.family_code) : null
   const hasHoldMinutes =
     draft && typeof draft.hold_minutes === 'number' && Number.isFinite(draft.hold_minutes)
-  const confirmationNeedsOwner = confirmationOwner && sessionUser !== confirmationOwner
-  const confirmError = error && confirmationNeedsOwner
-    ? { code: 'SESSION_REQUIRED', message: `Chọn lại phiên demo ${confirmationOwner} để đối soát yêu cầu đã gửi.` }
-    : error
+  const busy = submitting || !online || sessionBusy
+  const confirmationAlert = (error || needsReconciliation) && (
+    <ReservationErrorAlert
+      error={error ?? { code: 'UNKNOWN_OUTCOME', message: 'Hãy đối soát yêu cầu đã gửi.' }}
+      retryAfter={retryAfter}
+      busy={busy}
+      needsReconciliation={needsReconciliation}
+      confirmationOwner={needsReconciliation ? sessionUser : null}
+      onRetrySameKey={() => submitConfirmation(true)}
+      onCreateFreshDraft={stockCurrent ? refreshDraft : undefined}
+      onFindNearest={onFindNearest}
+      onViewOrders={onViewOrders}
+      onSelectDemoUser={handleSelectDemoUser}
+      onRefreshSession={handleRefreshSession}
+    />
+  )
 
   return (
     <div
@@ -218,9 +245,13 @@ export default function ReservationFormModal({
       <div
         ref={panelRef}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
+        onKeyDown={event => {
+          if (submitting && event.key === 'Tab') event.preventDefault()
+        }}
         className="vg-rise max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-lg"
       >
         <div className="flex items-start justify-between gap-3">
@@ -255,7 +286,7 @@ export default function ReservationFormModal({
           </div>
         )}
 
-        {stockCurrent && phase === 'creating' && (
+        {stockCurrent && phase === 'creating' && !needsReconciliation && (
           <div className="mt-4 space-y-3" role="status" aria-live="polite" aria-busy="true">
             <p className="flex items-center gap-2 text-sm text-slate-600">
               <Loader2 aria-hidden="true" className="size-4 animate-spin text-swap-600" />
@@ -269,11 +300,13 @@ export default function ReservationFormModal({
           </div>
         )}
 
-        {stockCurrent && phase === 'draftError' && error && (
+        {stockCurrent && phase === 'draftError' && error && !needsReconciliation && (
           <div className="mt-4 space-y-4">
             <ReservationErrorAlert
               error={error}
               onFindNearest={onFindNearest}
+              onCreateFreshDraft={refreshDraft}
+              onViewOrders={onViewOrders}
               onSelectDemoUser={handleSelectDemoUser}
               onRefreshSession={handleRefreshSession}
               onRetry={refreshDraft}
@@ -290,7 +323,16 @@ export default function ReservationFormModal({
           </div>
         )}
 
-        {draft && (
+        {needsReconciliation && (
+          <div className="mt-3 space-y-3">
+            <p className="text-sm text-slate-700">
+              Yêu cầu đặt 1 pin {pendingConfirm.payload.family_code} tại trạm {pendingConfirm.payload.station_id}.
+            </p>
+            {submitting ? <p role="status" className="text-sm">Đang xác nhận…</p> : confirmationAlert}
+          </div>
+        )}
+
+        {draft && !needsReconciliation && (
           <div className="mt-3 space-y-3">
             {/* BR-06 / AE-09 notice */}
             <div className="flex items-start gap-2 rounded-md border border-charge-200 bg-charge-50 px-3 py-2 text-xs text-charge-700">
@@ -411,28 +453,13 @@ export default function ReservationFormModal({
                 <span className="truncate">
                   Idempotency-Key:{' '}
                   <span className="num font-medium text-slate-800">
-                    {pendingConfirm?.idempotencyKey ?? idempotencyKey}
+                    {idempotencyKey}
                   </span>
                 </span>
               </div>
             </div>
 
-            {confirmError && (
-              <ReservationErrorAlert
-                error={confirmError}
-                retryAfter={retryAfter}
-                busy={submitting || !online || sessionBusy}
-                needsReconciliation={needsReconciliation}
-                confirmationOwner={confirmationOwner}
-                onRetrySameKey={confirmationNeedsOwner ? undefined : () => submitConfirmation({ isRetry: true })}
-                onCreateFreshDraft={stockCurrent ? refreshDraft : undefined}
-                onFindNearest={onFindNearest}
-                onViewOrders={onViewOrders}
-                onSelectDemoUser={handleSelectDemoUser}
-                onRefreshSession={handleRefreshSession}
-                onRetry={stockCurrent ? () => submitConfirmation({ isRetry: false }) : undefined}
-              />
-            )}
+            {confirmationAlert}
 
             <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
@@ -445,8 +472,8 @@ export default function ReservationFormModal({
               </button>
               <button
                 type="button"
-                disabled={submitting || sessionBusy || needsReconciliation || !stockCurrent}
-                onClick={() => submitConfirmation({ isRetry: false })}
+                disabled={busy || !sessionUser || !stockCurrent}
+                onClick={() => submitConfirmation()}
                 className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-md bg-swap-600 px-4 py-2 text-sm font-semibold text-white hover:bg-swap-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (

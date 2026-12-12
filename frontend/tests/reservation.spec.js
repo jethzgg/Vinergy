@@ -351,6 +351,7 @@ test('AE-17 reports DRAFT_EXPIRED and AE-23f recovers from 401 SESSION_REQUIRED'
 
   await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
   await expect(dialog(page).getByRole('alert')).toContainText('Bản nháp đã quá hạn xác nhận')
+  await expect(dialog(page).getByRole('button', { name: 'Đóng biểu mẫu đặt pin' })).toBeFocused()
   await dialog(page).getByRole('button', { name: 'Tạo bản nháp mới' }).click()
   await expect(dialog(page).getByRole('alert')).toHaveCount(0)
   expect(draftCount).toBeGreaterThan(countBeforeRefresh)

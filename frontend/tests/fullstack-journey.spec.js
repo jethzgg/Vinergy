@@ -79,6 +79,26 @@ async function selectDemoUser(page, user) {
   await expect(select).toHaveValue(user)
 }
 
+async function loseFirstConfirmationResponse(page, replayGate) {
+  const attempts = []
+  let originalOrder
+  await page.route('**/api/v1/reservations', async route => {
+    const request = route.request()
+    if (request.method() !== 'POST') return route.continue()
+    attempts.push({ key: request.headers()['idempotency-key'], body: request.postDataJSON() })
+    if (attempts.length > 1) {
+      await replayGate
+      return route.continue()
+    }
+
+    const response = await route.fetch({ maxRedirects: 0, maxRetries: 0 })
+    expect(response.status()).toBe(201)
+    originalOrder = (await response.json()).reservation
+    await route.abort('failed')
+  })
+  return { attempts, getOriginalOrder: () => originalOrder }
+}
+
 test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)', () => {
   test.skip(!TEST_DB_URL, 'TEST_DATABASE_URL is required for full-stack PostgreSQL E2E tests')
 
@@ -180,6 +200,115 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
 
     await page.getByRole('link', { name: 'Tìm trạm' }).click()
     await expect(card(page, 'ST-01')).toContainText(/6\s*pin FAM_A/)
+  })
+
+  test('AE-21 reopens a pending form confirmation and replays it without booking a second battery', async ({ page }) => {
+    const { attempts, getOriginalOrder } = await loseFirstConfirmationResponse(page)
+    let draftRequests = 0
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().endsWith('/reservation-drafts')) draftRequests += 1
+    })
+    const openForm = async (station = 'ST-01') => {
+      await card(page, station).click()
+      await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (FAM_A)' }).click()
+    }
+    const closeForm = () => dialog(page).getByRole('button', { name: 'Đóng biểu mẫu đặt pin' }).click()
+    const reconcile = dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' })
+
+    await page.goto('/')
+    await selectDemoUser(page, 'USER-A')
+    expect(getStock()).toBe(6)
+    await openForm()
+    await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+    await expect(reconcile).toBeVisible()
+    expect(getStock()).toBe(5)
+    await closeForm()
+
+    const draftsBeforeReopen = draftRequests
+    await openForm()
+    await expect(reconcile).toBeEnabled()
+    await expect(dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' })).toHaveCount(0)
+    expect(draftRequests).toBe(draftsBeforeReopen)
+    expect(attempts).toHaveLength(1)
+    await closeForm()
+
+    await selectDemoUser(page, 'USER-B')
+    await expect(page.getByRole('button', { name: 'Tiếp tục đối soát đặt pin' })).toHaveCount(0)
+    await openForm()
+    await expect(dialog(page)).toContainText('Bản nháp chưa giữ tồn kho')
+    await expect(reconcile).toHaveCount(0)
+    await closeForm()
+
+    await selectDemoUser(page, 'USER-A')
+    await page.reload()
+    await openForm('ST-03')
+    await expect(reconcile).toBeEnabled()
+    expect(attempts).toHaveLength(1)
+    const replayed = page.waitForResponse(response =>
+      response.url().endsWith('/reservations') && response.request().method() === 'POST',
+    )
+    await reconcile.click()
+    const response = await replayed
+    expect(response.status()).toBe(200)
+    expect(response.headers()['idempotent-replayed']).toBe('true')
+    expect(attempts).toHaveLength(2)
+    expect(Boolean(attempts[0].key) && attempts[1].key === attempts[0].key).toBe(true)
+    expect(attempts[1].body).toEqual(attempts[0].body)
+    const originalOrder = getOriginalOrder()
+    await expect(dialog(page)).toContainText(originalOrder.reservation_id)
+    expect(dbExec('exec', 'SELECT reservation_id FROM reservation')).toEqual([[originalOrder.reservation_id]])
+    expect(getStock()).toBe(5)
+
+    await dialog(page).getByRole('button', { name: 'Đóng kết quả đơn đặt pin' }).click()
+    await openForm()
+    await expect(dialog(page)).toContainText('Bản nháp chưa giữ tồn kho')
+    await expect(reconcile).toHaveCount(0)
+    expect(attempts).toHaveLength(2)
+  })
+
+  test('AE-21 can reopen reconciliation after the original station has run out of batteries', async ({ page }) => {
+    dbExec(
+      'exec',
+      "UPDATE station_battery_stock SET available_batteries = 1 WHERE station_id = 'ST-01' AND family_code = 'FAM_A'",
+    )
+    let releaseReplay
+    const replayGate = new Promise(resolve => { releaseReplay = resolve })
+    const { attempts, getOriginalOrder } = await loseFirstConfirmationResponse(page, replayGate)
+
+    await page.goto('/')
+    await selectDemoUser(page, 'USER-A')
+    await card(page, 'ST-01').click()
+    await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (FAM_A)' }).click()
+    await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
+    const reconcile = dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' })
+    await expect(reconcile).toBeEnabled()
+    expect(getStock()).toBe(0)
+    await dialog(page).getByRole('button', { name: 'Kiểm tra Đơn của tôi' }).click()
+    await page.getByRole('link', { name: 'Tìm trạm' }).click()
+    await card(page, 'ST-01').click()
+    await expect(dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ })).toBeDisabled()
+    await page.keyboard.press('Escape')
+
+    const resume = page.getByRole('button', { name: 'Tiếp tục đối soát đặt pin' })
+    await resume.click({ timeout: 5000 })
+    await expect(reconcile).toBeEnabled()
+    await page.keyboard.press('Escape')
+    await expect(resume).toBeFocused()
+    await resume.press('Enter')
+    await expect(reconcile).toBeEnabled()
+    expect(attempts).toHaveLength(1)
+    try {
+      await reconcile.click()
+      await expect(dialog(page).getByRole('status')).toContainText('Đang xác nhận')
+      await page.keyboard.press('Tab')
+      await expect(dialog(page)).toBeFocused()
+    } finally {
+      releaseReplay()
+    }
+    const orderId = getOriginalOrder().reservation_id
+    await expect(dialog(page)).toContainText(orderId)
+    expect(dbExec('exec', 'SELECT reservation_id FROM reservation')).toEqual([[orderId]])
+    expect(getStock()).toBe(0)
   })
 
   test('Full-stack E2E: last-battery contention rejects UI confirm and offers nearest eligible ST-03', async ({
