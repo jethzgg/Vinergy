@@ -10,36 +10,6 @@ const timestamp = value => nonempty(value) && Number.isFinite(Date.parse(value))
 const coordinate = (value, max) => Number.isFinite(value) && Math.abs(value) <= max
 const coordinates = point => coordinate(point?.lat, 90) && coordinate(point?.lng, 180)
 
-// Keep just the original write in this tab across navigation, reauthentication and reload.
-// Recovery never restores an open draft or submits automatically.
-export function pendingConfirmations() {
-  const attempts = new Map()
-  const storageKey = user => 'vinergy.chat.pending.' + user
-  return {
-    get(user) {
-      if (!user || attempts.has(user)) return attempts.get(user)
-      try {
-        const saved = JSON.parse(sessionStorage.getItem(storageKey(user)))
-        const p = saved?.payload
-        if (!uuid.test(saved?.key) || !uuid.test(p?.draft_id) || !stationId.test(p.station_id ?? '') ||
-            !FAMILY_CODES.includes(p.family_code) || p.quantity !== 1 || Object.keys(p).length !== 4) return
-        const draft = { draft_id: p.draft_id, station: { station_id: p.station_id }, family_code: p.family_code, quantity: 1 }
-        attempts.set(user, { draft, payload: Object.freeze(p), key: saved.key })
-        return attempts.get(user)
-      } catch { return undefined }
-    },
-    set(user, attempt) {
-      attempts.set(user, attempt)
-      try { sessionStorage.setItem(storageKey(user), JSON.stringify({ payload: attempt.payload, key: attempt.key })) }
-      catch { /* In-memory recovery remains available when browser storage is disabled. */ }
-    },
-    delete(user) {
-      attempts.delete(user)
-      try { sessionStorage.removeItem(storageKey(user)) } catch { /* Browser storage unavailable. */ }
-    },
-  }
-}
-
 export function contextFromForm(form) {
   const valid = !validateSearchField('lat', form.lat.trim()) && !validateSearchField('lng', form.lng.trim())
   return {

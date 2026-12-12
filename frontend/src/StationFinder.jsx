@@ -8,7 +8,7 @@ import DemoSessionBar from './components/DemoSessionBar.jsx'
 import ReservationFormModal from './components/ReservationFormModal.jsx'
 import ReservationResultModal from './components/ReservationResultModal.jsx'
 import ChatPanel from './components/chat/ChatPanel.jsx'
-import { pendingConfirmations } from './lib/chatApi.js'
+import { pendingConfirmations } from './lib/pendingConfirmations.js'
 import { DEFAULT_FORM, FAMILIES, FAMILY_CODES, SAMPLE_ORIGINS } from './lib/searchOptions.js'
 import { validateSearchField } from './lib/formFields.js'
 import { PIN_COLORS } from './lib/pinColor.js'
@@ -99,7 +99,8 @@ export default function StationFinder({
   const [reservationRequest, setReservationRequest] = useState(null)
   const [createdOrder, setCreatedOrder] = useState(null)
   const [chatOpen, setChatOpen] = useState(false)
-  const [pendingChatAttempts] = useState(pendingConfirmations)
+  const [pendingChatAttempts] = useState(() => pendingConfirmations('chat'))
+  const [pendingFormAttempts] = useState(() => pendingConfirmations('form'))
 
   const latRef = useRef(null)
   const cardRefs = useRef(new Map())
@@ -107,6 +108,7 @@ export default function StationFinder({
   const locationRequest = useRef(0)
   const query = result?.query
   const stations = result?.stations ?? EMPTY_STATIONS
+  const pendingForm = pendingFormAttempts.get(sessionUser)
   const onMapError = useCallback((reason) => setMapDegraded(reason || true), [])
   const closeDrawer = useCallback(() => setDrawerId(null), [])
   const closeReservationModal = useCallback(() => setReservationRequest(null), [])
@@ -485,6 +487,19 @@ export default function StationFinder({
                 className="rounded border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">
                 {ordersOpen ? 'Tìm trạm' : 'Đơn của tôi'}
               </a>
+              {pendingForm && !ordersOpen && (
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => setReservationRequest({
+                    station_id: pendingForm.payload.station_id,
+                    family_code: pendingForm.payload.family_code,
+                  })}
+                  className="rounded border border-warn-600 px-3 py-1.5 text-sm font-medium text-warn-700"
+                >
+                  Tiếp tục đối soát đặt pin
+                </button>
+              )}
               <DemoSessionBar
                 sessionUser={sessionUser}
                 busy={!online || sessionBusy}
@@ -1000,6 +1015,7 @@ export default function StationFinder({
       {!ordersOpen && reservationApi && reservationRequest && (
         <ReservationFormModal
           request={reservationRequest}
+          pendingByUser={pendingFormAttempts}
           online={online}
           connectionRevision={connectionRevision}
           sessionUser={sessionUser}
