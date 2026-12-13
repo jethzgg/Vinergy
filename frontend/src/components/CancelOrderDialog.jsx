@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { AlertTriangle, Loader2, X } from 'lucide-react'
 
 import { useDialogFocusTrap } from '../lib/useDialogFocusTrap.js'
+import { getFamilyLabel, getStationName } from '../lib/searchOptions.js'
 
 export function CancelOrderDialog({ reservation, busy, onClose, onConfirmCancel }) {
   const cancelBtnRef = useRef(null)
@@ -56,9 +57,9 @@ export function CancelOrderDialog({ reservation, busy, onClose, onConfirmCancel 
         <div id="cancel-dialog-desc" className="mt-3 space-y-2 text-sm text-slate-700">
           <p>
             Bạn sắp hủy lượt giữ <strong className="font-semibold text-slate-900">1 pin</strong>{' '}
-            nhóm <span className="num font-semibold">{reservation.family_code}</span> tại{' '}
+            loại <span className="num font-semibold">{getFamilyLabel(reservation.family_code)}</span> tại{' '}
             <span className="num font-semibold">{reservation.station.station_id}</span> ·{' '}
-            {reservation.station.name}.
+            {getStationName(reservation.station)}.
           </p>
           <ul className="list-disc space-y-1 pl-5 text-xs text-slate-600">
             <li>
