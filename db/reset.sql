@@ -14,6 +14,8 @@ BEGIN;
 DELETE FROM idempotency_record;
 DELETE FROM reservation;
 DELETE FROM reservation_draft;
+DELETE FROM driver_partner_link;
+DELETE FROM auth_identity;
 DELETE FROM user_session;
 DELETE FROM station_charging_port;
 DELETE FROM station_battery_stock;

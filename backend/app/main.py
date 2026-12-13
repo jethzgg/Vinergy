@@ -11,6 +11,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import demo_session, errors
+from app.auth.router import router as driver_auth_router
+from app.auth.service import DriverAuthService
 from app.core.config import get_settings
 from app.demo_session_router import router as demo_session_router
 from app.llm.chat_router import router as chat_router
@@ -89,11 +91,33 @@ def _demo_session_service():
     )
 
 
+def _driver_auth_service():
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    if not database_url:
+        return None
+    settings = get_settings()
+    return DriverAuthService(
+        database_url=database_url,
+        session_secret=settings.session_secret,
+        ttl_minutes=settings.session_ttl_minutes,
+        cookie_secure=settings.cookie_secure,
+        google_oauth_enabled=settings.google_oauth_enabled,
+        google_client_id=settings.google_client_id,
+        google_client_secret=settings.google_client_secret,
+        google_redirect_uri=settings.google_redirect_uri,
+        frontend_origin=settings.frontend_origin,
+        demo_login_enabled=settings.demo_login_enabled,
+        partner_link_demo_enabled=settings.partner_link_demo_enabled,
+    )
+
+
 # Tests can swap these services (see tests/conftest.py, tests/test_reservations_postgres.py).
 app.state.station_service = StationService(_station_repository())
 app.state.reservation_service = _reservation_service()
 app.state.demo_session_service = _demo_session_service()
+app.state.driver_auth_service = _driver_auth_service()
 app.include_router(stations_router)
+app.include_router(driver_auth_router)
 app.include_router(demo_session_router)
 app.include_router(reservations_router)
 app.include_router(spike_router)

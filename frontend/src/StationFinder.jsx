@@ -5,9 +5,11 @@ import StationCard from './StationCard.jsx'
 import OfflineBanner from './components/OfflineBanner.jsx'
 import OrderManagement from './components/OrderManagement.jsx'
 import DemoSessionBar from './components/DemoSessionBar.jsx'
+import PartnerLinkModal from './components/PartnerLinkModal.jsx'
 import ReservationFormModal from './components/ReservationFormModal.jsx'
 import ReservationResultModal from './components/ReservationResultModal.jsx'
 import ChatPanel from './components/chat/ChatPanel.jsx'
+import { getAuthConfig, getAuthMe, logoutAuthSession } from './lib/driverAuthApi.js'
 import { pendingConfirmations } from './lib/pendingConfirmations.js'
 import { DEFAULT_FORM, FAMILIES, FAMILY_CODES, SAMPLE_ORIGINS } from './lib/searchOptions.js'
 import { validateSearchField } from './lib/formFields.js'
@@ -89,6 +91,10 @@ export default function StationFinder({
     origin => initialForm.lat && initialForm.lng && origin.lat === Number(initialForm.lat) && origin.lng === Number(initialForm.lng),
   ))
   const [sessionUser, setSessionUser] = useState(null)
+  const [driverProfile, setDriverProfile] = useState(null)
+  const [partnerLinks, setPartnerLinks] = useState([])
+  const [authConfig, setAuthConfig] = useState(null)
+  const [partnerModalOpen, setPartnerModalOpen] = useState(false)
   const [sessionBusy, setSessionBusy] = useState(Boolean(reservationApi))
   const [sessionError, setSessionError] = useState('')
   const sessionRequest = useRef(null)
@@ -136,9 +142,12 @@ export default function StationFinder({
   const handleUnauthorized = useCallback(() => {
     sessionOwner.current = null
     setSessionUser(null)
+    setDriverProfile(null)
+    setPartnerLinks([])
+    setPartnerModalOpen(false)
     setCreatedOrder(null)
     clearOrderSelection()
-    setSessionError('Phiên demo không còn hiệu lực. Hãy chọn lại người dùng demo.')
+    setSessionError('Phiên demo không còn hiệu lực. Hãy đăng nhập Google hoặc chọn lại người dùng demo.')
   }, [clearOrderSelection])
 
   const syncSession = useCallback(async (demoUser) => {
@@ -179,6 +188,70 @@ export default function StationFinder({
 
   const handleSelectDemoUser = syncSession
   const handleRefreshSession = useCallback(() => syncSession(), [syncSession])
+
+  const loadDriverAuthProfile = useCallback(async () => {
+    if (!reservationApi || !navigator.onLine) return
+    try {
+      const res = await getAuthMe()
+      if (res.ok && res.body?.user) {
+        setDriverProfile(res.body.user)
+        setPartnerLinks(Array.isArray(res.body.partner_links) ? res.body.partner_links : [])
+      } else if (res.status === 401) {
+        setDriverProfile(null)
+        setPartnerLinks([])
+      }
+    } catch {
+      // Optional endpoint in mock-only Playwright specs; ignore quietly.
+    }
+  }, [reservationApi])
+
+  const handleLogout = useCallback(async () => {
+    if (!reservationApi) return
+    setSessionBusy(true)
+    try {
+      await logoutAuthSession()
+    } catch {
+      // Clear local state regardless of transport errors
+    } finally {
+      sessionOwner.current = null
+      setSessionUser(null)
+      setDriverProfile(null)
+      setPartnerLinks([])
+      setPartnerModalOpen(false)
+      setCreatedOrder(null)
+      clearOrderSelection()
+      setSessionBusy(false)
+    }
+  }, [reservationApi, clearOrderSelection])
+
+  useEffect(() => {
+    if (!reservationApi) return
+    const params = new URLSearchParams(window.location.search)
+    const authErr = params.get('auth_error')
+    if (authErr) {
+      setSessionError(`Đăng nhập Google không thành công (${authErr}). Vui lòng thử lại.`)
+    }
+    if (authErr || params.get('auth')) {
+      params.delete('auth_error')
+      params.delete('auth')
+      const clean = params.toString()
+      window.history.replaceState(null, '', window.location.pathname + (clean ? '?' + clean : '') + window.location.hash)
+    }
+    getAuthConfig()
+      .then((res) => {
+        if (res.ok && res.body) setAuthConfig(res.body)
+      })
+      .catch(() => {})
+  }, [reservationApi])
+
+  useEffect(() => {
+    if (sessionUser && online) {
+      loadDriverAuthProfile()
+    } else if (!sessionUser) {
+      setDriverProfile(null)
+      setPartnerLinks([])
+    }
+  }, [sessionUser, online, loadDriverAuthProfile])
 
   useEffect(() => {
     handleRefreshSession()
@@ -502,8 +575,13 @@ export default function StationFinder({
               )}
               <DemoSessionBar
                 sessionUser={sessionUser}
+                driverProfile={driverProfile}
+                partnerLinks={partnerLinks}
+                authConfig={authConfig}
                 busy={!online || sessionBusy}
                 onSelectUser={handleSelectDemoUser}
+                onOpenPartnerModal={() => setPartnerModalOpen(true)}
+                onLogout={handleLogout}
               />
             </div>
           )}
@@ -511,6 +589,17 @@ export default function StationFinder({
         <OfflineBanner online={online} />
         {children}
       </header>
+
+      {reservationApi && (
+        <PartnerLinkModal
+          open={partnerModalOpen}
+          user={driverProfile || (sessionUser ? { user_id: sessionUser, display_name: sessionUser } : null)}
+          partners={authConfig?.partners}
+          links={partnerLinks}
+          onClose={() => setPartnerModalOpen(false)}
+          onLinksChanged={loadDriverAuthProfile}
+        />
+      )}
 
       {reservationApi && <ChatPanel key={sessionUser ?? 'signed-out'} open={chatOpen}
         online={online} connectionRevision={connectionRevision}
