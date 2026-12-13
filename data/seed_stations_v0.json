@@ -4,8 +4,8 @@
   "data_notice": "FICTIONAL_SIMULATED_DATA_FOR_ACADEMIC_DEMO_ONLY",
   "provenance": "Coordinates and counts adapted from a supplied proposal. Names are fictional; coordinates approximate and unverified as physical service sites. No manufacturer/operator affiliation or technical compatibility certification.",
   "battery_families": [
-    {"family_code": "FAM_A", "label": "Fictional family A", "demo_vehicle_id": "VEH_A"},
-    {"family_code": "FAM_B", "label": "Fictional family B", "demo_vehicle_id": "VEH_B"}
+    {"family_code": "FAM_A", "label": "LFP 48V (Tiêu chuẩn)", "short_label": "LFP 48V", "demo_vehicle_id": "VEH_A"},
+    {"family_code": "FAM_B", "label": "LFP 72V (Hiệu năng cao)", "short_label": "LFP 72V", "demo_vehicle_id": "VEH_B"}
   ],
   "origins": {
     "LOC-01": {"lat": 21.0050, "lng": 105.8435},
