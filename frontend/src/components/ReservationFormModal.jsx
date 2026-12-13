@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react'
-import { FAMILIES } from '../lib/searchOptions.js'
+import { FAMILIES, getFamilyLabel, getStationArea, getStationName, getUserEmail } from '../lib/searchOptions.js'
 import { confirmedOrder } from '../lib/chatApi.js'
 import { isDefinitiveConfirmationRejection, makeIdempotencyKey } from '../lib/reservationsApi.js'
 import { formatCountdown, useDialogFocusTrap } from '../lib/useDialogFocusTrap.js'
@@ -326,7 +326,7 @@ export default function ReservationFormModal({
         {needsReconciliation && (
           <div className="mt-3 space-y-3">
             <p className="text-sm text-slate-700">
-              Yêu cầu đặt 1 pin {pendingConfirm.payload.family_code} tại trạm {pendingConfirm.payload.station_id}.
+              Yêu cầu đặt 1 pin {getFamilyLabel(pendingConfirm.payload.family_code)} tại trạm {pendingConfirm.payload.station_id}.
             </p>
             {submitting ? <p role="status" className="text-sm">Đang xác nhận…</p> : confirmationAlert}
           </div>
@@ -355,10 +355,10 @@ export default function ReservationFormModal({
                 </span>
               </div>
               <p className="mt-1 text-sm font-semibold text-slate-900">
-                <span className="num">{draft.station.station_id}</span> · {draft.station.name}
+                <span className="num">{draft.station.station_id}</span> · {getStationName(draft.station)}
               </p>
               <p className="mt-0.5 text-xs text-slate-600">
-                {draft.station.area_label}
+                {getStationArea(draft.station)}
                 {draft.station.distance_display ? (
                   <>
                     {' · '}
@@ -370,7 +370,7 @@ export default function ReservationFormModal({
                 ) : null}
               </p>
               {stockCurrent && <p className="mt-1.5 text-xs text-slate-600">
-                Tồn kho hiện tại ({draft.family_code}):{' '}
+                Tồn kho hiện tại ({getFamilyLabel(draft.family_code)}):{' '}
                 <span className="num font-semibold text-swap-700">
                   {draft.available_batteries ?? '—'} pin khả dụng
                 </span>
@@ -382,10 +382,10 @@ export default function ReservationFormModal({
               <div className="rounded-lg border border-slate-200 bg-white p-3">
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
                   <BatteryCharging aria-hidden="true" className="size-3.5 text-swap-600" />
-                  Nhóm pin tương thích
+                  Loại pin tương thích
                 </span>
-                <p className="num mt-1 text-sm font-semibold text-slate-900">{draft.family_code}</p>
-                <p className="text-xs text-slate-500">{familyMeta?.label ?? 'Nhóm pin giả lập'}</p>
+                <p className="num mt-1 text-sm font-semibold text-slate-900">{getFamilyLabel(draft.family_code)}</p>
+                <p className="text-xs text-slate-500">{familyMeta?.label ?? getFamilyLabel(draft.family_code)}</p>
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -444,7 +444,7 @@ export default function ReservationFormModal({
                 </span>
                 {sessionUser && (
                   <span>
-                    Phiên: <span className="num font-medium text-slate-800">{sessionUser}</span>
+                    Tài khoản: <span className="font-medium text-slate-800">{getUserEmail(sessionUser)}</span>
                   </span>
                 )}
               </div>
