@@ -11,6 +11,7 @@ import {
 import { formatCountdown, useDialogFocusTrap } from '../lib/useDialogFocusTrap.js'
 
 import { formatUtc } from '../lib/formatUtc.js'
+import { getFamilyLabel, getStationArea, getStationName } from '../lib/searchOptions.js'
 
 export default function ReservationResultModal({
   reservation,
@@ -131,18 +132,18 @@ export default function ReservationResultModal({
             </dt>
             <dd className="mt-1 font-semibold text-slate-900">
               <span className="num">{reservation.station.station_id}</span> ·{' '}
-              {reservation.station.name}
+              {getStationName(reservation.station)}
             </dd>
-            <dd className="text-slate-600">{reservation.station.area_label}</dd>
+            <dd className="text-slate-600">{getStationArea(reservation.station)}</dd>
           </div>
 
           <div>
             <dt className="flex items-center gap-1 text-slate-500">
               <BatteryCharging aria-hidden="true" className="size-3.5" />
-              Nhóm pin &amp; Số lượng
+              Loại pin &amp; Số lượng
             </dt>
             <dd className="num mt-1 font-semibold text-slate-900">
-              {reservation.family_code} · {reservation.quantity} pin
+              {getFamilyLabel(reservation.family_code)} · {reservation.quantity} pin
             </dd>
             <dd className="text-slate-600">Tồn kho trạm đã giảm đúng 1</dd>
           </div>
