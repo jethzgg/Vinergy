@@ -44,9 +44,9 @@ export function getUserEmail(userId) {
 }
 
 export const SAMPLE_ORIGINS = [
-  { id: 'LOC-01', label: 'LOC-01 · Hai Bà Trưng', ...origins['LOC-01'] },
-  { id: 'LOC-02', label: 'LOC-02 · Hoàn Kiếm', ...origins['LOC-02'] },
-  { id: 'LOC-03', label: 'LOC-03 · ngoại thành', ...origins['LOC-03'] },
+  { id: 'LOC-01', label: 'Hai Bà Trưng', ...origins['LOC-01'] },
+  { id: 'LOC-02', label: 'Hoàn Kiếm', ...origins['LOC-02'] },
+  { id: 'LOC-03', label: 'Ngoại thành Hà Nội', ...origins['LOC-03'] },
 ]
 
 export const DEFAULT_FORM = {
