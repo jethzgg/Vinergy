@@ -39,8 +39,8 @@ def test_ae01_full_contract_example(client):
     first = body["stations"][0]
     assert first == {
         "station_id": "ST-01",
-        "name": "Vinergy Demo Station 01",
-        "area_label": "Hai Ba Trung demo area",
+        "name": "Vinergy Bách Khoa",
+        "area_label": "Quận Hai Bà Trưng, Hà Nội",
         "coordinates": {"lat": 21.005, "lng": 105.8435},
         "opening_status": "OPEN",
         "services": ["CHARGING", "SWAPPING"],
