@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatUtc } from '../../lib/formatUtc.js'
 import { OrderStatusBadge } from '../OrderStatusBadge.jsx'
 import { buildDirectionsUrl } from './StationChatCards.jsx'
+import { getFamilyLabel, getStationName } from '../../lib/searchOptions.js'
 
 export default function DraftConfirmChatCard({ draft, transaction, active, stale, busy, onConfirm, onPrepare, onOrders, onRefresh }) {
   const [now, setNow] = useState(Date.now)
@@ -19,8 +20,8 @@ export default function DraftConfirmChatCard({ draft, transaction, active, stale
   return (
     <article className="chat-card" aria-label="Bản nháp đặt pin">
       <h3>Bản nháp đặt pin</h3>
-      <p>{draft.station.station_id}{draft.station.name && ' · ' + draft.station.name}</p>
-      <p>{draft.family_code} · {draft.quantity} pin{draft.hold_minutes && ` · Giữ ${draft.hold_minutes} phút sau xác nhận`}</p>
+      <p>{draft.station.station_id}{draft.station.name && ' · ' + getStationName(draft.station)}</p>
+      <p>{getFamilyLabel(draft.family_code)} · {draft.quantity} pin{draft.hold_minutes && ` · Giữ ${draft.hold_minutes} phút sau xác nhận`}</p>
       {draft.expires_at && <p>Hạn bản nháp · {formatUtc(draft.expires_at)}</p>}
       <p className="num">draft_id · {draft.draft_id}</p>
       {phase === 'confirmed' ? <div role="status">
@@ -39,7 +40,7 @@ export default function DraftConfirmChatCard({ draft, transaction, active, stale
           <button disabled={busy} onClick={onPrepare}>Tạo bản nháp mới</button>
         </div> : <p>Đã thay đổi lựa chọn. Bản nháp cũ đã bị thay thế.</p>)}
         {['unknown', 'csrf'].includes(phase) && <div role="alert">
-          <h3>{phase === 'csrf' ? 'Cần làm mới phiên demo' : 'Chưa rõ kết quả'}</h3><p>{transaction.message}</p>
+          <h3>{phase === 'csrf' ? 'Cần làm mới phiên đăng nhập' : 'Chưa rõ kết quả'}</h3><p>{transaction.message}</p>
           <button disabled={busy || transaction.retryAt > Math.max(now, Date.now())} onClick={onConfirm}>Đối soát bằng khóa cũ</button>
         </div>}
         {transaction?.csrf && <button disabled={busy} onClick={onRefresh}>Làm mới phiên</button>}
