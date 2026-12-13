@@ -28,6 +28,21 @@ export function getStationArea(station) {
   return STATION_BY_ID[station.station_id]?.area_label || station.area_label || ''
 }
 
+export const ACCOUNTS = [
+  { id: 'USER-A', email: 'minh.nguyen@vinergy.vn', name: 'Nguyễn Minh' },
+  { id: 'USER-B', email: 'linh.tran@vinergy.vn', name: 'Trần Linh' },
+]
+
+const ACCOUNT_BY_ID = Object.fromEntries(ACCOUNTS.map((a) => [a.id, a]))
+
+export function getAccount(userId) {
+  return ACCOUNT_BY_ID[userId] || null
+}
+
+export function getUserEmail(userId) {
+  return ACCOUNT_BY_ID[userId]?.email || userId || ''
+}
+
 export const SAMPLE_ORIGINS = [
   { id: 'LOC-01', label: 'LOC-01 · Hai Bà Trưng', ...origins['LOC-01'] },
   { id: 'LOC-02', label: 'LOC-02 · Hoàn Kiếm', ...origins['LOC-02'] },
