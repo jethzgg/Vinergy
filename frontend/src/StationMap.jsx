@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { circle } from '@turf/circle'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { pinColor } from './lib/pinColor.js'
-import { SAMPLE_ORIGINS } from './lib/searchOptions.js'
+import { getStationName, SAMPLE_ORIGINS } from './lib/searchOptions.js'
 
 const styleUrl = import.meta.env.VITE_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/liberty'
 const loadTimeoutMs = 20_000
@@ -126,7 +126,7 @@ export default function StationMap({ query, stations, selectedId, hoveredId, onS
       const id = station.station_id
       const label = document.createElement('button')
       label.type = 'button'
-      label.title = id + ' — ' + station.name
+      label.title = id + ' — ' + getStationName(station)
       label.setAttribute('aria-label', label.title)
       const badge = document.createElement('span')
       badge.className = 'vg-pin__inner num rounded border-2 border-white px-2 py-1 text-xs font-semibold text-white'
