@@ -8,8 +8,8 @@
 BEGIN;
 
 INSERT INTO battery_family (family_code, label, demo_vehicle_id) VALUES
-    ('FAM_A', 'Fictional family A', 'VEH_A'),
-    ('FAM_B', 'Fictional family B', 'VEH_B');
+    ('FAM_A', 'LFP 48V (Tiêu chuẩn)', 'VEH_A'),
+    ('FAM_B', 'LFP 72V (Hiệu năng cao)', 'VEH_B');
 
 INSERT INTO app_user (user_id) VALUES
     ('USER-A'),
