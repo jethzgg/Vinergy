@@ -1,9 +1,10 @@
-import { origins, battery_families } from '../../../data/seed_stations_v0.json'
+import { origins, battery_families, stations as seedStations } from '../../../data/seed_stations_v0.json'
 
 export const FAMILIES = battery_families
 export const FAMILY_CODES = FAMILIES.map((family) => family.family_code)
 
 const FAMILY_BY_CODE = Object.fromEntries(FAMILIES.map((f) => [f.family_code, f]))
+const STATION_BY_ID = Object.fromEntries(seedStations.map((s) => [s.station_id, s]))
 
 export function getFamilyLabel(code) {
   const meta = FAMILY_BY_CODE[code]
@@ -13,6 +14,18 @@ export function getFamilyLabel(code) {
 export function getFamilyFullLabel(code) {
   const meta = FAMILY_BY_CODE[code]
   return meta?.label || code || ''
+}
+
+export function getStationName(station) {
+  if (!station) return ''
+  if (station.name && !/\bDemo Station\b/i.test(station.name)) return station.name
+  return STATION_BY_ID[station.station_id]?.name || station.name || ''
+}
+
+export function getStationArea(station) {
+  if (!station) return ''
+  if (station.area_label && !/\bdemo area\b/i.test(station.area_label)) return station.area_label
+  return STATION_BY_ID[station.station_id]?.area_label || station.area_label || ''
 }
 
 export const SAMPLE_ORIGINS = [
