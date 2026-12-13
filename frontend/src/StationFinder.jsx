@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, BatteryCharging, Clock, Compass, Crosshair, Info, Loader2, MapPin, MapPinOff, RotateCcw, Search, Zap } from 'lucide-react'
+import { AlertTriangle, BatteryCharging, Clock, Compass, Crosshair, Info, Loader2, MapPin, MapPinOff, MessageCircle, RotateCcw, Search, Zap } from 'lucide-react'
 import DetailDrawer from './DetailDrawer.jsx'
 import StationCard from './StationCard.jsx'
 import OfflineBanner from './components/OfflineBanner.jsx'
@@ -1068,6 +1068,18 @@ export default function StationFinder({
           locationHeader={createdOrder.locationHeader}
           onClose={closeResultModal}
         />
+      )}
+      {reservationApi && !chatOpen && (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-controls="vinergy-chat"
+          onClick={() => setChatOpen(true)}
+          className="fixed right-5 bottom-8 z-[1150] inline-flex items-center gap-2 rounded-full bg-swap-600 px-4 py-3 text-sm font-semibold text-white shadow-lg transition-[background-color,transform] duration-150 hover:bg-swap-700 active:scale-[0.98]"
+        >
+          <MessageCircle aria-hidden="true" className="size-4" />
+          Trợ lý chat
+        </button>
       )}
     </div>
   )
