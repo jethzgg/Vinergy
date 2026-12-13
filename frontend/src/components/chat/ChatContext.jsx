@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FAMILY_CODES, SAMPLE_ORIGINS } from '../../lib/searchOptions.js'
+import { FAMILIES, SAMPLE_ORIGINS } from '../../lib/searchOptions.js'
 
 export default function ChatContext({ form, onChange, busy }) {
   const attempt = useRef(0)
@@ -21,15 +21,15 @@ export default function ChatContext({ form, onChange, busy }) {
     }, { timeout: 8000 })
   }
   return <fieldset className="chat-context" disabled={busy}>
-    <legend>Vị trí và nhóm pin</legend>
+    <legend>Vị trí và loại pin</legend>
     <label>Vĩ độ <input inputMode="decimal" value={form.lat} onChange={e => change({ lat: e.target.value })}/></label>
     <label>Kinh độ <input inputMode="decimal" value={form.lng} onChange={e => change({ lng: e.target.value })}/></label>
-    <label>Nhóm pin <select value={form.family_code} onChange={e => change({ family_code: e.target.value })}>
+    <label>Loại pin <select value={form.family_code} onChange={e => change({ family_code: e.target.value })}>
       <option value="">Chưa chọn</option>
-      {FAMILY_CODES.map(f => <option key={f}>{f}</option>)}
+      {FAMILIES.map(f => <option key={f.family_code} value={f.family_code}>{f.label}</option>)}
     </select></label>
     <button type="button" onClick={locate}>Dùng vị trí hiện tại</button>
-    <button type="button" onClick={() => change({ lat: String(SAMPLE_ORIGINS[0].lat), lng: String(SAMPLE_ORIGINS[0].lng) })}>Chọn LOC-01</button>
+    <button type="button" onClick={() => change({ lat: String(SAMPLE_ORIGINS[0].lat), lng: String(SAMPLE_ORIGINS[0].lng) })}>Chọn {SAMPLE_ORIGINS[0].label}</button>
     {notice && <p role="status">{notice}</p>}
   </fieldset>
 }
