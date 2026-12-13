@@ -62,7 +62,7 @@ export async function jsonRequest(path, { method = 'GET', body, headers = {}, si
   if (body !== undefined) {
     reqHeaders['Content-Type'] = 'application/json'
   }
-  if (method !== 'GET' && path !== '/demo-session' && csrfToken) {
+  if (method !== 'GET' && !(method === 'POST' && path === '/demo-session') && csrfToken) {
     reqHeaders['X-CSRF-Token'] = csrfToken
   }
 
@@ -206,7 +206,7 @@ async function orderRequest(path, options) {
     let message = res.body.error.message
     if (code === 'ROUTE_NOT_FOUND' || res.status === 405) message = 'Dịch vụ quản lý đơn chưa khả dụng.'
     else if (res.status === 404) message = 'Không tìm thấy đơn đặt pin trong phiên hiện tại.'
-    else if (res.status === 403) message = 'Yêu cầu bị từ chối. Hãy làm mới phiên demo.'
+    else if (res.status === 403) message = 'Yêu cầu bị từ chối. Hãy làm mới phiên đăng nhập.'
     throw Object.assign(new Error(message), { status: res.status, code })
   }
   return res.body
