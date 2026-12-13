@@ -35,10 +35,10 @@ export default function ClarificationChatCard({ turn, context, busy, onSend, onE
     'Đổi trạm sang trạm đổi pin đủ điều kiện gần nhất trong cùng phạm vi.')
   return <section className="chat-card" aria-label="Làm rõ yêu cầu">
     {failure && !chooseStation && <p>{describeError(failure)}</p>}
-    {brand && <p>Hãy chọn nhóm pin mô phỏng FAM_A hoặc FAM_B. Hãng xe không xác định nhóm pin.</p>}
+    {brand && <p>Hãy chọn loại pin LFP 48V hoặc LFP 72V. Hãng xe không xác định loại pin.</p>}
     {reviseRadius || reviseFamily ? <>
       <p>{reviseRadius ? 'Bạn muốn giới hạn tầm đi tối đa bao nhiêu? Nhập một khoảng cách theo m hoặc km.' :
-        'Bạn muốn dùng nhóm pin nào? Chỉ định một nhóm FAM_A hoặc FAM_B trong yêu cầu.'}</p>
+        'Bạn muốn dùng loại pin nào? Chỉ định LFP 48V hoặc LFP 72V trong yêu cầu.'}</p>
       <button disabled={busy} onClick={() => onEdit(turn.message)}>Sửa yêu cầu</button>
     </> : port ? <>
       <p>Trạm sạc chỉ hỗ trợ tra cứu và chỉ đường.</p>
