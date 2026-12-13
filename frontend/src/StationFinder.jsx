@@ -9,7 +9,7 @@ import ReservationFormModal from './components/ReservationFormModal.jsx'
 import ReservationResultModal from './components/ReservationResultModal.jsx'
 import ChatPanel from './components/chat/ChatPanel.jsx'
 import { pendingConfirmations } from './lib/pendingConfirmations.js'
-import { DEFAULT_FORM, FAMILIES, FAMILY_CODES, SAMPLE_ORIGINS } from './lib/searchOptions.js'
+import { DEFAULT_FORM, FAMILIES, FAMILY_CODES, getFamilyLabel, SAMPLE_ORIGINS } from './lib/searchOptions.js'
 import { validateSearchField } from './lib/formFields.js'
 import { PIN_COLORS } from './lib/pinColor.js'
 
@@ -99,6 +99,7 @@ export default function StationFinder({
   const [reservationRequest, setReservationRequest] = useState(null)
   const [createdOrder, setCreatedOrder] = useState(null)
   const [chatOpen, setChatOpen] = useState(false)
+  const [loginOpen, setLoginOpen] = useState(false)
   const [pendingChatAttempts] = useState(() => pendingConfirmations('chat'))
   const [pendingFormAttempts] = useState(() => pendingConfirmations('form'))
 
@@ -138,7 +139,7 @@ export default function StationFinder({
     setSessionUser(null)
     setCreatedOrder(null)
     clearOrderSelection()
-    setSessionError('Phiên demo không còn hiệu lực. Hãy chọn lại người dùng demo.')
+    setSessionError('Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.')
   }, [clearOrderSelection])
 
   const syncSession = useCallback(async (demoUser) => {
@@ -160,15 +161,16 @@ export default function StationFinder({
         : await reservationApi.getDemoSession(options)
       if (controller.signal.aborted) return false
       const user = res.ok && res.body?.session?.demo_user
-      if (!user) throw new Error(res.body?.error?.message || 'Không xác định được phiên demo.')
+      if (!user) throw new Error(res.body?.error?.message || 'Chưa đăng nhập.')
       if (sessionOwner.current && sessionOwner.current !== user) clearOrderSelection()
       sessionOwner.current = user
       setSessionUser(user)
+      setLoginOpen(false)
       return true
     } catch (error) {
       if (!controller.signal.aborted) {
         setSessionUser(null)
-        setSessionError(error.message)
+        setSessionError(demoUser ? error.message : '')
       }
       return false
     } finally {
@@ -179,6 +181,25 @@ export default function StationFinder({
 
   const handleSelectDemoUser = syncSession
   const handleRefreshSession = useCallback(() => syncSession(), [syncSession])
+  const handleLogout = useCallback(async () => {
+    if (!reservationApi) return
+    sessionRequest.current?.abort()
+    setSessionBusy(true)
+    setSessionError('')
+    try {
+      if (reservationApi.deleteDemoSession && navigator.onLine) {
+        await reservationApi.deleteDemoSession()
+      }
+    } catch {
+      // Clear local session state even if logout network call fails.
+    } finally {
+      sessionOwner.current = null
+      setSessionUser(null)
+      setCreatedOrder(null)
+      clearOrderSelection()
+      setSessionBusy(false)
+    }
+  }, [reservationApi, clearOrderSelection])
 
   useEffect(() => {
     handleRefreshSession()
@@ -461,10 +482,10 @@ export default function StationFinder({
       <div className="sticky top-0 z-[1100] flex shrink-0 items-center gap-2 bg-slate-900 px-4 py-2 text-xs text-slate-200">
         <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warn-600" />
         <p>
-          <span className="font-semibold text-white">DỮ LIỆU MÔ PHỎNG</span> (Simulation Demo) — chỉ
-          áp dụng dữ liệu mẫu <span className="num">FAM_A</span> &{' '}
-          <span className="num">FAM_B</span> tại Hà Nội. Tên trạm, tọa độ và số lượng là hư cấu, không
-          phải cơ sở dịch vụ thật.
+          <span className="font-semibold text-white">DỮ LIỆU MÔ PHỎNG</span> — áp dụng cho mạng lưới
+          pin <span className="num">LFP 48V</span> &amp;{' '}
+          <span className="num">LFP 72V</span> tại Hà Nội. Thông tin trạm và tồn kho chỉ phục vụ thử
+          nghiệm, không phải cơ sở dịch vụ thật.
         </p>
       </div>
 
@@ -480,9 +501,6 @@ export default function StationFinder({
           </div>
           {reservationApi && (
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" aria-haspopup="dialog" aria-controls="vinergy-chat"
-                className="rounded border border-swap-600 px-3 py-1.5 text-sm font-medium text-swap-700"
-                onClick={() => setChatOpen(true)}>Trợ lý chat</button>
               <a href={ordersOpen ? '#stations' : '#orders'}
                 className="rounded border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">
                 {ordersOpen ? 'Tìm trạm' : 'Đơn của tôi'}
@@ -504,6 +522,10 @@ export default function StationFinder({
                 sessionUser={sessionUser}
                 busy={!online || sessionBusy}
                 onSelectUser={handleSelectDemoUser}
+                onLogout={handleLogout}
+                loginOpen={loginOpen}
+                onOpenLogin={() => setLoginOpen(true)}
+                onCloseLogin={() => setLoginOpen(false)}
               />
             </div>
           )}
@@ -517,6 +539,7 @@ export default function StationFinder({
         onClose={() => setChatOpen(false)} form={form} onContext={changeChatContext}
         selectedId={selectedId} user={sessionUser} sessionBusy={sessionBusy} sessionError={sessionError}
         onRefresh={handleRefreshSession} onUnauthorized={handleUnauthorized} onManual={openManualSearch}
+        onRequestLogin={() => setLoginOpen(true)}
         api={reservationApi} pendingByUser={pendingChatAttempts}
         onOrderCreated={() => { if (query) runSearch(form) }} />}
 
@@ -526,9 +549,12 @@ export default function StationFinder({
       ) : (
         <main className="mx-auto w-full max-w-xl p-5">
           <h2 className="text-lg font-semibold">Đơn của tôi</h2>
-          {sessionBusy ? <p role="status">Đang kiểm tra phiên demo…</p> : <>
-            <p role="alert" className="my-3">{sessionError || 'Hãy chọn người dùng ở mục Phiên demo để xem đơn.'}</p>
-            <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={handleRefreshSession}>Làm mới phiên</button>
+          {sessionBusy ? <p role="status">Đang kiểm tra đăng nhập…</p> : <>
+            <p role="alert" className="my-3">{sessionError || 'Vui lòng đăng nhập để xem đơn đặt pin của bạn.'}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="rounded-md bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800" onClick={() => setLoginOpen(true)}>Đăng nhập</button>
+              <button type="button" className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm hover:bg-slate-50" onClick={handleRefreshSession}>Làm mới phiên</button>
+            </div>
           </>}
         </main>
       ))}
@@ -582,7 +608,7 @@ export default function StationFinder({
 
             <div className="mb-3">
               <label htmlFor="family" className="mb-2 block text-xs font-medium text-slate-700">
-                Nhóm pin
+                Loại pin
               </label>
               <select
                 id="family"
@@ -590,12 +616,12 @@ export default function StationFinder({
                 onChange={(e) => setField('family_code', e.target.value)}
                 aria-describedby={fieldErrors.family_code ? 'err-family' : undefined}
                 aria-invalid={fieldErrors.family_code ? 'true' : undefined}
-                className="num w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
               >
                 {!form.family_code && <option value="">Chưa chọn</option>}
                 {FAMILIES.map((f) => (
                   <option key={f.family_code} value={f.family_code}>
-                    {f.family_code}
+                    {f.label}
                   </option>
                 ))}
               </select>
@@ -606,7 +632,7 @@ export default function StationFinder({
             <div className="mb-3">
               <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
                 <div className="min-w-0">
-                  <p className="text-xs text-slate-500">Vị trí xuất phát {sampleOrigin && `· Điểm mẫu ${sampleOrigin.label}`}</p>
+                  <p className="text-xs text-slate-500">Vị trí xuất phát {sampleOrigin && `· ${sampleOrigin.label}`}</p>
                   <p className="num truncate text-sm text-slate-900">
                     {form.lat && form.lng ? `${form.lat}, ${form.lng}` : 'chưa chọn'}
                   </p>
@@ -679,10 +705,10 @@ export default function StationFinder({
                       key={o.id}
                       type="button"
                       onClick={() => pickSampleOrigin(o)}
-                      className="num rounded-md border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                      className="rounded-md border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
                       title={`${o.lat}, ${o.lng}`}
                     >
-                      {o.id}
+                      {o.label}
                     </button>
                   ))}
                 </div>
@@ -806,8 +832,8 @@ export default function StationFinder({
                     </h2>
                     <p className="mt-1 text-xs text-slate-600">
                       Tìm kiếm đã chạy thành công nhưng không có trạm nào thỏa dịch vụ{' '}
-                      <span className="num">{query?.service_type}</span> và nhóm pin{' '}
-                      <span className="num">{query?.family_code}</span> quanh vị trí này.
+                      <span className="num">{query?.service_type === 'CHARGING' ? 'Sạc' : 'Đổi pin'}</span> và loại pin{' '}
+                      <span className="num">{getFamilyLabel(query?.family_code)}</span> quanh vị trí này.
                     </p>
                     <div className="mt-3 flex flex-col gap-2">
                       <button
@@ -822,7 +848,7 @@ export default function StationFinder({
                         onClick={() => pickSampleOrigin(SAMPLE_ORIGINS[0])}
                         className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                       >
-                        Chuyển về điểm mẫu LOC-01
+                        Chuyển về khu vực Hai Bà Trưng
                       </button>
                     </div>
                   </div>
