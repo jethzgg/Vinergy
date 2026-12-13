@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ClipboardList, RefreshCw } from 'lucide-react'
 import { OrderStatusBadge } from './OrderStatusBadge.jsx'
 import { formatUtc } from '../lib/formatUtc.js'
+import { getFamilyLabel, getStationName } from '../lib/searchOptions.js'
 
 const filters = { ALL: 'Tất cả', ACTIVE: 'Đang giữ', CANCELLED: 'Đã hủy', EXPIRED: 'Hết hạn' }
 
@@ -44,8 +45,8 @@ export function OrderList({ orders, loading, error, selectedId, onSelect, onRefr
               <span className="num break-all font-semibold">{order.reservation_id}</span>
               <OrderStatusBadge status={order.status} />
             </span>
-            <span className="mt-2 block">{order.station.station_id} · {order.station.name}</span>
-            <span className="block">{order.family_code} · {order.quantity} pin</span>
+            <span className="mt-2 block">{order.station.station_id} · {getStationName(order.station)}</span>
+            <span className="block">{getFamilyLabel(order.family_code)} · {order.quantity} pin</span>
             <span className="mt-2 block text-xs text-slate-600">Tạo lúc {formatUtc(order.created_at)}</span>
             <span className="block text-xs text-slate-600">Hạn giữ pin {formatUtc(order.expires_at)}</span>
             {order.cancelled_at && <span className="block text-xs">Hủy lúc {formatUtc(order.cancelled_at)}</span>}
