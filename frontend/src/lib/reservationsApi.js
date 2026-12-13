@@ -147,6 +147,17 @@ export async function createDemoSession(demoUser, options = {}) {
   return res
 }
 
+export async function deleteDemoSession(options = {}) {
+  const res = await jsonRequest('/demo-session', {
+    method: 'DELETE',
+    signal: options.signal,
+  })
+  if (!options.signal?.aborted && res.ok) {
+    setCsrfToken(null)
+  }
+  return res
+}
+
 /* -------------------------------------------------------------------------- */
 /* Reservation drafts & confirmation (§6.4, §6.5, §6.7)                       */
 /* -------------------------------------------------------------------------- */
