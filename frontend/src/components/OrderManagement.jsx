@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { OrderList } from './OrderList.jsx'
 import { OrderDetailPanel } from './OrderDetailPanel.jsx'
 import { CancelOrderDialog } from './CancelOrderDialog.jsx'
+import { getFamilyLabel } from '../lib/searchOptions.js'
 
 // Each resource owns its request. Check the signal even if the transport has already resolved.
 function useOrderRead(key, read, onUnauthorized) {
@@ -87,7 +88,7 @@ export default function OrderManagement({ api, selectedId, onSelect, onUnauthori
       const result = await api.cancelReservation(id, { signal: controller.signal })
       tone = result.status === 'CANCELLED' ? 'info' : 'warn'
       message = result.status === 'CANCELLED'
-        ? 'Máy chủ xác nhận đơn đã hủy. Pin ' + result.family_code + ' đã được hoàn lại tại ' + result.station.station_id + '.'
+        ? 'Máy chủ xác nhận đơn đã hủy. Pin ' + getFamilyLabel(result.family_code) + ' đã được hoàn lại tại ' + result.station.station_id + '.'
         : 'Đơn đã hết hạn theo giờ máy chủ. Pin đã được hoàn lại.'
     } catch (error) {
       if (controller.signal.aborted) return
