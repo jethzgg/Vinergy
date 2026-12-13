@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { AlertTriangle, Loader2, Navigation, X } from 'lucide-react'
 import { ServiceBadges, StatusLine } from './StationCard.jsx'
-import { FAMILIES, getStationArea, getStationName } from './lib/searchOptions.js'
+import { FAMILIES, getFamilyLabel, getStationArea, getStationName } from './lib/searchOptions.js'
 import { INELIGIBILITY_TEXT } from './lib/formFields.js'
 import { useDialogFocusTrap } from './lib/useDialogFocusTrap.js'
 export default function DetailDrawer({ stationId, query, onClose, getStationDetail, onStartReservation }) {
@@ -134,9 +134,9 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 p-3">
-                  <dt className="text-xs text-slate-500">Nhóm pin hỗ trợ</dt>
+                  <dt className="text-xs text-slate-500">Loại pin hỗ trợ</dt>
                   <dd className="num text-sm text-slate-900">
-                    {station.supported_families.join(', ')}
+                    {station.supported_families.map(getFamilyLabel).join(', ')}
                   </dd>
                 </div>
               </dl>
@@ -158,7 +158,7 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
                           }`}
                         >
                           <span className="num text-sm text-slate-700">
-                            {f.family_code}
+                            {getFamilyLabel(f.family_code)}
                             {isQuery && (
                               <span className="ml-2 rounded bg-slate-200 px-2 py-1 font-sans text-xs font-medium text-slate-700">
                                 đang chọn
@@ -188,7 +188,7 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
                           key={f.family_code}
                           className="flex items-center justify-between gap-3 p-3"
                         >
-                          <span className="num text-sm text-slate-700">{f.family_code}</span>
+                          <span className="num text-sm text-slate-700">{getFamilyLabel(f.family_code)}</span>
                           <span className="num text-sm font-semibold text-slate-900">
                             {value === undefined ? 'không hỗ trợ' : value}
                           </span>
@@ -206,7 +206,7 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
                 <h3 className="text-sm font-semibold text-slate-900">Đặt giữ pin</h3>
                 <p className="mt-1 text-sm text-slate-700">
                   {station.booking_eligible === true
-                    ? `Đủ điều kiện đổi 1 pin ${familyCode}. Bản nháp chưa giữ tồn kho cho tới khi xác nhận.`
+                    ? `Đủ điều kiện đổi 1 pin ${getFamilyLabel(familyCode)}. Bản nháp chưa giữ tồn kho cho tới khi xác nhận.`
                     : INELIGIBILITY_TEXT[station.ineligibility_reason] ?? 'Chưa xét điều kiện đặt.'}
                 </p>
                 {station.booking_eligible === true && familyCode && onStartReservation ? (
@@ -215,7 +215,7 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
                     onClick={() => onStartReservation({ station_id: station.station_id, family_code: familyCode })}
                     className="mt-3 w-full rounded-md bg-swap-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-swap-700"
                   >
-                    Đặt giữ 1 pin ({familyCode})
+                    Đặt giữ 1 pin ({getFamilyLabel(familyCode)})
                   </button>
                 ) : (
                   <button
