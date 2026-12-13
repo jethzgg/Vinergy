@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ChevronDown, LogIn, Mail, User, X } from 'lucide-react'
+import { ChevronDown, LogIn, LogOut, Mail, User, X } from 'lucide-react'
 import { ACCOUNTS, getAccount, getUserEmail } from '../lib/searchOptions.js'
 import { useDialogFocusTrap } from '../lib/useDialogFocusTrap.js'
 
@@ -267,7 +267,23 @@ export default function DemoSessionBar({
             ))}
           </div>
 
-
+          {onLogout && (
+            <div className="border-t border-slate-100 pt-1">
+              <button
+                type="button"
+                role="menuitem"
+                disabled={busy}
+                onClick={async () => {
+                  setMenuOpen(false)
+                  await onLogout()
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-stop-600 hover:bg-stop-50 disabled:opacity-60"
+              >
+                <LogOut aria-hidden="true" className="size-3.5" />
+                Đăng xuất
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
