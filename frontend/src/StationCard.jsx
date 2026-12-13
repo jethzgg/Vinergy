@@ -1,6 +1,7 @@
 import { Ban, Battery, BatteryCharging, ChevronRight, CircleCheck, Wrench, Zap } from 'lucide-react'
 import { INELIGIBILITY_TEXT } from './lib/formFields.js'
 import { pinColor } from './lib/pinColor.js'
+import { getStationArea, getStationName } from './lib/searchOptions.js'
 const STATUS_META = {
   OPEN: { label: 'Đang mở', icon: CircleCheck, tone: 'text-swap-600' },
   CLOSED: { label: 'Đóng cửa', icon: Ban, tone: 'text-stop-600' },
@@ -77,8 +78,8 @@ export default function StationCard({ station, familyCode, serviceType, hovered,
             {station.station_id}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900">{station.name}</p>
-            <p className="truncate text-xs text-slate-500">{station.area_label}</p>
+            <p className="truncate text-sm font-semibold text-slate-900">{getStationName(station)}</p>
+            <p className="truncate text-xs text-slate-500">{getStationArea(station)}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <div className="text-right">
