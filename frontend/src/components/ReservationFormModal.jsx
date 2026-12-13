@@ -188,7 +188,7 @@ export default function ReservationFormModal({
   }
 
   const handleSessionRestored = useCallback(() => {
-    setError(needsReconciliation ? { code: 'UNKNOWN_OUTCOME', message: 'Phiên demo đã được làm mới. Hãy đối soát yêu cầu đã gửi.' } : null)
+    setError(needsReconciliation ? { code: 'UNKNOWN_OUTCOME', message: 'Phiên đăng nhập đã được làm mới. Hãy đối soát yêu cầu đã gửi.' } : null)
   }, [needsReconciliation])
 
   const handleSelectDemoUser = useCallback(
