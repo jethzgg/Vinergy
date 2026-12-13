@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { AlertTriangle, Loader2, Navigation, X } from 'lucide-react'
 import { ServiceBadges, StatusLine } from './StationCard.jsx'
-import { FAMILIES } from './lib/searchOptions.js'
+import { FAMILIES, getStationArea, getStationName } from './lib/searchOptions.js'
 import { INELIGIBILITY_TEXT } from './lib/formFields.js'
 import { useDialogFocusTrap } from './lib/useDialogFocusTrap.js'
 export default function DetailDrawer({ stationId, query, onClose, getStationDetail, onStartReservation }) {
@@ -60,9 +60,9 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-4">
           <div className="min-w-0">
-            <p className="num text-xs font-semibold tracking-wide text-slate-500">{stationId} · Dữ liệu mô phỏng</p>
+            <p className="num text-xs font-semibold tracking-wide text-slate-500">{stationId}</p>
             <h2 id={titleId} className="truncate text-lg font-semibold text-slate-900">
-              {station ? station.name : 'Chi tiết trạm'}
+              {station ? getStationName(station) : 'Chi tiết trạm'}
             </h2>
           </div>
           <button
@@ -112,7 +112,7 @@ export default function DetailDrawer({ stationId, query, onClose, getStationDeta
               <dl className="divide-y divide-slate-100 rounded-md border border-slate-200">
                 <div className="flex items-baseline justify-between gap-3 p-3">
                   <dt className="text-xs text-slate-500">Khu vực</dt>
-                  <dd className="text-sm text-slate-900">{station.area_label}</dd>
+                  <dd className="text-sm text-slate-900">{getStationArea(station)}</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 p-3">
                   <dt className="text-xs text-slate-500">Tọa độ</dt>
