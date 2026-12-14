@@ -418,7 +418,15 @@ class LLMOrchestrator:
                 "role": "model",
                 "content": response.text,
                 "tool_calls": [
-                    {"name": tc.name, "args": tc.args}
+                    {
+                        "name": tc.name,
+                        "args": tc.args,
+                        **(
+                            {"thought_signature": tc.thought_signature}
+                            if tc.thought_signature is not None
+                            else {}
+                        ),
+                    }
                     for tc in response.tool_calls
                 ],
             })
