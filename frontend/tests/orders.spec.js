@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mockDemoCapability, respondWithDemoSession, selectDemoUser, sessionRoute } from './helpers/demoAuth.js'
 
 const ids = [1, 2, 3].map(n => 'cc72095c-2531-423a-8552-00000000000' + n)
 const ordersPath = '**/api/v1/reservations'
@@ -31,11 +32,12 @@ function gate() {
 
 // Only the test transport owns these fixtures. The UI goes through fetch and the demo session.
 async function setup(page, initialOrders) {
+  await mockDemoCapability(page)
   const state = { user: 'USER-A', orders: { 'USER-A': initialOrders, 'USER-B': [] }, lists: 0, details: 0 }
   await page.route('https://tiles.openfreemap.org/styles/liberty', route => route.abort())
-  await page.route('**/api/v1/demo-session', async route => {
+  await page.route(sessionRoute, async route => {
     if (route.request().method() === 'POST') state.user = route.request().postDataJSON().demo_user
-    await route.fulfill({ json: { session: { demo_user: state.user }, csrf_token: 'csrf-' + state.user } })
+    await respondWithDemoSession(route, state.user, 'csrf-' + state.user)
   })
   await page.route(ordersPath, async route => {
     expect(route.request().method()).toBe('GET')
@@ -78,7 +80,7 @@ test('history entry, status filters, detail fields, terminal actions and reload'
   await row(page, ids[0]).click()
   await expect(panel(page)).toContainText('ACTIVE')
   await expect(panel(page)).toContainText('21.005, 105.8435')
-  await expect(panel(page)).toContainText('FAM_A · 1 pin')
+  await expect(panel(page)).toContainText('LFP 48V · 1 pin')
   await expect(cancelButton(page)).toBeEnabled()
   state.orders['USER-A'][2] = order(0, 'EXPIRED')
   await page.reload()
@@ -266,7 +268,7 @@ test('switching user clears selection and rejects outstanding history and detail
   }
   await page.getByRole('button', { name: 'Làm mới', exact: true }).click()
   await expect.poll(() => waiting).toBe(2)
-  await page.getByLabel('Phiên demo:').selectOption('USER-B')
+  await selectDemoUser(page, 'USER-B')
   await expect(row(page, ids[2])).toBeVisible()
   pending.release()
   await expect(page.getByText(ids[0], { exact: true })).toHaveCount(0)
@@ -281,9 +283,9 @@ test('401 discards private data, demo login recovers, another owner gets a gener
   await expect(panel(page)).toContainText('ACTIVE')
   await page.route(ordersPath, route => failure(route, 401, 'SESSION_EXPIRED', 'Phiên đã hết hạn.'), { times: 1 })
   await page.getByRole('button', { name: 'Làm mới', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Phiên demo không còn hiệu lực')
+  await expect(page.getByRole('alert')).toContainText('Phiên đăng nhập không còn hiệu lực')
   await expect(page.getByText(ids[0], { exact: true })).toHaveCount(0)
-  await page.getByLabel('Phiên demo:').selectOption('USER-B')
+  await selectDemoUser(page, 'USER-B')
   await expect(page.getByText('Bạn chưa có đơn đặt pin.')).toBeVisible()
   await page.goto('/#orders/' + ids[0])
   await expect(panel(page).getByRole('alert')).toContainText('Không tìm thấy đơn đặt pin trong phiên hiện tại')
@@ -314,7 +316,7 @@ test('cancel returning 401 closes dialog, clears private data and surfaces sessi
   await openCancellation(page)
   await dialog(page).getByRole('button', { name: 'Xác nhận hủy đơn' }).click()
   await expect(dialog(page)).toHaveCount(0)
-  await expect(page.getByRole('alert')).toContainText('Phiên demo không còn hiệu lực')
+  await expect(page.getByRole('alert')).toContainText('Phiên đăng nhập không còn hiệu lực')
   await expect(page.getByText(ids[0], { exact: true })).toHaveCount(0)
   await expect(page).toHaveURL(/#orders$/)
 })

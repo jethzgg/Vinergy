@@ -187,6 +187,7 @@ def _prepare_pg(url: str) -> None:
                 conn.execute((MIGRATIONS_DIR / "002_reservation_stock.sql").read_text(encoding="utf-8"))
             if conn.execute("SELECT to_regclass('public.auth_identity')").fetchone()[0] is None:
                 conn.execute((MIGRATIONS_DIR / "003_driver_auth.sql").read_text(encoding="utf-8"))
+            conn.execute((MIGRATIONS_DIR / "004_auth_rate_limit.sql").read_text(encoding="utf-8"))
         conn.execute(RESET_SQL.read_text(encoding="utf-8"))
         conn.execute(SEED_SQL.read_text(encoding="utf-8"))
 
@@ -343,4 +344,98 @@ def test_pg_partner_linking_csrf_ownership_and_revoke(pg_driver_auth) -> None:
     # Logout revokes session
     logout = client_a.delete("/api/v1/auth/session", headers={"X-CSRF-Token": csrf_a})
     assert logout.status_code == 204
+    assert "set-cookie" not in logout.headers
     assert client_a.get("/api/v1/auth/me").status_code == 401
+
+
+def test_google_cookies_use_matching_local_hostname() -> None:
+    from app.core.config import Settings
+
+    settings = Settings(_env_file=None)
+    assert settings.frontend_origin == "http://127.0.0.1:5173"
+    assert settings.google_redirect_uri == "http://127.0.0.1:8000/api/v1/auth/google/callback"
+
+
+@pytest.mark.parametrize(
+    ("frontend", "redirect", "secure", "configured"),
+    [
+        ("http://localhost:5173", "http://127.0.0.1:8000/api/v1/auth/google/callback", False, False),
+        ("https://preview.invalid", "https://preview.invalid/api/v1/auth/google/callback", True, True),
+        ("https://preview.invalid", "https://preview.invalid/api/v1/auth/google/callback", False, False),
+        ("https://preview.invalid", "https://preview.invalid:444/api/v1/auth/google/callback", True, False),
+        ("http://preview.invalid", "http://preview.invalid/api/v1/auth/google/callback", False, False),
+        ("https://preview.invalid", "https://preview.invalid/wrong", True, False),
+    ],
+)
+def test_google_capability_checks_browser_cookie_topology(
+    frontend: str, redirect: str, secure: bool, configured: bool
+) -> None:
+    service = DriverAuthService(
+        database_url="unused",
+        session_secret=SECRET,
+        cookie_secure=secure,
+        frontend_origin=frontend,
+        google_redirect_uri=redirect,
+        google_client_id="test-client",
+        google_client_secret="test-provider-fixture",
+    )
+
+    assert service.public_config()["google_oauth_configured"] is configured
+
+
+@pytest.mark.parametrize(
+    ("status", "payload", "expected_error"),
+    [
+        (200, '{"id_token":"fixture"}', None),
+        (502, '{}', "rejected"),
+        (200, 'malformed', "Invalid JSON"),
+        (200, '{}', "did not include"),
+        (200, '[]', "did not include"),
+    ],
+)
+def test_token_exchange_enforces_provider_response_contract(monkeypatch, status, payload, expected_error):
+    import httpx
+    from app.auth import google_oauth
+
+    def respond(url, *, data, timeout):
+        assert url == google_oauth.GOOGLE_TOKEN_URL
+        assert data["code_verifier"] == "fixture-verifier"
+        assert data["grant_type"] == "authorization_code"
+        assert timeout > 0
+        return httpx.Response(status, text=payload)
+
+    monkeypatch.setattr(google_oauth.httpx, "post", respond)
+    args = {
+        "client_id": "client-fixture",
+        "client_secret": "fixture-secret",
+        "redirect_uri": "http://127.0.0.1:8000/api/v1/auth/google/callback",
+        "code": "fixture-code",
+        "code_verifier": "fixture-verifier",
+    }
+
+    if expected_error:
+        with pytest.raises(google_oauth.GoogleOAuthError, match=expected_error):
+            google_oauth.exchange_code_for_id_token(**args)
+    else:
+        assert google_oauth.exchange_code_for_id_token(**args) == "fixture"
+
+
+@pytest.mark.integration
+def test_two_first_logins_for_one_google_subject_use_one_driver(pg_driver_auth):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    first, second = pg_driver_auth
+    service = app.state.driver_auth_service
+    verify = service._verify_id_token
+    barrier = Barrier(2)
+
+    def verify_together(*args, **kwargs):
+        profile = verify(*args, **kwargs)
+        barrier.wait(timeout=5)
+        return profile
+
+    service._verify_id_token = verify_together
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda client: _login_google(client, "code-alice"), (first, second)))
+    assert results[0]["user"]["user_id"] == results[1]["user"]["user_id"]

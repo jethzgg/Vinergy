@@ -66,3 +66,45 @@ jobs:
         run: npm install
       - name: Build frontend
         run: npm run build
+
+  frontend-e2e:
+    name: Frontend E2E (Chromium)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: vinergy
+          POSTGRES_PASSWORD: vinergy
+          POSTGRES_DB: vinergy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vinergy -d vinergy_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://vinergy:vinergy@127.0.0.1:5432/vinergy_test
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: python -m pip install -r ../backend/requirements.txt
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test -- --trace=retain-on-failure
+      - run: npm run test:fullstack -- --trace=retain-on-failure
+      - run: npm run test:pwa -- --trace=retain-on-failure
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-failure
+          path: frontend/test-results/

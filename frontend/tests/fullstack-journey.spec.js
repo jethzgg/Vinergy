@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { selectDemoUser } from './helpers/demoAuth.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -67,17 +68,6 @@ function getStock(stationId = 'ST-01', familyCode = 'FAM_A') {
   return rows[0][0]
 }
 
-async function selectDemoUser(page, user) {
-  const select = page.getByLabel('Phiên demo:')
-  await expect(select).toBeEnabled()
-  const sessionPosted = page.waitForResponse(
-    (res) => res.url().includes('/api/v1/demo-session') && res.request().method() === 'POST' && res.status() === 201,
-  )
-  await select.selectOption(user)
-  await sessionPosted
-  await expect(select).toBeEnabled()
-  await expect(select).toHaveValue(user)
-}
 
 async function loseFirstConfirmationResponse(page, replayGate) {
   const attempts = []
@@ -139,13 +129,13 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
     await page.goto('/')
     await selectDemoUser(page, 'USER-A')
 
-    await expect(card(page, 'ST-01')).toContainText(/6\s*pin FAM_A/)
+    await expect(card(page, 'ST-01')).toContainText(/6\s*pin LFP 48V/)
     await card(page, 'ST-01').click()
-    await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (FAM_A)' }).click()
+    await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (LFP 48V)' }).click()
 
     await expect(dialog(page)).toContainText('Bản nháp chưa giữ tồn kho')
     await expect(dialog(page)).toContainText('ST-01')
-    await expect(dialog(page)).toContainText('FAM_A')
+    await expect(dialog(page)).toContainText('LFP 48V')
     await expect(dialog(page)).toContainText('1 pin')
     await expect(dialog(page)).toContainText('15 phút')
     expect(getStock('ST-01', 'FAM_A')).toBe(6)
@@ -171,7 +161,7 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
 
     // Return to station list: ST-01 reflects live DB stock = 5
     await page.getByRole('link', { name: 'Tìm trạm' }).click()
-    await expect(card(page, 'ST-01')).toContainText(/5\s*pin FAM_A/)
+    await expect(card(page, 'ST-01')).toContainText(/5\s*pin LFP 48V/)
 
     // Switch to USER-B: cannot list or access USER-A's order, stock untouched
     await selectDemoUser(page, 'USER-B')
@@ -199,7 +189,7 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
     await expect(orderPanel(page).getByRole('button', { name: 'Hủy đơn này' })).toHaveCount(0)
 
     await page.getByRole('link', { name: 'Tìm trạm' }).click()
-    await expect(card(page, 'ST-01')).toContainText(/6\s*pin FAM_A/)
+    await expect(card(page, 'ST-01')).toContainText(/6\s*pin LFP 48V/)
   })
 
   test('AE-21 reopens a pending form confirmation and replays it without booking a second battery', async ({ page }) => {
@@ -210,7 +200,7 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
     })
     const openForm = async (station = 'ST-01') => {
       await card(page, station).click()
-      await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (FAM_A)' }).click()
+      await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (LFP 48V)' }).click()
     }
     const closeForm = () => dialog(page).getByRole('button', { name: 'Đóng biểu mẫu đặt pin' }).click()
     const reconcile = dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' })
@@ -278,7 +268,7 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
     await page.goto('/')
     await selectDemoUser(page, 'USER-A')
     await card(page, 'ST-01').click()
-    await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (FAM_A)' }).click()
+    await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (LFP 48V)' }).click()
     await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
     const reconcile = dialog(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' })
     await expect(reconcile).toBeEnabled()
@@ -321,10 +311,10 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
 
     await page.goto('/')
     await selectDemoUser(page, 'USER-A')
-    await expect(card(page, 'ST-01')).toContainText(/1\s*pin FAM_A/)
+    await expect(card(page, 'ST-01')).toContainText(/1\s*pin LFP 48V/)
 
     await card(page, 'ST-01').click()
-    await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (FAM_A)' }).click()
+    await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (LFP 48V)' }).click()
     await expect(dialog(page)).toContainText('Bản nháp chưa giữ tồn kho')
 
     // Isolated API context acts as USER-B and takes the last battery while USER-A is reviewing the draft
@@ -373,7 +363,7 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
     await selectDemoUser(page, 'USER-A')
 
     await card(page, 'ST-01').click()
-    await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (FAM_A)' }).click()
+    await dialog(page).getByRole('button', { name: 'Đặt giữ 1 pin (LFP 48V)' }).click()
     await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
     await expect(dialog(page)).toContainText('Đơn đặt pin đã được tạo')
     await dialog(page).getByRole('button', { name: 'Xem đơn của tôi' }).click()
@@ -402,7 +392,7 @@ test.describe('Full-stack reservation journeys (Real FastAPI + Real PostgreSQL)'
     await selectDemoUser(page, 'USER-A')
 
     // ST-05 (OPEN, FAM_A stock = 0) shows disabled booking button
-    await expect(card(page, 'ST-05')).toContainText(/0\s*pin FAM_A/)
+    await expect(card(page, 'ST-05')).toContainText(/0\s*pin LFP 48V/)
     await card(page, 'ST-05').click()
     await expect(dialog(page).getByRole('button', { name: /không khả dụng/ })).toBeDisabled()
     await dialog(page).getByRole('button', { name: 'Đóng chi tiết trạm' }).click()

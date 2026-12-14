@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { selectDemoUser } from './helpers/demoAuth.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -72,17 +73,6 @@ function getStock(stationId = 'ST-01', familyCode = 'FAM_A') {
   return rows[0][0]
 }
 
-async function selectDemoUser(page, user) {
-  const select = page.getByLabel('Phiên demo:')
-  await expect(select).toBeEnabled()
-  const sessionPosted = page.waitForResponse(
-    (res) => res.url().includes('/api/v1/demo-session') && res.request().method() === 'POST' && res.status() === 201,
-  )
-  await select.selectOption(user)
-  await sessionPosted
-  await expect(select).toBeEnabled()
-  await expect(select).toHaveValue(user)
-}
 
 async function sendChatMessage(page, text) {
   const chat = chatDialog(page)
@@ -193,7 +183,7 @@ test.describe('WBS 3.3.2 Full-stack Regression & Internal UAT (Real FastAPI + Re
     expect(getStock('ST-03', 'FAM_A')).toBe(8)
 
     await page.getByRole('link', { name: 'Tìm trạm' }).click()
-    await expect(card(page, 'ST-03')).toContainText(/8\s*pin FAM_A/)
+    await expect(card(page, 'ST-03')).toContainText(/8\s*pin LFP 48V/)
   })
 
   test('UAT-03: Cross-user switch clears private chat turns and isolates orders', async ({ page }) => {
@@ -235,14 +225,14 @@ test.describe('WBS 3.3.2 Full-stack Regression & Internal UAT (Real FastAPI + Re
     const chat = chatDialog(page)
     await chat.locator('summary').click()
     await chat.getByLabel('Vĩ độ').fill('')
-    await chat.getByRole('combobox', { name: 'Nhóm pin', exact: true }).selectOption('')
+    await chat.getByRole('combobox', { name: 'Loại pin', exact: true }).selectOption('')
 
     // Missing location & family -> clarification card -> fill LOC-01 + FAM_A -> resume search
     await sendChatMessage(page, 'Tìm trạm đổi pin trong bán kính 2 km.')
     const resumeBtn = chat.getByRole('button', { name: 'Tiếp tục yêu cầu' })
     await expect(resumeBtn).toBeDisabled()
-    await chat.getByRole('button', { name: 'Chọn LOC-01' }).click()
-    await chat.getByRole('combobox', { name: 'Nhóm pin', exact: true }).selectOption('FAM_A')
+    await chat.getByRole('button', { name: 'Chọn Hai Bà Trưng' }).click()
+    await chat.getByRole('combobox', { name: 'Loại pin', exact: true }).selectOption('FAM_A')
     await expect(resumeBtn).toBeEnabled()
     await resumeBtn.click()
     await expect(chat.getByTestId('chat-station-row-ST-01')).toBeVisible()

@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test'
+import { mockDemoCapability, respondWithDemoSession, selectDemoUser, sessionRoute } from './helpers/demoAuth.js'
 
 const card = (page, id) => page.locator('#station-list').getByRole('button', { name: new RegExp(id) })
-const dialog = (page) => page.getByRole('dialog')
+const dialog = (page) => page.getByRole('dialog').filter({ visible: true })
 const styleUrl = 'https://tiles.openfreemap.org/styles/liberty'
 
 const DRAFT_UUID = '9a7e3c52-1f4b-4d8a-b6c2-0e5f7a9b1d34'
@@ -49,15 +50,10 @@ const sampleReservation = (overrides = {}) => ({
 })
 
 test.beforeEach(async ({ page }) => {
+  await mockDemoCapability(page)
   await page.route(styleUrl, (route) => route.abort())
-  await page.route('**/api/v1/demo-session', async (route) => {
-    await route.fulfill({
-      status: 200,
-      json: {
-        session: { demo_user: 'USER-A', expires_at: new Date(Date.now() + 3600_000).toISOString() },
-        csrf_token: CSRF_TOKEN,
-      },
-    })
+  await page.route(sessionRoute, async (route) => {
+    await respondWithDemoSession(route, 'USER-A', CSRF_TOKEN)
   })
 })
 
@@ -80,7 +76,7 @@ test('AE-09 creates no order before confirmation and displays server hold_minute
 
   await expect(dialog(page)).toContainText('Bản nháp chưa giữ tồn kho')
   await expect(dialog(page)).toContainText('ST-01')
-  await expect(dialog(page)).toContainText('FAM_A')
+  await expect(dialog(page)).toContainText('LFP 48V')
   await expect(dialog(page)).toContainText('1 pin')
   await expect(dialog(page)).toContainText('25 phút')
   expect(confirmCalls).toBe(0)
@@ -282,7 +278,7 @@ test('AE-11 / AE-21 reconciles a lost confirmation across reconnect and transien
   await expect(dialog(page).getByRole('button', { name: 'Tạo bản nháp mới' })).toHaveCount(0)
   await reconcile.click()
   await dialog(page).getByRole('button', { name: 'Làm mới phiên' }).click()
-  await expect(dialog(page).getByRole('alert')).toContainText('Phiên demo đã được làm mới')
+  await expect(dialog(page).getByRole('alert')).toContainText('Phiên đăng nhập đã được làm mới')
   await expect(dialog(page).getByRole('button', { name: 'Tạo bản nháp mới' })).toHaveCount(0)
   await reconcile.click()
 
@@ -294,19 +290,10 @@ test('AE-11 / AE-21 reconciles a lost confirmation across reconnect and transien
 
 test('AE-17 reports DRAFT_EXPIRED and AE-23f recovers from 401 SESSION_REQUIRED', async ({ page }) => {
   let authed = false
-  await page.unroute('**/api/v1/demo-session')
-  await page.route('**/api/v1/demo-session', async (route) => {
-    if (route.request().method() === 'POST') {
-      authed = true
-      await route.fulfill({
-        status: 201,
-        json: {
-          session: { demo_user: 'USER-A', expires_at: new Date(Date.now() + 3600_000).toISOString() },
-          csrf_token: CSRF_TOKEN,
-        },
-      })
-      return
-    }
+  await page.unroute(sessionRoute)
+  await page.route(sessionRoute, async (route) => {
+    if (route.request().method() === 'POST') authed = true
+    if (authed) return respondWithDemoSession(route, 'USER-A', CSRF_TOKEN)
     await route.fulfill({
       status: 401,
       json: { error: { code: 'SESSION_REQUIRED', message: 'Vui lòng chọn người dùng demo.', details: [] } },
@@ -343,8 +330,9 @@ test('AE-17 reports DRAFT_EXPIRED and AE-23f recovers from 401 SESSION_REQUIRED'
   await card(page, 'ST-01').click()
   await dialog(page).getByRole('button', { name: /Đặt giữ 1 pin/ }).click()
 
-  await expect(dialog(page).getByRole('alert')).toContainText('Cần chọn người dùng demo')
-  await dialog(page).getByRole('button', { name: 'Đăng nhập demo USER-A' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Vui lòng đăng nhập để đặt pin')
+  await dialog(page).getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await selectDemoUser(page, 'USER-A')
   await expect(dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' })).toBeVisible()
   expect(draftCount).toBeGreaterThanOrEqual(1)
   const countBeforeRefresh = draftCount
@@ -361,16 +349,10 @@ test('403 CSRF_INVALID refreshes session token and 409 REQUEST_IN_PROGRESS honor
   let csrf = 'csrf_old_token'
   const confirmCalls = []
 
-  await page.unroute('**/api/v1/demo-session')
-  await page.route('**/api/v1/demo-session', async (route) => {
+  await page.unroute(sessionRoute)
+  await page.route(sessionRoute, async (route) => {
     csrf = 'csrf_refreshed_token'
-    await route.fulfill({
-      status: 200,
-      json: {
-        session: { demo_user: 'USER-A', expires_at: new Date(Date.now() + 3600_000).toISOString() },
-        csrf_token: csrf,
-      },
-    })
+    await respondWithDemoSession(route, 'USER-A', csrf)
   })
   await page.route('**/api/v1/reservation-drafts', async (route) => {
     await route.fulfill({ status: 201, json: { is_simulated: true, draft: sampleDraft() } })
@@ -433,18 +415,12 @@ test('truncated 201 JSON triggers UNKNOWN_OUTCOME and switching user on 401 crea
   let draftCalls = 0
   let confirmCalls = 0
 
-  await page.unroute('**/api/v1/demo-session')
-  await page.route('**/api/v1/demo-session', async (route) => {
+  await page.unroute(sessionRoute)
+  await page.route(sessionRoute, async (route) => {
     if (route.request().method() === 'POST') {
       activeUser = route.request().postDataJSON().demo_user
     }
-    await route.fulfill({
-      status: 200,
-      json: {
-        session: { demo_user: activeUser, expires_at: new Date(Date.now() + 3600_000).toISOString() },
-        csrf_token: `csrf_${activeUser}`,
-      },
-    })
+    await respondWithDemoSession(route, activeUser, `csrf_${activeUser}`)
   })
   await page.route('**/api/v1/reservation-drafts', async (route) => {
     draftCalls += 1
@@ -482,7 +458,8 @@ test('truncated 201 JSON triggers UNKNOWN_OUTCOME and switching user on 401 crea
   // Confirm hits 401 SESSION_EXPIRED -> switch from USER-A to USER-B -> must create a fresh draft
   await dialog(page).getByRole('button', { name: 'Xác nhận đặt 1 pin' }).click()
   await expect(dialog(page).getByRole('alert')).toContainText('Phiên demo đã hết hạn')
-  await dialog(page).getByRole('button', { name: 'USER-B', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await selectDemoUser(page, 'USER-B')
   await expect(dialog(page)).toContainText(SECOND_DRAFT_UUID)
   expect(draftCalls).toBeGreaterThan(draftsBeforeSwitch)
 
