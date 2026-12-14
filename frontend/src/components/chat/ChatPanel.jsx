@@ -246,8 +246,9 @@ export default function ChatPanel({ open, online, connectionRevision, onClose, f
               send(input)
             }
           }}/>
-          <button disabled={chatDisabled || !input.trim()}>Gửi</button></div>
-        {sending && <button type="button" onClick={cancelChat}>Dừng chờ</button>}
+          {sending
+            ? <button type="button" onClick={cancelChat}>Dừng chờ</button>
+            : <button disabled={chatDisabled || !input.trim()}>Gửi</button>}</div>
       </form>
     </div>
   </dialog>

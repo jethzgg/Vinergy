@@ -289,7 +289,8 @@ test('session expiry, cancellation and user switch discard private turns and lat
   const gate = new Promise(resolve => { release = resolve })
   s.onChat = async r => { await gate; await r.fulfill({ json: reply() }).catch(() => {}) }
   await submit(page, 'Yêu cầu riêng USER-A')
-  await expect(chat(page).getByRole('button', { name: 'Gửi', exact: true })).toBeDisabled()
+  await expect(chat(page).getByRole('button', { name: 'Gửi', exact: true })).toHaveCount(0)
+  await expect(chat(page).getByRole('button', { name: 'Dừng chờ', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await selectDemoUser(page, 'USER-B')
   await open(page)
