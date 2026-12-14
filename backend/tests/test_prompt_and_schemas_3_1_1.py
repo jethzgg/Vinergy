@@ -9,9 +9,11 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 from google.genai import types
 
+from app.llm import orchestrator
 from app.llm.providers.google_genai import _strip_unsupported_keywords
 from app.llm.schemas import load_tool_schemas
 
@@ -143,3 +145,38 @@ def test_tool_schemas_v2_builds_valid_google_function_declarations() -> None:
             parameters=cleaned,
         )
         assert decl.name == spec.name
+
+
+def test_bundled_llm_assets_stay_in_sync_with_docs() -> None:
+    """Bundled assets inside backend/app/llm/assets must match canonical docs files."""
+    assets_dir = REPO_ROOT / "backend" / "app" / "llm" / "assets"
+    assert (assets_dir / "tool_schemas.json").read_bytes() == SCHEMAS_PATH.read_bytes()
+    assert (assets_dir / "system_prompt_v1.md").read_bytes() == PROMPT_PATH.read_bytes()
+
+
+def test_bundled_llm_assets_fallback_when_docs_absent(monkeypatch) -> None:
+    """Serverless bundles without docs/ fall back to backend/app/llm/assets."""
+    monkeypatch.setattr(
+        "app.llm.schemas.get_settings",
+        lambda: SimpleNamespace(tool_schemas_path="/nonexistent/tool_schemas.json"),
+    )
+    monkeypatch.setattr(
+        orchestrator,
+        "_REPO_PROMPT_PATH",
+        Path("/nonexistent/system_prompt_v1.md"),
+    )
+
+    load_tool_schemas.cache_clear()
+    orchestrator._versioned_prompt.cache_clear()
+    try:
+        bundle = load_tool_schemas()
+        assert bundle.tool_names == frozenset(
+            {"search_stations", "get_station_detail", "prepare_reservation_draft"}
+        )
+        prompt = orchestrator._versioned_prompt()
+        assert "{location_status}" in prompt
+        assert "{family_code_status}" in prompt
+        assert "{active_draft_status}" in prompt
+    finally:
+        load_tool_schemas.cache_clear()
+        orchestrator._versioned_prompt.cache_clear()

@@ -16,6 +16,7 @@ from typing import Any
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
+_BUNDLED_SCHEMA_PATH = Path(__file__).resolve().parent / "assets" / "tool_schemas.json"
 
 
 @dataclass(frozen=True)
@@ -51,7 +52,11 @@ class ToolSchemaBundle:
 @lru_cache(maxsize=1)
 def load_tool_schemas(path: str | None = None) -> ToolSchemaBundle:
     """Load and validate tool_schemas.json. Cached for the process lifetime."""
-    schema_path = Path(path or get_settings().tool_schemas_path)
+    if path is not None:
+        schema_path = Path(path)
+    else:
+        configured = Path(get_settings().tool_schemas_path)
+        schema_path = configured if configured.is_file() else _BUNDLED_SCHEMA_PATH
     logger.info("Loading tool schemas from %s", schema_path)
 
     with open(schema_path, encoding="utf-8") as f:

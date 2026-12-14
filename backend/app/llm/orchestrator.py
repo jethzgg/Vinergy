@@ -62,9 +62,13 @@ Bạn là trợ lý ảo của Vinergy, một hệ thống demo tìm kiếm tr�
 """
 
 
+_REPO_PROMPT_PATH = Path(__file__).resolve().parents[3] / "docs" / "prompts" / "system_prompt_v1.md"
+_BUNDLED_PROMPT_PATH = Path(__file__).resolve().parent / "assets" / "system_prompt_v1.md"
+
+
 @lru_cache(maxsize=1)
 def _versioned_prompt() -> str:
-    path = Path(__file__).resolve().parents[3] / "docs" / "prompts" / "system_prompt_v1.md"
+    path = _REPO_PROMPT_PATH if _REPO_PROMPT_PATH.is_file() else _BUNDLED_PROMPT_PATH
     text = path.read_text(encoding="utf-8")
     _, begin, fenced = text.partition("\n```prompt\n")
     template, end, _ = fenced.partition("\n```")
