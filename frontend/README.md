@@ -10,7 +10,7 @@ From the repository root, start FastAPI in one terminal. These commands use Powe
 cd backend
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m uvicorn app.main:app --reload --no-access-log
+.\.venv\Scripts\python -m uvicorn app.main:app --reload --no-access-log --no-proxy-headers
 ```
 
 The backend serves an in-memory SQLite copy of the repository seed when `DATABASE_URL` is unset. An existing seeded PostgreSQL database can be selected with the backend's `DATABASE_URL`. The versioned health endpoint is available at `http://127.0.0.1:8000/api/v1/health`.
@@ -72,7 +72,7 @@ Order Management reads the selected order again on navigation to `/#orders/{rese
 
 ## Use the station and reservation assistant (WBS 3.1.5)
 
-1. Configure the seeded PostgreSQL database, session secret, demo login and cookie settings described above. From `backend/`, activate its virtual environment, install `requirements.txt` and run `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`. From `frontend/`, run `npm ci` and `npm run dev -- --host 127.0.0.1`. Open `http://127.0.0.1:5173`. The default API base is `http://127.0.0.1:8000/api/v1`. For a different deployment set `VITE_API_BASE_URL` and the backend's `CORS_ORIGINS` for the frontend origin.
+1. Configure the seeded PostgreSQL database, session secret, demo login and cookie settings described above. From `backend/`, activate its virtual environment, install `requirements.txt` and run `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log`. From `frontend/`, run `npm ci` and `npm run dev -- --host 127.0.0.1`. Open `http://127.0.0.1:5173`. The default API base is `http://127.0.0.1:8000/api/v1`. For a different deployment set `VITE_API_BASE_URL` and the backend's `CORS_ORIGINS` for the frontend origin.
 2. Select a user in **Phiên demo** to create the session. Open **Trợ lý chat** in the header. Expand **Vị trí và nhóm pin** to edit the current form coordinates and fictional family, use browser location, or select LOC-01. Clearing a coordinate or the family sends the corresponding context as `null`. Enter sends a message, Shift+Enter adds a line, and Escape closes the panel. Closing cancels a pending chat read. A confirmation already sent can still finish.
 3. The client posts the trimmed message and only `context.location` and `context.family_code` to `POST /api/v1/chat`. The existing cookie and CSRF header identify and protect the session. Search and detail cards show the station service's stock, port counts, straight-line distances and eligibility. **Xem chi tiết** requests a new detail turn. When context is missing, supply it and press **Tiếp tục yêu cầu** to resend the original request, including its radius.
 4. For a battery request, review the server-issued draft ID, station, family, one-battery quantity, hold duration and draft expiry. The draft holds no inventory. Press **Xác nhận đặt 1 pin** to submit the displayed contents to the existing Reservation API. A new turn or changed station/context retires the previous open approval. A matching reservation from a 201 or a 200 with `Idempotent-Replayed: true` displays the order ID, current status and hold expiry. **Xem đơn của tôi** opens the existing order detail.
@@ -110,3 +110,24 @@ Playwright starts FastAPI on port 8013 and Vite on 5183 using an isolated seeded
 Run `python -m pytest -q` from `backend/` for the service suite and `npm run check:oracle` from `prototypes/station-search/` for the prototype oracle. PostgreSQL tests require a separately provisioned, disposable `TEST_DATABASE_URL` as described in the backend test module.
 
 Run `npm test -- orders.spec.js` in `frontend/` for the order screen and `npm test -- reservation.spec.js` for navigation after confirmation. The full `npm test` runs both together with station discovery checks.
+
+### Google OAuth and demo sign-in
+
+Local OAuth uses `http://127.0.0.1:5173` for the frontend and
+`http://127.0.0.1:8000/api/v1/auth/google/callback` as the exact Google
+redirect URI. Use the same hostname for the browser and API. Apply all
+PostgreSQL migrations, including 003 (identities) and 004 (auth quotas),
+before enabling auth. Set Google credentials in the server environment.
+
+On an HTTPS preview, use its stable origin as `FRONTEND_ORIGIN`, register
+the exact callback on that origin, set `VITE_API_BASE_URL=/api/v1` and
+`COOKIE_SECURE=true`. Set `DEMO_LOGIN_ENABLED=false` to hide the sample
+accounts and `PARTNER_LINK_DEMO_ENABLED=false` to disable simulated partner
+linking. Enable `AUTH_TRUST_VERCEL_IP` only after verifying direct Vercel
+ingress. Rate limits and their defaults are documented in `.env.example`.
+
+The full-stack Playwright suite uses an isolated `*_test` database and
+an injected Google provider. Confirm production configuration with a real
+test Google account on an HTTPS preview.
+
+Disable access logs that capture full request URLs on OAuth callbacks. The unified logout revokes the server session and leaves the shared cookie slot untouched so a late response cannot erase a newly issued session in another tab. A revoked cookie cannot authorize requests.
