@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mockDemoCapability, accountButton, respondWithDemoSession, selectDemoUser, sessionRoute } from './helpers/demoAuth.js'
 import { randomUUID } from 'node:crypto'
 
 const base = 'http://127.0.0.1:8013/api/v1'
@@ -17,14 +18,14 @@ const confirm = page => chat(page).getByRole('button', { name: 'Xác nhận đ�
 const confirmed = page => chat(page).getByRole('heading', { name: /Đã xác nhận đơn/ })
 
 async function setup(page) {
+  await mockDemoCapability(page)
   const state = { user: 'USER-A', token: randomUUID(), reads: 0, chat: [], writes: [] }
   await page.context().addCookies([{ name: 'vinergy_sid', value: 'fixture-session', url: base, httpOnly: true }])
   await page.route('https://tiles.openfreemap.org/**', r => r.abort())
-  await page.route('**/api/v1/demo-session', async r => {
+  await page.route(sessionRoute, async r => {
     if (r.request().method() === 'POST') state.user = r.request().postDataJSON().demo_user
     state.reads++
-    await r.fulfill({ status: r.request().method() === 'POST' ? 201 : 200,
-      json: { session: { demo_user: state.user, expires_at: new Date(Date.now() + 3600000).toISOString() }, csrf_token: state.token } })
+    await respondWithDemoSession(r, state.user, state.token)
   })
   await page.route('**/api/v1/chat', async r => {
     const req = r.request()
@@ -49,7 +50,7 @@ async function setup(page) {
     await state.onConfirm(r)
   })
   await page.goto('/')
-  await expect(page.locator('#header-demo-user')).toHaveValue('USER-A')
+  await expect(accountButton(page)).toHaveText('minh.nguyen@vinergy.vn')
   await open(page)
   return state
 }
@@ -115,7 +116,7 @@ test('Target A · clarify both fields, resume original radius, inspect fresh Fas
   const pane = chat(page)
   await pane.locator('summary').click()
   await pane.getByLabel('Vĩ độ').fill('')
-  await pane.getByRole('combobox', { name: 'Nhóm pin', exact: true }).selectOption('')
+  await pane.getByRole('combobox', { name: 'Loại pin', exact: true }).selectOption('')
   const message = 'Tìm trạm đổi pin gần tôi trong bán kính 2 km.'
   s.onChat = async (r, body) => {
     const ctx = body.context
@@ -134,8 +135,8 @@ test('Target A · clarify both fields, resume original radius, inspect fresh Fas
   await submit(page, message)
   const resume = pane.getByRole('button', { name: 'Tiếp tục yêu cầu' })
   await expect(resume).toBeDisabled()
-  await pane.getByRole('button', { name: 'Chọn LOC-01' }).click()
-  await pane.getByRole('combobox', { name: 'Nhóm pin', exact: true }).selectOption('FAM_A')
+  await pane.getByRole('button', { name: 'Chọn Hai Bà Trưng' }).click()
+  await pane.getByRole('combobox', { name: 'Loại pin', exact: true }).selectOption('FAM_A')
   await resume.click()
   const row = pane.getByTestId('chat-station-row-ST-05')
   await expect(row).toContainText('0 pin khả dụng')
@@ -145,7 +146,7 @@ test('Target A · clarify both fields, resume original radius, inspect fresh Fas
   await expect(detail.getByRole('button', { name: /Tạo bản nháp/ })).toHaveCount(0)
   expect(s.writes).toHaveLength(0)
   await page.keyboard.press('Escape')
-  await expect(pane).toHaveCount(0)
+  await expect(pane).toBeHidden()
   await open(page)
   await expect(detail).toBeVisible()
 })
@@ -225,7 +226,7 @@ for (const fault of ['lost response', 'missing ID', 'mismatched draft', '200 wit
     await page.keyboard.press('Escape')
     if (fault === 'lost response') {
       await page.reload()
-      await expect(page.locator('#header-demo-user')).toHaveValue('USER-A')
+      await expect(accountButton(page)).toHaveText('minh.nguyen@vinergy.vn')
     }
     await open(page)
     await chat(page).getByRole('button', { name: 'Đối soát bằng khóa cũ' }).click()
@@ -288,15 +289,16 @@ test('session expiry, cancellation and user switch discard private turns and lat
   const gate = new Promise(resolve => { release = resolve })
   s.onChat = async r => { await gate; await r.fulfill({ json: reply() }).catch(() => {}) }
   await submit(page, 'Yêu cầu riêng USER-A')
-  await expect(chat(page).getByRole('button', { name: 'Gửi', exact: true })).toBeDisabled()
+  await expect(chat(page).getByRole('button', { name: 'Gửi', exact: true })).toHaveCount(0)
+  await expect(chat(page).getByRole('button', { name: 'Dừng chờ', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.locator('#header-demo-user').selectOption('USER-B')
+  await selectDemoUser(page, 'USER-B')
   await open(page)
   release()
   await expect(chat(page)).not.toContainText('Yêu cầu riêng')
   s.onChat = r => r.fulfill({ status: 401, json: { error: error('SESSION_EXPIRED', 'Phiên hết hạn.') } })
   await submit(page, 'Tìm trạm')
-  await expect(chat(page)).toContainText('Phiên demo không còn hiệu lực')
+  await expect(chat(page)).toContainText('Phiên đăng nhập không còn hiệu lực')
   await expect(chat(page).getByRole('button', { name: 'Gửi', exact: true })).toBeDisabled()
 })
 
@@ -332,7 +334,7 @@ test('charging ports, multiple batteries and family changes never leave an obsol
   const draft = await draftFixture(request)
   await renderDraft(page, s, draft)
   await chat(page).locator('summary').click()
-  await chat(page).getByRole('combobox', { name: 'Nhóm pin' }).selectOption('FAM_B')
+  await chat(page).getByRole('combobox', { name: 'Loại pin' }).selectOption('FAM_B')
   await expect(confirm(page)).toHaveCount(0)
   await submit(page, 'Đặt giúp tôi 2 viên pin.')
   await expect(chat(page).getByRole('button', { name: 'Đồng ý tạo bản nháp 1 pin' })).toBeVisible()

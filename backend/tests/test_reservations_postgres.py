@@ -259,7 +259,7 @@ def test_ae09_draft_holds_no_stock(client, url):
     d = body["draft"]
     assert d["status"] == "OPEN" and d["reservation_id"] is None
     assert d["station"] == {
-        "station_id": "ST-01", "name": "Vinergy Demo Station 01", "area_label": "Hai Ba Trung demo area",
+        "station_id": "ST-01", "name": "Vinergy Bách Khoa", "area_label": "Quận Hai Bà Trưng, Hà Nội",
         "coordinates": {"lat": 21.005, "lng": 105.8435}, "distance_km": None, "distance_display": None,
     }
     assert (d["family_code"], d["quantity"], d["available_batteries"], d["hold_minutes"]) == ("FAM_A", 1, 6, 15)
@@ -341,8 +341,8 @@ def test_ae10_confirm_takes_exactly_one_battery(client, url, svc, clock):
     assert "idempotent-replayed" not in response.headers
     assert r == {
         "reservation_id": r["reservation_id"], "status": "ACTIVE", "draft_id": d["draft_id"],
-        "station": {"station_id": "ST-01", "name": "Vinergy Demo Station 01",
-                    "area_label": "Hai Ba Trung demo area", "coordinates": {"lat": 21.005, "lng": 105.8435}},
+        "station": {"station_id": "ST-01", "name": "Vinergy Bách Khoa",
+                    "area_label": "Quận Hai Bà Trưng, Hà Nội", "coordinates": {"lat": 21.005, "lng": 105.8435}},
         "family_code": "FAM_A", "quantity": 1,
         "created_at": "2026-11-25T08:04:00Z", "expires_at": "2026-11-25T08:19:00Z",  # AE-10b: 15 min from confirm
         "cancelled_at": None, "expired_at": None,

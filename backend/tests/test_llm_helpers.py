@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
-from app.llm.providers.google_genai import _strip_unsupported_keywords
+from google.genai import types
+
+from app.llm.orchestrator import LLMOrchestrator
+from app.llm.providers.base import BaseLLMProvider, LLMResponse, ToolCall
+from app.llm.providers.google_genai import GoogleGenAIProvider, _strip_unsupported_keywords
 from app.llm.tool_adapter import execute_tool
 
 
@@ -96,3 +102,111 @@ class TestToolAdapterEdgeCases:
         )
         assert res6["ok"] is False
         assert any(d["reason"] == "UNKNOWN_PARAM" for d in res6["error"]["details"])
+
+
+class TestThoughtSignaturePreservation:
+    def _make_provider(self, monkeypatch, fake_client=None):
+        monkeypatch.setattr(
+            "app.llm.providers.google_genai.get_settings",
+            lambda: SimpleNamespace(llm_provider_calls_per_minute=30),
+        )
+        monkeypatch.setattr(
+            "app.llm.providers.google_genai.google_call_limiter.is_allowed",
+            lambda *_args, **_kwargs: (True, 0),
+        )
+        provider = GoogleGenAIProvider(api_key="test-key", model="gemini-4-hydrogen")
+        if fake_client is not None:
+            provider._client = fake_client
+        return provider
+
+    def test_send_message_preserves_thought_signature_and_skips_thought_text(self, monkeypatch):
+        sig = b"opaque-thought-sig"
+        fake_response = SimpleNamespace(
+            candidates=[
+                SimpleNamespace(
+                    content=SimpleNamespace(
+                        parts=[
+                            SimpleNamespace(text="internal reasoning", thought=True, function_call=None),
+                            SimpleNamespace(
+                                text=None,
+                                thought=False,
+                                function_call=SimpleNamespace(name="search_stations", args={"service_type": "CHARGING"}),
+                                thought_signature=sig,
+                            ),
+                        ]
+                    )
+                )
+            ]
+        )
+        fake_client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **_kw: fake_response))
+        provider = self._make_provider(monkeypatch, fake_client)
+
+        res = provider.send_message(
+            messages=[{"role": "user", "content": "Tìm trạm sạc"}],
+            tools=[],
+            system_prompt="sys",
+        )
+
+        assert res.finish_reason == "TOOL_CALL"
+        assert res.text is None
+        assert res.tool_calls == [
+            ToolCall(name="search_stations", args={"service_type": "CHARGING"}, thought_signature=sig)
+        ]
+
+    def test_build_contents_replays_thought_signature_and_groups_tool_responses(self, monkeypatch):
+        sig = b"opaque-thought-sig"
+        provider = self._make_provider(monkeypatch)
+        contents = provider._build_contents([
+            {"role": "user", "content": "Tìm trạm"},
+            {
+                "role": "model",
+                "content": None,
+                "tool_calls": [
+                    {"name": "search_stations", "args": {"service_type": "CHARGING"}, "thought_signature": sig},
+                    {"name": "get_station_detail", "args": {"station_id": "ST-01"}},
+                ],
+            },
+            {"role": "tool", "tool_name": "search_stations", "content": {"ok": True}},
+            {"role": "tool", "tool_name": "get_station_detail", "content": {"ok": True}},
+        ])
+
+        assert len(contents) == 3
+        assert contents[1].role == "model"
+        assert contents[1].parts[0].thought_signature == sig
+        assert contents[1].parts[1].thought_signature is None
+        assert contents[2].role == "user"
+        assert len(contents[2].parts) == 2
+        assert contents[2].parts[0].function_response.name == "search_stations"
+        assert contents[2].parts[1].function_response.name == "get_station_detail"
+
+    def test_orchestrator_passes_thought_signature_to_round_2(self):
+        sig = b"round-1-sig"
+        seen_messages = []
+
+        class TwoTurnProvider(BaseLLMProvider):
+            def send_message(self, *, messages, tools, system_prompt):
+                seen_messages.append([dict(m) for m in messages])
+                if len(seen_messages) == 1:
+                    return LLMResponse(
+                        tool_calls=[
+                            ToolCall(
+                                name="search_stations",
+                                args={"service_type": "CHARGING"},
+                                thought_signature=sig,
+                            )
+                        ],
+                        finish_reason="TOOL_CALL",
+                    )
+                return LLMResponse(text="Tìm thấy trạm.", finish_reason="STOP")
+
+        orchestrator = LLMOrchestrator(TwoTurnProvider())
+        result = orchestrator.handle(
+            message="Tìm trạm sạc gần tôi",
+            context={"location": {"lat": 21.005, "lng": 105.8435}, "family_code": "FAM_A"},
+        )
+
+        assert result.upstream_error is None
+        assert len(seen_messages) == 2
+        model_turn = seen_messages[1][1]
+        assert model_turn["role"] == "model"
+        assert model_turn["tool_calls"][0]["thought_signature"] == sig

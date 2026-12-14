@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sendChat, confirmedOrder, contextFromForm, describeError, bookingClarification } from '../../lib/chatApi.js'
 import { isDefinitiveConfirmationRejection } from '../../lib/reservationsApi.js'
+import { getFamilyLabel, getUserEmail } from '../../lib/searchOptions.js'
 import { StationSearchChatCard, StationDetailChatCard } from './StationChatCards.jsx'
 import ManualFormFallbackCard from './ManualFormFallbackCard.jsx'
 import ClarificationChatCard from './ClarificationChatCard.jsx'
@@ -34,11 +35,13 @@ function manualFilters(turn) {
   else if (/đổi pin|(?:đặt|giữ).*pin/u.test(text)) fields.service_type = 'SWAPPING'
   const family = text.match(/\b(fam_a|fam_b)\b/i)
   if (family) fields.family_code = family[1].toUpperCase()
+  else if (/\b(?:lfp\s*)?48v\b/i.test(text)) fields.family_code = 'FAM_A'
+  else if (/\b(?:lfp\s*)?72v\b/i.test(text)) fields.family_code = 'FAM_B'
   return fields
 }
 
 export default function ChatPanel({ open, online, connectionRevision, onClose, form, onContext, selectedId, user, sessionBusy,
-  sessionError, onRefresh, onUnauthorized, onManual, api, pendingByUser, onOrderCreated }) {
+  sessionError, userLabel, onRefresh, onUnauthorized, onManual, onRequestLogin, api, pendingByUser, onOrderCreated }) {
   const dialog = useRef(null)
   const thread = useRef(null)
   const composer = useRef(null)
@@ -194,11 +197,11 @@ export default function ChatPanel({ open, online, connectionRevision, onClose, f
     onCancel={e => { e.preventDefault(); onClose() }}>
     <div className="chat-shell">
       <header><div><h2 id="chat-title">Trợ lý Vinergy</h2>
-        <p>Dữ liệu mô phỏng · {user || 'Chưa chọn phiên demo'}</p></div>
+        <p>Dữ liệu mô phỏng · {user ? userLabel || getUserEmail(user) : 'Chưa đăng nhập'}</p></div>
         <button onClick={onClose} aria-label="Đóng trò chuyện">Đóng</button></header>
       {!online && <p className="chat-card" role="status">Bạn đang ngoại tuyến. Kết nối mạng để hỏi dữ liệu trạm mới.</p>}
       {open && <details className="chat-settings" open={!context.location || !context.family_code || undefined}>
-        <summary>Vị trí và nhóm pin · {context.family_code || 'Chưa chọn'} · {context.location ?
+        <summary>Vị trí và loại pin · {context.family_code ? getFamilyLabel(context.family_code) : 'Chưa chọn'} · {context.location ?
           `${context.location.lat}, ${context.location.lng}` : 'Chưa có vị trí'}</summary>
         <ChatContext form={form} busy={busy} onChange={onContext}/>
       </details>}
@@ -207,8 +210,12 @@ export default function ChatPanel({ open, online, connectionRevision, onClose, f
           <button disabled={chatDisabled} onClick={() => send('Tìm giúp tôi trạm sạc gần tôi nhất.')}>Tìm trạm sạc gần tôi</button>
           <button disabled={chatDisabled} onClick={() => send('Đặt giúp tôi 1 pin ở trạm gần nhất.')}>Chuẩn bị đặt 1 pin gần nhất</button>
         </div>}
-        {!user && <div role="alert"><p>{sessionError || 'Chọn người dùng trong mục Phiên demo để trò chuyện.'}</p>
-          <button onClick={() => { onClose(); requestAnimationFrame(() => document.getElementById('header-demo-user')?.focus()) }}>Chọn phiên demo</button>
+        {!user && <div role="alert"><p>{sessionError || 'Vui lòng đăng nhập để trò chuyện với trợ lý.'}</p>
+          <button onClick={() => {
+            onClose()
+            if (onRequestLogin) onRequestLogin()
+            else requestAnimationFrame(() => document.getElementById('header-demo-user')?.focus())
+          }}>Đăng nhập</button>
           <button onClick={() => onManual()}>Mở biểu mẫu thủ công</button></div>}
         {restored.current && draftCard(restored.current.draft)}
         {turns.map((turn, index) => <div className="chat-turn" key={index}>
@@ -239,8 +246,9 @@ export default function ChatPanel({ open, online, connectionRevision, onClose, f
               send(input)
             }
           }}/>
-          <button disabled={chatDisabled || !input.trim()}>Gửi</button></div>
-        {sending && <button type="button" onClick={cancelChat}>Dừng chờ</button>}
+          {sending
+            ? <button type="button" onClick={cancelChat}>Dừng chờ</button>
+            : <button disabled={chatDisabled || !input.trim()}>Gửi</button>}</div>
       </form>
     </div>
   </dialog>

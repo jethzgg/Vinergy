@@ -371,7 +371,7 @@ def test_provider_failure_after_the_draft_still_returns_it(url, services, failur
     assert result.upstream_error is None and result.fallback is None
     draft = result.tool_results[0]["data"]["draft"]
     assert sql(url, "SELECT draft_id::text, user_id FROM reservation_draft") == [(draft["draft_id"], "USER-A")]
-    assert "Vinergy Demo Station 01 (ST-01)" in result.reply and "Xác nhận" in result.reply
+    assert "Vinergy Bách Khoa (ST-01)" in result.reply and "Xác nhận" in result.reply
     assert stock(url) == 6
     assert len(provider.sent) == 1
 

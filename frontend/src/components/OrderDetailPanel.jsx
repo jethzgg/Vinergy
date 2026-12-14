@@ -1,6 +1,7 @@
 import { ExternalLink, Trash2 } from 'lucide-react'
 import { OrderStatusBadge } from './OrderStatusBadge.jsx'
 import { formatUtc } from '../lib/formatUtc.js'
+import { getFamilyLabel, getStationArea, getStationName } from '../lib/searchOptions.js'
 
 const noticeStyles = {
   info: 'border-charge-200 bg-charge-50 text-slate-900',
@@ -28,11 +29,11 @@ export function OrderDetailPanel({ id, order, loading, error, notice, onRefresh,
       {order && <>
         <div className="my-3"><OrderStatusBadge status={order.status} showCode /></div>
         <dl className="grid gap-4 rounded-lg border border-slate-200 p-3 text-sm sm:grid-cols-2">
-          <div><dt>Trạm đổi pin</dt><dd className="font-semibold">{order.station.station_id} · {order.station.name}</dd>
-            {order.station.area_label && <dd>{order.station.area_label}</dd>}
+          <div><dt>Trạm đổi pin</dt><dd className="font-semibold">{order.station.station_id} · {getStationName(order.station)}</dd>
+            {order.station.area_label && <dd>{getStationArea(order.station)}</dd>}
             {order.station.coordinates && <dd className="num">{order.station.coordinates.lat}, {order.station.coordinates.lng}</dd>}
           </div>
-          <div><dt>Nhóm pin và số lượng</dt><dd className="font-semibold">{order.family_code} · {order.quantity} pin</dd></div>
+          <div><dt>Loại pin và số lượng</dt><dd className="font-semibold">{getFamilyLabel(order.family_code)} · {order.quantity} pin</dd></div>
           <div><dt>Thời điểm tạo</dt><dd>{formatUtc(order.created_at)}</dd></div>
           <div><dt>Hạn giữ pin</dt><dd>{formatUtc(order.expires_at)}</dd></div>
           {order.status === 'CANCELLED' && <div><dt>Thời điểm hủy</dt><dd>{formatUtc(order.cancelled_at)}</dd></div>}

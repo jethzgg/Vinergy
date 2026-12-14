@@ -101,32 +101,34 @@ class GoogleGenAIProvider(BaseLLMProvider):
             role = msg["role"]
             # Map roles: user → user, model → model, tool → user (function response)
             if role == "tool":
-                # Function response
-                contents.append(
-                    types.Content(
-                        role="user",
-                        parts=[
-                            types.Part(
-                                function_response=types.FunctionResponse(
-                                    name=msg.get("tool_name", "unknown"),
-                                    response=msg.get("content", {}),
-                                )
-                            )
-                        ],
+                part = types.Part(
+                    function_response=types.FunctionResponse(
+                        name=msg.get("tool_name", "unknown"),
+                        response=msg.get("content", {}),
                     )
                 )
+                if (
+                    contents
+                    and contents[-1].role == "user"
+                    and contents[-1].parts
+                    and all(getattr(p, "function_response", None) is not None for p in contents[-1].parts)
+                ):
+                    contents[-1].parts.append(part)
+                else:
+                    contents.append(types.Content(role="user", parts=[part]))
             elif role == "model" and msg.get("tool_calls"):
                 # Model turn that produced tool calls
                 parts = []
                 for tc in msg["tool_calls"]:
-                    parts.append(
-                        types.Part(
-                            function_call=types.FunctionCall(
-                                name=tc["name"],
-                                args=tc["args"],
-                            )
+                    part_kwargs: dict[str, Any] = {
+                        "function_call": types.FunctionCall(
+                            name=tc["name"],
+                            args=tc["args"],
                         )
-                    )
+                    }
+                    if tc.get("thought_signature") is not None:
+                        part_kwargs["thought_signature"] = tc["thought_signature"]
+                    parts.append(types.Part(**part_kwargs))
                 if msg.get("content"):
                     parts.insert(0, types.Part(text=msg["content"]))
                 contents.append(types.Content(role="model", parts=parts))
@@ -173,7 +175,7 @@ class GoogleGenAIProvider(BaseLLMProvider):
         except Exception as exc:
             is_timeout = is_transport_timeout(exc) or getattr(exc, "code", None) in (408, 504)
             finish_reason = "TIMEOUT" if is_timeout else "ERROR"
-            logger.error("Gemini API %s (%s)", finish_reason, type(exc).__name__)
+            logger.error("Gemini API %s (%s, code=%s)", finish_reason, type(exc).__name__, getattr(exc, "code", None))
             return LLMResponse(
                 text=None,
                 finish_reason=finish_reason,
@@ -182,7 +184,7 @@ class GoogleGenAIProvider(BaseLLMProvider):
 
         # Parse response
         candidate = response.candidates[0] if response.candidates else None
-        if candidate is None:
+        if candidate is None or candidate.content is None or not candidate.content.parts:
             return LLMResponse(text="No response from model.", finish_reason="ERROR")
 
         text_parts: list[str] = []
@@ -194,8 +196,9 @@ class GoogleGenAIProvider(BaseLLMProvider):
                 tool_calls.append(ToolCall(
                     name=fc.name,
                     args=dict(fc.args) if fc.args else {},
+                    thought_signature=getattr(part, "thought_signature", None),
                 ))
-            elif part.text:
+            elif part.text and not getattr(part, "thought", False):
                 text_parts.append(part.text)
 
         finish_reason = "TOOL_CALL" if tool_calls else "STOP"

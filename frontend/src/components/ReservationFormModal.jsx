@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react'
-import { FAMILIES } from '../lib/searchOptions.js'
+import { FAMILIES, getFamilyLabel, getStationArea, getStationName, getUserEmail } from '../lib/searchOptions.js'
 import { confirmedOrder } from '../lib/chatApi.js'
 import { isDefinitiveConfirmationRejection, makeIdempotencyKey } from '../lib/reservationsApi.js'
 import { formatCountdown, useDialogFocusTrap } from '../lib/useDialogFocusTrap.js'
@@ -52,7 +52,8 @@ export default function ReservationFormModal({
   sessionUser,
   sessionBusy,
   reservationApi,
-  onSelectDemoUser,
+  onRequestLogin,
+  sessionVersion,
   onRefreshSession,
   onFindNearest,
   onViewOrders,
@@ -68,15 +69,17 @@ export default function ReservationFormModal({
   const [draftAttempt, setDraftAttempt] = useState(() => ({ connectionRevision }))
   const staleDraft = draftAttempt.connectionRevision !== connectionRevision
   const stockCurrent = online && !staleDraft
-  const draftUser = sessionBusy && !sessionUser ? undefined : sessionUser
-  const draft = draftState?.user === draftUser ? draftState?.value : null
+  const draftUser = sessionBusy ? undefined : sessionUser
+  const draft = draftState?.user === sessionUser && draftState?.version === sessionVersion ? draftState.value : null
   const pendingConfirm = pendingByUser.get(sessionUser)
   const needsReconciliation = Boolean(pendingConfirm)
   const submitting = phase === 'submitting'
 
+  const loadedDraft = useRef(draftState)
+  loadedDraft.current = draftState
   const confirmationRequest = useRef(null)
-  const activeUser = useRef(sessionUser)
-  activeUser.current = sessionUser
+  const activeSession = useRef(sessionVersion)
+  activeSession.current = sessionVersion
   const panelRef = useRef(null)
   const closeRef = useRef(null)
   const titleId = useId()
@@ -94,6 +97,8 @@ export default function ReservationFormModal({
   // Create draft (holds NO stock — BR-06 / AE-09). Never calls POST /reservations automatically.
   useEffect(() => {
     if (!request || !navigator.onLine || draftUser === undefined || pendingByUser.get(draftUser)) return
+    const saved = loadedDraft.current
+    if (saved?.user === draftUser && saved.version === sessionVersion && saved.attempt === draftAttempt && saved.request === request) return
     let alive = true
     const controller = new AbortController()
     setPhase('creating')
@@ -114,7 +119,7 @@ export default function ReservationFormModal({
           setPhase('draftError')
           return
         }
-        setDraft({ user: draftUser, value: res.body.draft })
+        setDraft({ user: draftUser, version: sessionVersion, attempt: draftAttempt, request, value: res.body.draft })
         setIdempotencyKey(makeIdempotencyKey())
         setPhase('ready')
       })
@@ -128,7 +133,7 @@ export default function ReservationFormModal({
       alive = false
       controller.abort()
     }
-  }, [request, draftAttempt, draftUser, pendingByUser, reservationApi])
+  }, [request, draftAttempt, draftUser, pendingByUser, reservationApi, sessionVersion])
 
   // Focus trap & Escape handling (mount-only effect; Escape locked while submitting).
   useDialogFocusTrap(panelRef, closeRef, onClose, !submitting)
@@ -139,11 +144,11 @@ export default function ReservationFormModal({
   }, [needsReconciliation, submitting])
 
   const refreshDraft = useCallback(() => {
-    if (!navigator.onLine || needsReconciliation) return
+    if (!navigator.onLine || sessionBusy || needsReconciliation) return
     setDraft(null)
     setPhase('creating')
     setDraftAttempt({ connectionRevision })
-  }, [connectionRevision, needsReconciliation])
+  }, [connectionRevision, needsReconciliation, sessionBusy])
 
   async function submitConfirmation(isRetry = false) {
     if (!navigator.onLine || !online || sessionBusy || !sessionUser || confirmationRequest.current) return
@@ -164,7 +169,7 @@ export default function ReservationFormModal({
       if (!res.ok) {
         const rejected = wasRejected(res, isRetry)
         if (rejected) pendingByUser.delete(sessionUser)
-        if (activeUser.current !== sessionUser) return
+        if (activeSession.current !== sessionVersion) return
         setError(res.body.error)
         setRetryAfter(res.headers?.retryAfter ?? null)
         setPhase(rejected && !draft ? 'draftError' : 'ready')
@@ -172,14 +177,14 @@ export default function ReservationFormModal({
       }
       const reservation = confirmedOrder(res, submission.payload)
       pendingByUser.delete(sessionUser)
-      if (activeUser.current !== sessionUser) return
+      if (activeSession.current !== sessionVersion) return
       onOrderCreated({
         reservation,
         idempotentReplayed: Boolean(res.headers?.idempotentReplayed),
         locationHeader: res.headers?.location ?? null,
       })
     } catch (err) {
-      if (controller.signal.aborted || activeUser.current !== sessionUser) return
+      if (controller.signal.aborted || activeSession.current !== sessionVersion) return
       setError({ code: 'UNKNOWN_OUTCOME', message: err.message })
       setPhase('ready')
     } finally {
@@ -188,22 +193,8 @@ export default function ReservationFormModal({
   }
 
   const handleSessionRestored = useCallback(() => {
-    setError(needsReconciliation ? { code: 'UNKNOWN_OUTCOME', message: 'Phiên demo đã được làm mới. Hãy đối soát yêu cầu đã gửi.' } : null)
+    setError(needsReconciliation ? { code: 'UNKNOWN_OUTCOME', message: 'Phiên đăng nhập đã được làm mới. Hãy đối soát yêu cầu đã gửi.' } : null)
   }, [needsReconciliation])
-
-  const handleSelectDemoUser = useCallback(
-    async (user) => {
-      if (needsReconciliation && user !== sessionUser) return
-      const ok = await onSelectDemoUser(user)
-      if (!ok) return
-      if (!needsReconciliation && !draft && user === sessionUser) {
-        refreshDraft()
-      } else {
-        handleSessionRestored()
-      }
-    },
-    [draft, handleSessionRestored, needsReconciliation, onSelectDemoUser, refreshDraft, sessionUser],
-  )
 
   const handleRefreshSession = useCallback(async () => {
     const ok = await onRefreshSession()
@@ -224,12 +215,11 @@ export default function ReservationFormModal({
       retryAfter={retryAfter}
       busy={busy}
       needsReconciliation={needsReconciliation}
-      confirmationOwner={needsReconciliation ? sessionUser : null}
       onRetrySameKey={() => submitConfirmation(true)}
       onCreateFreshDraft={stockCurrent ? refreshDraft : undefined}
       onFindNearest={onFindNearest}
       onViewOrders={onViewOrders}
-      onSelectDemoUser={handleSelectDemoUser}
+      onRequestLogin={onRequestLogin}
       onRefreshSession={handleRefreshSession}
     />
   )
@@ -307,7 +297,7 @@ export default function ReservationFormModal({
               onFindNearest={onFindNearest}
               onCreateFreshDraft={refreshDraft}
               onViewOrders={onViewOrders}
-              onSelectDemoUser={handleSelectDemoUser}
+              onRequestLogin={onRequestLogin}
               onRefreshSession={handleRefreshSession}
               onRetry={refreshDraft}
             />
@@ -326,7 +316,7 @@ export default function ReservationFormModal({
         {needsReconciliation && (
           <div className="mt-3 space-y-3">
             <p className="text-sm text-slate-700">
-              Yêu cầu đặt 1 pin {pendingConfirm.payload.family_code} tại trạm {pendingConfirm.payload.station_id}.
+              Yêu cầu đặt 1 pin {getFamilyLabel(pendingConfirm.payload.family_code)} tại trạm {pendingConfirm.payload.station_id}.
             </p>
             {submitting ? <p role="status" className="text-sm">Đang xác nhận…</p> : confirmationAlert}
           </div>
@@ -355,10 +345,10 @@ export default function ReservationFormModal({
                 </span>
               </div>
               <p className="mt-1 text-sm font-semibold text-slate-900">
-                <span className="num">{draft.station.station_id}</span> · {draft.station.name}
+                <span className="num">{draft.station.station_id}</span> · {getStationName(draft.station)}
               </p>
               <p className="mt-0.5 text-xs text-slate-600">
-                {draft.station.area_label}
+                {getStationArea(draft.station)}
                 {draft.station.distance_display ? (
                   <>
                     {' · '}
@@ -370,7 +360,7 @@ export default function ReservationFormModal({
                 ) : null}
               </p>
               {stockCurrent && <p className="mt-1.5 text-xs text-slate-600">
-                Tồn kho hiện tại ({draft.family_code}):{' '}
+                Tồn kho hiện tại ({getFamilyLabel(draft.family_code)}):{' '}
                 <span className="num font-semibold text-swap-700">
                   {draft.available_batteries ?? '—'} pin khả dụng
                 </span>
@@ -382,10 +372,10 @@ export default function ReservationFormModal({
               <div className="rounded-lg border border-slate-200 bg-white p-3">
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
                   <BatteryCharging aria-hidden="true" className="size-3.5 text-swap-600" />
-                  Nhóm pin tương thích
+                  Loại pin tương thích
                 </span>
-                <p className="num mt-1 text-sm font-semibold text-slate-900">{draft.family_code}</p>
-                <p className="text-xs text-slate-500">{familyMeta?.label ?? 'Nhóm pin giả lập'}</p>
+                <p className="num mt-1 text-sm font-semibold text-slate-900">{getFamilyLabel(draft.family_code)}</p>
+                <p className="text-xs text-slate-500">{familyMeta?.label ?? getFamilyLabel(draft.family_code)}</p>
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -444,7 +434,7 @@ export default function ReservationFormModal({
                 </span>
                 {sessionUser && (
                   <span>
-                    Phiên: <span className="num font-medium text-slate-800">{sessionUser}</span>
+                    Tài khoản: <span className="font-medium text-slate-800">{getUserEmail(sessionUser)}</span>
                   </span>
                 )}
               </div>

@@ -11,6 +11,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import demo_session, errors
+from app.auth.rate_limit import AuthRateLimiter
+from app.auth.router import router as driver_auth_router
+from app.auth.service import DriverAuthService
 from app.core.config import get_settings
 from app.demo_session_router import router as demo_session_router
 from app.llm.chat_router import router as chat_router
@@ -75,6 +78,12 @@ def _reservation_service():
     return ReservationService(database_url, ReservationSettings.from_env(), get_settings().session_secret)
 
 
+def _limit_demo_logout(user_id: str) -> None:
+    limiter = app.state.auth_rate_limiter
+    if limiter is not None:
+        limiter.require("logout", user_id, get_settings().auth_write_limit)
+
+
 def _demo_session_service():
     database_url = os.getenv("DATABASE_URL", "").strip()
     if not database_url:
@@ -86,6 +95,29 @@ def _demo_session_service():
         ttl_minutes=settings.session_ttl_minutes,
         demo_login_enabled=settings.demo_login_enabled,
         cookie_secure=settings.cookie_secure,
+        logout_quota=_limit_demo_logout,
+    )
+
+
+def _driver_auth_service():
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    if not database_url:
+        return None
+    settings = get_settings()
+    return DriverAuthService(
+        database_url=database_url,
+        session_secret=settings.session_secret,
+        ttl_minutes=settings.session_ttl_minutes,
+        cookie_secure=settings.cookie_secure,
+        google_oauth_enabled=settings.google_oauth_enabled,
+        google_client_id=settings.google_client_id,
+        google_client_secret=settings.google_client_secret,
+        google_redirect_uri=settings.google_redirect_uri,
+        frontend_origin=settings.frontend_origin,
+        demo_login_enabled=settings.demo_login_enabled,
+        partner_link_demo_enabled=settings.partner_link_demo_enabled,
+        rate_limiter=app.state.auth_rate_limiter,
+        write_limit=settings.auth_write_limit,
     )
 
 
@@ -93,7 +125,15 @@ def _demo_session_service():
 app.state.station_service = StationService(_station_repository())
 app.state.reservation_service = _reservation_service()
 app.state.demo_session_service = _demo_session_service()
+auth_database_url = os.getenv("DATABASE_URL", "").strip()
+auth_settings = get_settings()
+app.state.auth_rate_limiter = (
+    AuthRateLimiter(auth_database_url, auth_settings.session_secret) if auth_database_url else None
+)
+app.state.auth_trust_vercel_ip = auth_settings.auth_trust_vercel_ip and os.getenv("VERCEL") == "1"
+app.state.driver_auth_service = _driver_auth_service()
 app.include_router(stations_router)
+app.include_router(driver_auth_router)
 app.include_router(demo_session_router)
 app.include_router(reservations_router)
 app.include_router(spike_router)

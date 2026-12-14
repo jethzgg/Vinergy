@@ -10,7 +10,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react'
-import { FAMILY_CODES } from '../../lib/searchOptions.js'
+import { FAMILY_CODES, getFamilyLabel, getStationArea, getStationName } from '../../lib/searchOptions.js'
 import { INELIGIBILITY_TEXT } from '../../lib/formFields.js'
 
 export function buildDirectionsUrl(coordinates) {
@@ -92,7 +92,7 @@ export function StationSearchChatCard({ data, onPrepareDraft, onDetail, disabled
             {isChargingQuery ? 'KẾT QUẢ TRẠM SẠC (CHỈ TRA CỨU)' : 'KẾT QUẢ TRẠM ĐỔI PIN'}
           </span>
           <span>·</span>
-          <span className="num">{query.family_code}</span>
+          <span className="num">{getFamilyLabel(query.family_code)}</span>
           {query.radius_km !== null && (
             <>
               <span>·</span>
@@ -101,7 +101,7 @@ export function StationSearchChatCard({ data, onPrepareDraft, onDetail, disabled
           )}
         </div>
         <span className="num rounded bg-white/80 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-          {total} trạm · dữ liệu mô phỏng
+          {total} trạm
         </span>
       </div>
 
@@ -109,7 +109,7 @@ export function StationSearchChatCard({ data, onPrepareDraft, onDetail, disabled
         <div className="flex items-start gap-2 border-b border-slate-100 bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
           <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-charge-600" />
           <span>
-            Dịch vụ sạc (<strong>CHARGING</strong>) chỉ dùng để xem số cổng sạc mô phỏng và mở chỉ
+            Dịch vụ sạc chỉ dùng để xem số cổng sạc hiện có và mở chỉ
             đường Google Maps. Không hỗ trợ đặt giữ cổng sạc.
           </span>
         </div>
@@ -118,7 +118,7 @@ export function StationSearchChatCard({ data, onPrepareDraft, onDetail, disabled
       {stations.length === 0 ? (
         <div className="p-4 text-xs text-slate-700" data-testid="station-empty-result">
           <p className="font-medium text-slate-900">
-            Không có trạm {isChargingQuery ? 'sạc' : 'đổi pin'} {query.family_code} nào khớp điều
+            Không có trạm {isChargingQuery ? 'sạc' : 'đổi pin'} {getFamilyLabel(query.family_code)} nào khớp điều
             kiện lọc hiện tại.
           </p>
           <p className="mt-1 text-slate-600">
@@ -147,12 +147,12 @@ export function StationSearchChatCard({ data, onPrepareDraft, onDetail, disabled
                       <span className="num rounded bg-slate-900 px-1.5 py-0.5 text-xs font-semibold text-white">
                         {station.station_id}
                       </span>
-                      <h4 className="text-sm font-semibold text-slate-900">{station.name}</h4>
+                      <h4 className="text-sm font-semibold text-slate-900">{getStationName(station)}</h4>
                       <OpeningBadge status={station.opening_status} />
                     </div>
                     <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
                       <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />
-                      <span>{station.area_label}</span>
+                      <span>{getStationArea(station)}</span>
                       {station.distance_display && (
                         <>
                           <span>·</span>
@@ -167,21 +167,21 @@ export function StationSearchChatCard({ data, onPrepareDraft, onDetail, disabled
 
                   <div className="text-xs">
                     <ServicePills services={station.services} />
-                    <p>Nhóm hỗ trợ · {station.supported_families.join(', ')}</p>
+                    <p>Loại pin · {station.supported_families.map(getFamilyLabel).join(', ')}</p>
                   </div>
                 </div>
 
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
                   {isChargingQuery ? (
                     <span className="text-slate-700">
-                      Cổng sạc <strong className="num">{query.family_code}</strong> mô phỏng:{' '}
+                      Cổng sạc <strong className="num">{getFamilyLabel(query.family_code)}</strong>:{' '}
                       <strong className="num font-semibold text-charge-700">{ports} cổng</strong>
                       <span className="block">{station.booking_eligible ? 'Đủ điều kiện đổi pin' : reasonText}</span>
                     </span>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-slate-700">
-                        Pin đổi <strong className="num">{query.family_code}</strong>:{' '}
+                        Pin đổi <strong className="num">{getFamilyLabel(query.family_code)}</strong>:{' '}
                         <strong
                           className={`num font-semibold ${
                             batteries > 0 ? 'text-swap-700' : 'text-warn-700'
@@ -294,17 +294,17 @@ export function StationDetailChatCard({ data, onPrepareDraft, disabled = false }
           <span className="num rounded bg-slate-900 px-1.5 py-0.5 text-xs font-semibold text-white">
             {station.station_id}
           </span>
-          <h4 className="text-sm font-semibold text-slate-900">{station.name}</h4>
+          <h4 className="text-sm font-semibold text-slate-900">{getStationName(station)}</h4>
           <OpeningBadge status={station.opening_status} />
         </div>
-        <span className="num text-[11px] text-slate-600">Chi tiết trạm · dữ liệu mô phỏng</span>
+        <span className="num text-[11px] text-slate-600">Chi tiết trạm</span>
       </div>
 
       <div className="space-y-3 p-3.5 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600">
           <span className="flex items-center gap-1">
             <MapPin aria-hidden="true" className="size-3.5 text-slate-400" />
-            <span>{station.area_label}</span>
+            <span>{getStationArea(station)}</span>
             {station.distance_display && (
               <>
                 <span>·</span>
@@ -331,7 +331,7 @@ export function StationDetailChatCard({ data, onPrepareDraft, disabled = false }
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <strong className="num font-semibold text-slate-900">{fam}</strong>
+                  <strong className="num font-semibold text-slate-900">{getFamilyLabel(fam)}</strong>
                   <span
                     className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
                       supported ? 'bg-swap-50 text-swap-700' : 'bg-stop-50 text-stop-700'
@@ -362,7 +362,7 @@ export function StationDetailChatCard({ data, onPrepareDraft, disabled = false }
           <p className="flex items-center gap-1.5 rounded-md border border-warn-200 bg-warn-50 px-2.5 py-1.5 font-medium text-warn-700">
             <XCircle aria-hidden="true" className="size-3.5 shrink-0" />
             <span>
-              Với {selectedFamily}: {reasonText}.
+              Với {getFamilyLabel(selectedFamily)}: {reasonText}.
             </span>
           </p>
         )}
@@ -385,7 +385,7 @@ export function StationDetailChatCard({ data, onPrepareDraft, disabled = false }
               onClick={() => onPrepareDraft?.(station.station_id, selectedFamily)}
               className="inline-flex min-h-9 items-center gap-1 rounded-md bg-swap-600 px-3 py-1.5 font-semibold text-white hover:bg-swap-700 disabled:opacity-50"
             >
-              <span>Tạo bản nháp 1 pin ({selectedFamily})</span>
+              <span>Tạo bản nháp 1 pin ({getFamilyLabel(selectedFamily)})</span>
             </button>
           )}
         </div>

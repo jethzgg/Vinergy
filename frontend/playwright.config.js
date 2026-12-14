@@ -10,7 +10,7 @@ export default defineConfig({
   webServer: [
     {
       cwd: '../backend',
-      command: 'python -m uvicorn app.main:app --host 127.0.0.1 --port 8013 --no-access-log',
+      command: 'python -m uvicorn app.main:app --host 127.0.0.1 --port 8013 --no-access-log --no-proxy-headers',
       url: backend + '/health',
       env: { DATABASE_URL: '', CORS_ORIGINS: baseURL },
     },

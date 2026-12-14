@@ -6,6 +6,8 @@ from fastapi import APIRouter, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from app import demo_session
+from app.auth.rate_limit import limit_client
+from app.core.config import get_settings
 from app.errors import ApiError, JsonUtf8Response
 from app.reservations.router import NoStoreRoute
 from app.reservations.validation import check_content_type, parse_json_object
@@ -26,6 +28,7 @@ async def create_demo_session(request: Request) -> JsonUtf8Response:
     service = _service(request)
     if not service.demo_login_enabled:
         raise ApiError(404, "ROUTE_NOT_FOUND", "Không tìm thấy đường dẫn yêu cầu.")
+    await limit_client(request, "demo-login", get_settings().auth_demo_limit)
     body = await request.body()
     check_content_type(request.headers.get("content-type"), has_body=bool(body))
     data = parse_json_object(body)

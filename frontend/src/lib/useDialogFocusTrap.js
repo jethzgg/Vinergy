@@ -19,6 +19,8 @@ export function useDialogFocusTrap(panelRef, initialFocusRef, onClose, allowEsca
     initialFocusRef.current?.focus()
 
     const onKeyDown = (event) => {
+      const nativeModal = document.activeElement?.closest('dialog[open]')
+      if (nativeModal && !panelRef.current?.contains(nativeModal)) return
       if (event.key === 'Escape') {
         if (!allowEscapeRef.current) return
         event.stopPropagation()

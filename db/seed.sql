@@ -8,8 +8,8 @@
 BEGIN;
 
 INSERT INTO battery_family (family_code, label, demo_vehicle_id) VALUES
-    ('FAM_A', 'Fictional family A', 'VEH_A'),
-    ('FAM_B', 'Fictional family B', 'VEH_B');
+    ('FAM_A', 'LFP 48V (Tiêu chuẩn)', 'VEH_A'),
+    ('FAM_B', 'LFP 72V (Hiệu năng cao)', 'VEH_B');
 
 INSERT INTO app_user (user_id) VALUES
     ('USER-A'),
@@ -21,24 +21,24 @@ INSERT INTO demo_origin (origin_id, lat, lng) VALUES
     ('LOC-03', 21.2, 105.2);
 
 INSERT INTO station (station_id, name, area_label, lat, lng, opening_status) VALUES
-    ('ST-01', 'Vinergy Demo Station 01', 'Hai Ba Trung demo area', 21.0050, 105.8435, 'OPEN'),
-    ('ST-02', 'Vinergy Demo Station 02', 'Hai Ba Trung demo area', 20.9958, 105.8675, 'OPEN'),
-    ('ST-03', 'Vinergy Demo Station 03', 'Hai Ba Trung demo area', 21.0115, 105.8492, 'OPEN'),
-    ('ST-04', 'Vinergy Demo Station 04', 'Dong Da demo area', 21.0118, 105.8335, 'OPEN'),
-    ('ST-05', 'Vinergy Demo Station 05', 'Hai Ba Trung demo area', 21.0032, 105.8560, 'OPEN'),
-    ('ST-06', 'Vinergy Demo Station 06', 'Dong Da demo area', 21.0075, 105.8278, 'OPEN'),
-    ('ST-07', 'Vinergy Demo Station 07', 'Ba Dinh demo area', 21.0185, 105.8152, 'OPEN'),
-    ('ST-08', 'Vinergy Demo Station 08', 'Hoan Kiem demo area', 21.0252, 105.8535, 'OPEN'),
-    ('ST-09', 'Vinergy Demo Station 09', 'Hoan Kiem demo area', 21.0245, 105.8412, 'CLOSED'),
-    ('ST-10', 'Vinergy Demo Station 10', 'Ba Dinh demo area', 21.0318, 105.8125, 'OPEN'),
-    ('ST-11', 'Vinergy Demo Station 11', 'Cau Giay demo area', 21.0368, 105.7825, 'OPEN'),
-    ('ST-12', 'Vinergy Demo Station 12', 'Cau Giay demo area', 21.0310, 105.7838, 'OPEN'),
-    ('ST-13', 'Vinergy Demo Station 13', 'Cau Giay demo area', 21.0082, 105.8015, 'MAINTENANCE'),
-    ('ST-14', 'Vinergy Demo Station 14', 'Thanh Xuan demo area', 21.0025, 105.8155, 'OPEN'),
-    ('ST-15', 'Vinergy Demo Station 15', 'Thanh Xuan demo area', 20.9885, 105.7950, 'OPEN'),
-    ('ST-16', 'Vinergy Demo Station 16', 'Hoang Mai demo area', 20.9795, 105.8415, 'OPEN'),
-    ('ST-17', 'Vinergy Demo Station 17', 'Hoang Mai demo area', 20.9665, 105.8285, 'OPEN'),
-    ('ST-18', 'Vinergy Demo Station 18', 'Long Bien demo area', 21.0268, 105.8992, 'OPEN');
+    ('ST-01', 'Vinergy Bách Khoa', 'Quận Hai Bà Trưng, Hà Nội', 21.0050, 105.8435, 'OPEN'),
+    ('ST-02', 'Vinergy Minh Khai', 'Quận Hai Bà Trưng, Hà Nội', 20.9958, 105.8675, 'OPEN'),
+    ('ST-03', 'Vinergy Lê Đại Hành', 'Quận Hai Bà Trưng, Hà Nội', 21.0115, 105.8492, 'OPEN'),
+    ('ST-04', 'Vinergy Xã Đàn', 'Quận Đống Đa, Hà Nội', 21.0118, 105.8335, 'OPEN'),
+    ('ST-05', 'Vinergy Bạch Mai', 'Quận Hai Bà Trưng, Hà Nội', 21.0032, 105.8560, 'OPEN'),
+    ('ST-06', 'Vinergy Chùa Bộc', 'Quận Đống Đa, Hà Nội', 21.0075, 105.8278, 'OPEN'),
+    ('ST-07', 'Vinergy Giảng Võ', 'Quận Ba Đình, Hà Nội', 21.0185, 105.8152, 'OPEN'),
+    ('ST-08', 'Vinergy Tràng Tiền', 'Quận Hoàn Kiếm, Hà Nội', 21.0252, 105.8535, 'OPEN'),
+    ('ST-09', 'Vinergy Trần Hưng Đạo', 'Quận Hoàn Kiếm, Hà Nội', 21.0245, 105.8412, 'CLOSED'),
+    ('ST-10', 'Vinergy Liễu Giai', 'Quận Ba Đình, Hà Nội', 21.0318, 105.8125, 'OPEN'),
+    ('ST-11', 'Vinergy Xuân Thủy', 'Quận Cầu Giấy, Hà Nội', 21.0368, 105.7825, 'OPEN'),
+    ('ST-12', 'Vinergy Duy Tân', 'Quận Cầu Giấy, Hà Nội', 21.0310, 105.7838, 'OPEN'),
+    ('ST-13', 'Vinergy Trần Duy Hưng', 'Quận Cầu Giấy, Hà Nội', 21.0082, 105.8015, 'MAINTENANCE'),
+    ('ST-14', 'Vinergy Ngã Tư Sở', 'Quận Thanh Xuân, Hà Nội', 21.0025, 105.8155, 'OPEN'),
+    ('ST-15', 'Vinergy Nguyễn Trãi', 'Quận Thanh Xuân, Hà Nội', 20.9885, 105.7950, 'OPEN'),
+    ('ST-16', 'Vinergy Giáp Bát', 'Quận Hoàng Mai, Hà Nội', 20.9795, 105.8415, 'OPEN'),
+    ('ST-17', 'Vinergy Linh Đàm', 'Quận Hoàng Mai, Hà Nội', 20.9665, 105.8285, 'OPEN'),
+    ('ST-18', 'Vinergy Cổ Linh', 'Quận Long Biên, Hà Nội', 21.0268, 105.8992, 'OPEN');
 
 -- SWAPPING: một dòng cho mỗi (trạm, nhóm được hỗ trợ); 0 = được hỗ trợ nhưng hết pin (ST-05/FAM_A, ST-13).
 INSERT INTO station_battery_stock (station_id, family_code, available_batteries) VALUES

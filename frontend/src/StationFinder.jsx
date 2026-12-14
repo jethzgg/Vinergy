@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, BatteryCharging, Clock, Compass, Crosshair, Info, Loader2, MapPin, MapPinOff, RotateCcw, Search, Zap } from 'lucide-react'
+import { AlertTriangle, BatteryCharging, Clock, Compass, Crosshair, Info, Loader2, MapPin, MapPinOff, MessageCircle, RotateCcw, Search, Zap } from 'lucide-react'
 import DetailDrawer from './DetailDrawer.jsx'
 import StationCard from './StationCard.jsx'
 import OfflineBanner from './components/OfflineBanner.jsx'
 import OrderManagement from './components/OrderManagement.jsx'
 import DemoSessionBar from './components/DemoSessionBar.jsx'
+import PartnerLinkModal from './components/PartnerLinkModal.jsx'
 import ReservationFormModal from './components/ReservationFormModal.jsx'
 import ReservationResultModal from './components/ReservationResultModal.jsx'
 import ChatPanel from './components/chat/ChatPanel.jsx'
+import { useDriverSession } from './lib/useDriverSession.js'
 import { pendingConfirmations } from './lib/pendingConfirmations.js'
-import { DEFAULT_FORM, FAMILIES, FAMILY_CODES, SAMPLE_ORIGINS } from './lib/searchOptions.js'
+import { DEFAULT_FORM, FAMILIES, FAMILY_CODES, getFamilyLabel, SAMPLE_ORIGINS } from './lib/searchOptions.js'
 import { validateSearchField } from './lib/formFields.js'
 import { PIN_COLORS } from './lib/pinColor.js'
 
@@ -88,17 +90,14 @@ export default function StationFinder({
   const [sampleOrigin, setSampleOrigin] = useState(() => SAMPLE_ORIGINS.find(
     origin => initialForm.lat && initialForm.lng && origin.lat === Number(initialForm.lat) && origin.lng === Number(initialForm.lng),
   ))
-  const [sessionUser, setSessionUser] = useState(null)
-  const [sessionBusy, setSessionBusy] = useState(Boolean(reservationApi))
-  const [sessionError, setSessionError] = useState('')
-  const sessionRequest = useRef(null)
-  const sessionOwner = useRef(null)
   const [pageHash, setPageHash] = useState(() => window.location.hash)
   const ordersOpen = reservationApi && (pageHash === '#orders' || pageHash.startsWith('#orders/'))
   const orderId = ordersOpen ? decodeOrderId(pageHash) : null
   const [reservationRequest, setReservationRequest] = useState(null)
   const [createdOrder, setCreatedOrder] = useState(null)
   const [chatOpen, setChatOpen] = useState(false)
+  const [loginOpen, setLoginOpen] = useState(false)
+  const [partnerModalOpen, setPartnerModalOpen] = useState(false)
   const [pendingChatAttempts] = useState(() => pendingConfirmations('chat'))
   const [pendingFormAttempts] = useState(() => pendingConfirmations('form'))
 
@@ -108,7 +107,6 @@ export default function StationFinder({
   const locationRequest = useRef(0)
   const query = result?.query
   const stations = result?.stations ?? EMPTY_STATIONS
-  const pendingForm = pendingFormAttempts.get(sessionUser)
   const onMapError = useCallback((reason) => setMapDegraded(reason || true), [])
   const closeDrawer = useCallback(() => setDrawerId(null), [])
   const closeReservationModal = useCallback(() => setReservationRequest(null), [])
@@ -133,57 +131,19 @@ export default function StationFinder({
     }
   }, [])
 
-  const handleUnauthorized = useCallback(() => {
-    sessionOwner.current = null
-    setSessionUser(null)
-    setCreatedOrder(null)
+  const clearPrivateView = useCallback(() => {
     clearOrderSelection()
-    setSessionError('Phiên demo không còn hiệu lực. Hãy chọn lại người dùng demo.')
+    setCreatedOrder(null)
+    setPartnerModalOpen(false)
   }, [clearOrderSelection])
 
-  const syncSession = useCallback(async (demoUser) => {
-    if (!reservationApi || !navigator.onLine) return false
-    sessionRequest.current?.abort()
-    const controller = new AbortController()
-    sessionRequest.current = controller
-    const options = { signal: controller.signal }
-    setSessionBusy(true)
-    setSessionError('')
-    if (demoUser) {
-      clearOrderSelection()
-      setSessionUser(null)
-      setCreatedOrder(null)
-    }
-    try {
-      const res = demoUser
-        ? await reservationApi.createDemoSession(demoUser, options)
-        : await reservationApi.getDemoSession(options)
-      if (controller.signal.aborted) return false
-      const user = res.ok && res.body?.session?.demo_user
-      if (!user) throw new Error(res.body?.error?.message || 'Không xác định được phiên demo.')
-      if (sessionOwner.current && sessionOwner.current !== user) clearOrderSelection()
-      sessionOwner.current = user
-      setSessionUser(user)
-      return true
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        setSessionUser(null)
-        setSessionError(error.message)
-      }
-      return false
-    } finally {
-      if (sessionRequest.current === controller) sessionRequest.current = null
-      if (!controller.signal.aborted) setSessionBusy(false)
-    }
-  }, [reservationApi, clearOrderSelection])
-
-  const handleSelectDemoUser = syncSession
-  const handleRefreshSession = useCallback(() => syncSession(), [syncSession])
-
-  useEffect(() => {
-    handleRefreshSession()
-    return () => sessionRequest.current?.abort()
-  }, [handleRefreshSession])
+  const session = useDriverSession(Boolean(reservationApi), clearPrivateView)
+  const { refresh: handleRefreshSession, onUnauthorized: handleUnauthorized } = session
+  const sessionUser = session.profile?.user_id ?? null
+  const sessionBusy = session.busy
+  const writesBlocked = sessionBusy || Boolean(session.logoutError)
+  const sessionError = session.error
+  const pendingForm = pendingFormAttempts.get(sessionUser)
 
   const viewOrder = (id) => {
     setCreatedOrder(null)
@@ -282,7 +242,7 @@ export default function StationFinder({
     const reconnect = () => {
       setConnection(previous => ({ ...previous, online: true }))
       if (!ordersOpen) runSearch(form)
-      if (!sessionUser || sessionRequest.current) handleRefreshSession()
+      if (!sessionUser) handleRefreshSession()
     }
     window.addEventListener('offline', disconnect)
     window.addEventListener('online', reconnect)
@@ -457,17 +417,6 @@ export default function StationFinder({
         Bỏ qua tới danh sách trạm
       </a>}
 
-      {/* BR-01 — simulation disclaimer, always visible. */}
-      <div className="sticky top-0 z-[1100] flex shrink-0 items-center gap-2 bg-slate-900 px-4 py-2 text-xs text-slate-200">
-        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warn-600" />
-        <p>
-          <span className="font-semibold text-white">DỮ LIỆU MÔ PHỎNG</span> (Simulation Demo) — chỉ
-          áp dụng dữ liệu mẫu <span className="num">FAM_A</span> &{' '}
-          <span className="num">FAM_B</span> tại Hà Nội. Tên trạm, tọa độ và số lượng là hư cấu, không
-          phải cơ sở dịch vụ thật.
-        </p>
-      </div>
-
       <header className="shrink-0 border-b border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2">
@@ -480,9 +429,6 @@ export default function StationFinder({
           </div>
           {reservationApi && (
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" aria-haspopup="dialog" aria-controls="vinergy-chat"
-                className="rounded border border-swap-600 px-3 py-1.5 text-sm font-medium text-swap-700"
-                onClick={() => setChatOpen(true)}>Trợ lý chat</button>
               <a href={ordersOpen ? '#stations' : '#orders'}
                 className="rounded border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">
                 {ordersOpen ? 'Tìm trạm' : 'Đơn của tôi'}
@@ -501,34 +447,61 @@ export default function StationFinder({
                 </button>
               )}
               <DemoSessionBar
-                sessionUser={sessionUser}
+                profile={session.profile}
+                config={session.config}
+                configFailed={session.configFailed}
+                onRetryConfig={session.loadConfig}
+                linksCount={session.links.length}
+                onOpenPartner={() => setPartnerModalOpen(true)}
                 busy={!online || sessionBusy}
-                onSelectUser={handleSelectDemoUser}
+                onSelectUser={session.selectDemo}
+                onLogout={session.logout}
+                loginOpen={loginOpen}
+                onOpenLogin={() => setLoginOpen(true)}
+                onCloseLogin={() => setLoginOpen(false)}
               />
             </div>
           )}
         </div>
+        {session.oauthMessage && <p role="alert" className="px-4 py-2 text-sm text-stop-700">{session.oauthMessage}</p>}
+        {session.logoutError && (
+          <div role="alert" className="px-4 py-2 text-sm text-stop-700">
+            {session.logoutError}
+            <button type="button" disabled={!online || sessionBusy} onClick={session.logout} className="ml-2 underline">
+              Thử đăng xuất lại
+            </button>
+          </div>
+        )}
         <OfflineBanner online={online} />
         {children}
       </header>
 
-      {reservationApi && <ChatPanel key={sessionUser ?? 'signed-out'} open={chatOpen}
+      {partnerModalOpen && session.profile && session.config?.partner_link_demo_enabled && !writesBlocked && (
+        <PartnerLinkModal open user={session.profile} partners={session.config.partners} links={session.links}
+          onClose={() => setPartnerModalOpen(false)} onLinksChanged={session.reloadLinks} />
+      )}
+
+      {reservationApi && <ChatPanel key={session.version} open={chatOpen}
         online={online} connectionRevision={connectionRevision}
         onClose={() => setChatOpen(false)} form={form} onContext={changeChatContext}
-        selectedId={selectedId} user={sessionUser} sessionBusy={sessionBusy} sessionError={sessionError}
+        selectedId={selectedId} user={sessionUser} userLabel={session.profile?.email} sessionBusy={writesBlocked} sessionError={sessionError}
         onRefresh={handleRefreshSession} onUnauthorized={handleUnauthorized} onManual={openManualSearch}
+        onRequestLogin={() => setLoginOpen(true)}
         api={reservationApi} pendingByUser={pendingChatAttempts}
         onOrderCreated={() => { if (query) runSearch(form) }} />}
 
-      {ordersOpen && (sessionUser && !sessionBusy ? (
-        <OrderManagement key={sessionUser} api={reservationApi} selectedId={orderId} onSelect={viewOrder}
+      {ordersOpen && (sessionUser && !writesBlocked ? (
+        <OrderManagement key={session.version} api={reservationApi} selectedId={orderId} onSelect={viewOrder}
           onUnauthorized={handleUnauthorized} onRefreshSession={handleRefreshSession} />
       ) : (
         <main className="mx-auto w-full max-w-xl p-5">
           <h2 className="text-lg font-semibold">Đơn của tôi</h2>
-          {sessionBusy ? <p role="status">Đang kiểm tra phiên demo…</p> : <>
-            <p role="alert" className="my-3">{sessionError || 'Hãy chọn người dùng ở mục Phiên demo để xem đơn.'}</p>
-            <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={handleRefreshSession}>Làm mới phiên</button>
+          {writesBlocked ? <p role="status">{session.logoutError ? 'Đang chờ xác nhận đăng xuất.' : 'Đang kiểm tra đăng nhập…'}</p> : <>
+            <p role="alert" className="my-3">{sessionError || 'Vui lòng đăng nhập để xem đơn đặt pin của bạn.'}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="rounded-md bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800" onClick={() => setLoginOpen(true)}>Đăng nhập</button>
+              <button type="button" className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm hover:bg-slate-50" onClick={handleRefreshSession}>Làm mới phiên</button>
+            </div>
           </>}
         </main>
       ))}
@@ -582,7 +555,7 @@ export default function StationFinder({
 
             <div className="mb-3">
               <label htmlFor="family" className="mb-2 block text-xs font-medium text-slate-700">
-                Nhóm pin
+                Loại pin
               </label>
               <select
                 id="family"
@@ -590,12 +563,12 @@ export default function StationFinder({
                 onChange={(e) => setField('family_code', e.target.value)}
                 aria-describedby={fieldErrors.family_code ? 'err-family' : undefined}
                 aria-invalid={fieldErrors.family_code ? 'true' : undefined}
-                className="num w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
               >
                 {!form.family_code && <option value="">Chưa chọn</option>}
                 {FAMILIES.map((f) => (
                   <option key={f.family_code} value={f.family_code}>
-                    {f.family_code}
+                    {f.label}
                   </option>
                 ))}
               </select>
@@ -606,7 +579,7 @@ export default function StationFinder({
             <div className="mb-3">
               <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
                 <div className="min-w-0">
-                  <p className="text-xs text-slate-500">Vị trí xuất phát {sampleOrigin && `· Điểm mẫu ${sampleOrigin.label}`}</p>
+                  <p className="text-xs text-slate-500">Vị trí xuất phát {sampleOrigin && `· ${sampleOrigin.label}`}</p>
                   <p className="num truncate text-sm text-slate-900">
                     {form.lat && form.lng ? `${form.lat}, ${form.lng}` : 'chưa chọn'}
                   </p>
@@ -679,10 +652,10 @@ export default function StationFinder({
                       key={o.id}
                       type="button"
                       onClick={() => pickSampleOrigin(o)}
-                      className="num rounded-md border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                      className="rounded-md border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
                       title={`${o.lat}, ${o.lng}`}
                     >
-                      {o.id}
+                      {o.label}
                     </button>
                   ))}
                 </div>
@@ -806,8 +779,8 @@ export default function StationFinder({
                     </h2>
                     <p className="mt-1 text-xs text-slate-600">
                       Tìm kiếm đã chạy thành công nhưng không có trạm nào thỏa dịch vụ{' '}
-                      <span className="num">{query?.service_type}</span> và nhóm pin{' '}
-                      <span className="num">{query?.family_code}</span> quanh vị trí này.
+                      <span className="num">{query?.service_type === 'CHARGING' ? 'Sạc' : 'Đổi pin'}</span> và loại pin{' '}
+                      <span className="num">{getFamilyLabel(query?.family_code)}</span> quanh vị trí này.
                     </p>
                     <div className="mt-3 flex flex-col gap-2">
                       <button
@@ -822,7 +795,7 @@ export default function StationFinder({
                         onClick={() => pickSampleOrigin(SAMPLE_ORIGINS[0])}
                         className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                       >
-                        Chuyển về điểm mẫu LOC-01
+                        Chuyển về khu vực Hai Bà Trưng
                       </button>
                     </div>
                   </div>
@@ -1019,9 +992,10 @@ export default function StationFinder({
           online={online}
           connectionRevision={connectionRevision}
           sessionUser={sessionUser}
-          sessionBusy={sessionBusy}
+          sessionBusy={writesBlocked}
+          sessionVersion={session.version}
           reservationApi={reservationApi}
-          onSelectDemoUser={handleSelectDemoUser}
+          onRequestLogin={() => setLoginOpen(true)}
           onRefreshSession={handleRefreshSession}
           onFindNearest={query ? openNearestReservation : undefined}
           onViewOrders={openOrders}
@@ -1042,6 +1016,18 @@ export default function StationFinder({
           locationHeader={createdOrder.locationHeader}
           onClose={closeResultModal}
         />
+      )}
+      {reservationApi && !chatOpen && (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-controls="vinergy-chat"
+          onClick={() => setChatOpen(true)}
+          className="fixed right-5 bottom-8 z-[1150] inline-flex items-center gap-2 rounded-full bg-swap-600 px-4 py-3 text-sm font-semibold text-white shadow-lg transition-[background-color,transform] duration-150 hover:bg-swap-700 active:scale-[0.98]"
+        >
+          <MessageCircle aria-hidden="true" className="size-4" />
+          Trợ lý chat
+        </button>
       )}
     </div>
   )

@@ -29,12 +29,17 @@ export default defineConfig({
   webServer: [
     {
       cwd: '../backend',
-      command: `${resolveBackendPython()} -m uvicorn app.main:app --host 127.0.0.1 --port 8014 --no-access-log`,
+      command: `${resolveBackendPython()} -m uvicorn auth_e2e_app:app --app-dir tests --host 127.0.0.1 --port 8014 --no-access-log --no-proxy-headers`,
       url: backend + '/health',
       env: {
         DATABASE_URL: process.env.TEST_DATABASE_URL || '',
         SESSION_SECRET: process.env.SESSION_SECRET || 'vinergy-fullstack-e2e-test-secret-0123456789',
         COOKIE_SECURE: 'false',
+        FRONTEND_ORIGIN: baseURL,
+        GOOGLE_REDIRECT_URI: backend + '/api/v1/auth/google/callback',
+        GOOGLE_CLIENT_ID: 'browser-test-client.apps.googleusercontent.com',
+        GOOGLE_CLIENT_SECRET: 'browser-test-provider-fixture',
+        GOOGLE_OAUTH_ENABLED: 'true',
         CORS_ORIGINS: baseURL,
         EXPIRY_WORKER_ENABLED: 'false',
       },

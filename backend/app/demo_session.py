@@ -140,6 +140,7 @@ class DemoSessionService:
         demo_login_enabled: bool = True,
         cookie_secure: bool = False,
         clock: Callable[[], datetime] = _default_utc_now,
+        logout_quota: Callable[[str], None] | None = None,
     ):
         require_usable_secret(session_secret)
         if not isinstance(ttl_minutes, int) or isinstance(ttl_minutes, bool) or ttl_minutes <= 0:
@@ -150,6 +151,7 @@ class DemoSessionService:
         self.demo_login_enabled = demo_login_enabled
         self.cookie_secure = cookie_secure
         self._clock = clock
+        self._logout_quota = logout_quota
 
     def _connect(self):
         import psycopg
@@ -198,7 +200,7 @@ class DemoSessionService:
         with self._connect() as conn:
             with conn.transaction():
                 now = self._clock()
-                resolve_user(conn, self._secret, raw_sid, now)
+                user_id = resolve_user(conn, self._secret, raw_sid, now)
                 require_csrf(self._secret, raw_sid, csrf_token)
                 params = list(query_keys)
                 if params:
@@ -208,6 +210,8 @@ class DemoSessionService:
                             for k in params
                         ]
                     )
+                if self._logout_quota is not None:
+                    self._logout_quota(user_id)
                 conn.execute(
                     "UPDATE user_session SET revoked_at = %s "
                     "WHERE session_token_hash = %s AND revoked_at IS NULL",

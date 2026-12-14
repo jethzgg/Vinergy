@@ -54,7 +54,7 @@ The requirements are written in English; Vietnamese sample utterances represent 
    # macOS/Linux: source .venv/bin/activate
    pip install -r requirements.txt
    python -m pytest -v
-   uvicorn app.main:app --reload
+   uvicorn app.main:app --reload --no-access-log --no-proxy-headers
    ```
    Health check: `http://127.0.0.1:8000/health`
 

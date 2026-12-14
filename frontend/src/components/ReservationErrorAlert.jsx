@@ -7,8 +7,8 @@ const ERROR_HEADINGS = {
   DRAFT_ALREADY_USED: 'Bản nháp này đã được sử dụng',
   IDEMPOTENCY_KEY_REUSED: 'Xung đột khóa chống xử lý lặp',
   REQUEST_IN_PROGRESS: 'Yêu cầu xác nhận đang được xử lý',
-  SESSION_EXPIRED: 'Phiên demo đã hết hạn',
-  SESSION_REQUIRED: 'Cần chọn người dùng demo để đặt pin',
+  SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn',
+  SESSION_REQUIRED: 'Vui lòng đăng nhập để đặt pin',
   CSRF_INVALID: 'Mã bảo vệ phiên không hợp lệ',
   DRAFT_NOT_FOUND: 'Không tìm thấy bản nháp trong phiên hiện tại',
   INVALID_INPUT: 'Thông tin đặt pin chưa hợp lệ',
@@ -21,12 +21,11 @@ export default function ReservationErrorAlert({
   retryAfter,
   busy = false,
   needsReconciliation = false,
-  confirmationOwner,
   onRetrySameKey,
   onCreateFreshDraft,
   onFindNearest,
   onViewOrders,
-  onSelectDemoUser,
+  onRequestLogin,
   onRefreshSession,
   onRetry,
 }) {
@@ -133,25 +132,11 @@ export default function ReservationErrorAlert({
           </button>
         )}
 
-        {isAuth && onSelectDemoUser && (
-          <>
-            {(!confirmationOwner || confirmationOwner === 'USER-A') && <button
-              type="button"
-              disabled={busy}
-              onClick={() => onSelectDemoUser('USER-A')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-            >
-              Đăng nhập demo USER-A
-            </button>}
-            {(!confirmationOwner || confirmationOwner === 'USER-B') && <button
-              type="button"
-              disabled={busy}
-              onClick={() => onSelectDemoUser('USER-B')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
-            >
-              USER-B
-            </button>}
-          </>
+        {isAuth && onRequestLogin && (
+          <button type="button" disabled={busy} onClick={onRequestLogin}
+            className="inline-flex min-h-[38px] items-center rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">
+            Đăng nhập
+          </button>
         )}
 
         {isCsrf && onRefreshSession && (

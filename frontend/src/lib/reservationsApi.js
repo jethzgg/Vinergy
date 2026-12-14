@@ -8,9 +8,11 @@
 const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/+$/, '')
 
 let csrfToken = null
+let csrfRevision = 0
 
 export function setCsrfToken(token) {
   csrfToken = typeof token === 'string' && token.length > 0 ? token : null
+  csrfRevision += 1
 }
 
 /** Generate standard lowercase UUID v4 for Idempotency-Key (§6.2). */
@@ -50,19 +52,19 @@ function isReservation(reservation) {
   )
 }
 
-export async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, isConfirmWrite = false, timeoutMs = 15000 } = {}) {
+export async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, isConfirmWrite = false, timeoutMs = 15000, clearCsrfOn401 = true } = {}) {
   const controller = new AbortController()
   const cancel = () => controller.abort()
   signal?.addEventListener('abort', cancel, { once: true })
   if (signal?.aborted) cancel()
   const timeout = timeoutMs === null ? null : setTimeout(cancel, timeoutMs)
 
-  const requestToken = csrfToken
+  const requestRevision = csrfRevision
   const reqHeaders = { ...headers }
   if (body !== undefined) {
     reqHeaders['Content-Type'] = 'application/json'
   }
-  if (method !== 'GET' && path !== '/demo-session' && csrfToken) {
+  if (method !== 'GET' && !(method === 'POST' && path === '/demo-session') && csrfToken) {
     reqHeaders['X-CSRF-Token'] = csrfToken
   }
 
@@ -92,7 +94,7 @@ export async function jsonRequest(path, { method = 'GET', body, headers = {}, si
     }
 
     if (!response.ok) {
-      if (response.status === 401 && !signal?.aborted && csrfToken === requestToken) {
+      if (response.status === 401 && clearCsrfOn401 && !signal?.aborted && csrfRevision === requestRevision) {
         setCsrfToken(null)
       }
       const error = parsed?.error ?? {
@@ -147,6 +149,17 @@ export async function createDemoSession(demoUser, options = {}) {
   return res
 }
 
+export async function deleteDemoSession(options = {}) {
+  const res = await jsonRequest('/demo-session', {
+    method: 'DELETE',
+    signal: options.signal,
+  })
+  if (!options.signal?.aborted && res.ok) {
+    setCsrfToken(null)
+  }
+  return res
+}
+
 /* -------------------------------------------------------------------------- */
 /* Reservation drafts & confirmation (§6.4, §6.5, §6.7)                       */
 /* -------------------------------------------------------------------------- */
@@ -195,7 +208,7 @@ async function orderRequest(path, options) {
     let message = res.body.error.message
     if (code === 'ROUTE_NOT_FOUND' || res.status === 405) message = 'Dịch vụ quản lý đơn chưa khả dụng.'
     else if (res.status === 404) message = 'Không tìm thấy đơn đặt pin trong phiên hiện tại.'
-    else if (res.status === 403) message = 'Yêu cầu bị từ chối. Hãy làm mới phiên demo.'
+    else if (res.status === 403) message = 'Yêu cầu bị từ chối. Hãy làm mới phiên đăng nhập.'
     throw Object.assign(new Error(message), { status: res.status, code })
   }
   return res.body

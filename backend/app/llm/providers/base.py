@@ -22,6 +22,7 @@ class ToolCall:
     """A tool call extracted from the model's response."""
     name: str
     args: dict[str, Any]
+    thought_signature: bytes | None = None
 
 
 @dataclass
