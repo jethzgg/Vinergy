@@ -5,9 +5,11 @@ import StationCard from './StationCard.jsx'
 import OfflineBanner from './components/OfflineBanner.jsx'
 import OrderManagement from './components/OrderManagement.jsx'
 import DemoSessionBar from './components/DemoSessionBar.jsx'
+import PartnerLinkModal from './components/PartnerLinkModal.jsx'
 import ReservationFormModal from './components/ReservationFormModal.jsx'
 import ReservationResultModal from './components/ReservationResultModal.jsx'
 import ChatPanel from './components/chat/ChatPanel.jsx'
+import { useDriverSession } from './lib/useDriverSession.js'
 import { pendingConfirmations } from './lib/pendingConfirmations.js'
 import { DEFAULT_FORM, FAMILIES, FAMILY_CODES, getFamilyLabel, SAMPLE_ORIGINS } from './lib/searchOptions.js'
 import { validateSearchField } from './lib/formFields.js'
@@ -88,11 +90,6 @@ export default function StationFinder({
   const [sampleOrigin, setSampleOrigin] = useState(() => SAMPLE_ORIGINS.find(
     origin => initialForm.lat && initialForm.lng && origin.lat === Number(initialForm.lat) && origin.lng === Number(initialForm.lng),
   ))
-  const [sessionUser, setSessionUser] = useState(null)
-  const [sessionBusy, setSessionBusy] = useState(Boolean(reservationApi))
-  const [sessionError, setSessionError] = useState('')
-  const sessionRequest = useRef(null)
-  const sessionOwner = useRef(null)
   const [pageHash, setPageHash] = useState(() => window.location.hash)
   const ordersOpen = reservationApi && (pageHash === '#orders' || pageHash.startsWith('#orders/'))
   const orderId = ordersOpen ? decodeOrderId(pageHash) : null
@@ -100,6 +97,7 @@ export default function StationFinder({
   const [createdOrder, setCreatedOrder] = useState(null)
   const [chatOpen, setChatOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
+  const [partnerModalOpen, setPartnerModalOpen] = useState(false)
   const [pendingChatAttempts] = useState(() => pendingConfirmations('chat'))
   const [pendingFormAttempts] = useState(() => pendingConfirmations('form'))
 
@@ -109,7 +107,6 @@ export default function StationFinder({
   const locationRequest = useRef(0)
   const query = result?.query
   const stations = result?.stations ?? EMPTY_STATIONS
-  const pendingForm = pendingFormAttempts.get(sessionUser)
   const onMapError = useCallback((reason) => setMapDegraded(reason || true), [])
   const closeDrawer = useCallback(() => setDrawerId(null), [])
   const closeReservationModal = useCallback(() => setReservationRequest(null), [])
@@ -134,77 +131,19 @@ export default function StationFinder({
     }
   }, [])
 
-  const handleUnauthorized = useCallback(() => {
-    sessionOwner.current = null
-    setSessionUser(null)
-    setCreatedOrder(null)
+  const clearPrivateView = useCallback(() => {
     clearOrderSelection()
-    setSessionError('Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.')
+    setCreatedOrder(null)
+    setPartnerModalOpen(false)
   }, [clearOrderSelection])
 
-  const syncSession = useCallback(async (demoUser) => {
-    if (!reservationApi || !navigator.onLine) return false
-    sessionRequest.current?.abort()
-    const controller = new AbortController()
-    sessionRequest.current = controller
-    const options = { signal: controller.signal }
-    setSessionBusy(true)
-    setSessionError('')
-    if (demoUser) {
-      clearOrderSelection()
-      setSessionUser(null)
-      setCreatedOrder(null)
-    }
-    try {
-      const res = demoUser
-        ? await reservationApi.createDemoSession(demoUser, options)
-        : await reservationApi.getDemoSession(options)
-      if (controller.signal.aborted) return false
-      const user = res.ok && res.body?.session?.demo_user
-      if (!user) throw new Error(res.body?.error?.message || 'Chưa đăng nhập.')
-      if (sessionOwner.current && sessionOwner.current !== user) clearOrderSelection()
-      sessionOwner.current = user
-      setSessionUser(user)
-      setLoginOpen(false)
-      return true
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        setSessionUser(null)
-        setSessionError(demoUser ? error.message : '')
-      }
-      return false
-    } finally {
-      if (sessionRequest.current === controller) sessionRequest.current = null
-      if (!controller.signal.aborted) setSessionBusy(false)
-    }
-  }, [reservationApi, clearOrderSelection])
-
-  const handleSelectDemoUser = syncSession
-  const handleRefreshSession = useCallback(() => syncSession(), [syncSession])
-  const handleLogout = useCallback(async () => {
-    if (!reservationApi) return
-    sessionRequest.current?.abort()
-    setSessionBusy(true)
-    setSessionError('')
-    try {
-      if (reservationApi.deleteDemoSession && navigator.onLine) {
-        await reservationApi.deleteDemoSession()
-      }
-    } catch {
-      // Clear local session state even if logout network call fails.
-    } finally {
-      sessionOwner.current = null
-      setSessionUser(null)
-      setCreatedOrder(null)
-      clearOrderSelection()
-      setSessionBusy(false)
-    }
-  }, [reservationApi, clearOrderSelection])
-
-  useEffect(() => {
-    handleRefreshSession()
-    return () => sessionRequest.current?.abort()
-  }, [handleRefreshSession])
+  const session = useDriverSession(Boolean(reservationApi), clearPrivateView)
+  const { refresh: handleRefreshSession, onUnauthorized: handleUnauthorized } = session
+  const sessionUser = session.profile?.user_id ?? null
+  const sessionBusy = session.busy
+  const writesBlocked = sessionBusy || Boolean(session.logoutError)
+  const sessionError = session.error
+  const pendingForm = pendingFormAttempts.get(sessionUser)
 
   const viewOrder = (id) => {
     setCreatedOrder(null)
@@ -303,7 +242,7 @@ export default function StationFinder({
     const reconnect = () => {
       setConnection(previous => ({ ...previous, online: true }))
       if (!ordersOpen) runSearch(form)
-      if (!sessionUser || sessionRequest.current) handleRefreshSession()
+      if (!sessionUser) handleRefreshSession()
     }
     window.addEventListener('offline', disconnect)
     window.addEventListener('online', reconnect)
@@ -519,10 +458,15 @@ export default function StationFinder({
                 </button>
               )}
               <DemoSessionBar
-                sessionUser={sessionUser}
+                profile={session.profile}
+                config={session.config}
+                configFailed={session.configFailed}
+                onRetryConfig={session.loadConfig}
+                linksCount={session.links.length}
+                onOpenPartner={() => setPartnerModalOpen(true)}
                 busy={!online || sessionBusy}
-                onSelectUser={handleSelectDemoUser}
-                onLogout={handleLogout}
+                onSelectUser={session.selectDemo}
+                onLogout={session.logout}
                 loginOpen={loginOpen}
                 onOpenLogin={() => setLoginOpen(true)}
                 onCloseLogin={() => setLoginOpen(false)}
@@ -530,26 +474,40 @@ export default function StationFinder({
             </div>
           )}
         </div>
+        {session.oauthMessage && <p role="alert" className="px-4 py-2 text-sm text-stop-700">{session.oauthMessage}</p>}
+        {session.logoutError && (
+          <div role="alert" className="px-4 py-2 text-sm text-stop-700">
+            {session.logoutError}
+            <button type="button" disabled={!online || sessionBusy} onClick={session.logout} className="ml-2 underline">
+              Thử đăng xuất lại
+            </button>
+          </div>
+        )}
         <OfflineBanner online={online} />
         {children}
       </header>
 
-      {reservationApi && <ChatPanel key={sessionUser ?? 'signed-out'} open={chatOpen}
+      {partnerModalOpen && session.profile && session.config?.partner_link_demo_enabled && !writesBlocked && (
+        <PartnerLinkModal open user={session.profile} partners={session.config.partners} links={session.links}
+          onClose={() => setPartnerModalOpen(false)} onLinksChanged={session.reloadLinks} />
+      )}
+
+      {reservationApi && <ChatPanel key={session.version} open={chatOpen}
         online={online} connectionRevision={connectionRevision}
         onClose={() => setChatOpen(false)} form={form} onContext={changeChatContext}
-        selectedId={selectedId} user={sessionUser} sessionBusy={sessionBusy} sessionError={sessionError}
+        selectedId={selectedId} user={sessionUser} userLabel={session.profile?.email} sessionBusy={writesBlocked} sessionError={sessionError}
         onRefresh={handleRefreshSession} onUnauthorized={handleUnauthorized} onManual={openManualSearch}
         onRequestLogin={() => setLoginOpen(true)}
         api={reservationApi} pendingByUser={pendingChatAttempts}
         onOrderCreated={() => { if (query) runSearch(form) }} />}
 
-      {ordersOpen && (sessionUser && !sessionBusy ? (
-        <OrderManagement key={sessionUser} api={reservationApi} selectedId={orderId} onSelect={viewOrder}
+      {ordersOpen && (sessionUser && !writesBlocked ? (
+        <OrderManagement key={session.version} api={reservationApi} selectedId={orderId} onSelect={viewOrder}
           onUnauthorized={handleUnauthorized} onRefreshSession={handleRefreshSession} />
       ) : (
         <main className="mx-auto w-full max-w-xl p-5">
           <h2 className="text-lg font-semibold">Đơn của tôi</h2>
-          {sessionBusy ? <p role="status">Đang kiểm tra đăng nhập…</p> : <>
+          {writesBlocked ? <p role="status">{session.logoutError ? 'Đang chờ xác nhận đăng xuất.' : 'Đang kiểm tra đăng nhập…'}</p> : <>
             <p role="alert" className="my-3">{sessionError || 'Vui lòng đăng nhập để xem đơn đặt pin của bạn.'}</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="rounded-md bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800" onClick={() => setLoginOpen(true)}>Đăng nhập</button>
@@ -1045,9 +1003,10 @@ export default function StationFinder({
           online={online}
           connectionRevision={connectionRevision}
           sessionUser={sessionUser}
-          sessionBusy={sessionBusy}
+          sessionBusy={writesBlocked}
+          sessionVersion={session.version}
           reservationApi={reservationApi}
-          onSelectDemoUser={handleSelectDemoUser}
+          onRequestLogin={() => setLoginOpen(true)}
           onRefreshSession={handleRefreshSession}
           onFindNearest={query ? openNearestReservation : undefined}
           onViewOrders={openOrders}

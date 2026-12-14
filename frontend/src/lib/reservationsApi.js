@@ -8,9 +8,11 @@
 const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/+$/, '')
 
 let csrfToken = null
+let csrfRevision = 0
 
 export function setCsrfToken(token) {
   csrfToken = typeof token === 'string' && token.length > 0 ? token : null
+  csrfRevision += 1
 }
 
 /** Generate standard lowercase UUID v4 for Idempotency-Key (§6.2). */
@@ -50,14 +52,14 @@ function isReservation(reservation) {
   )
 }
 
-export async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, isConfirmWrite = false, timeoutMs = 15000 } = {}) {
+export async function jsonRequest(path, { method = 'GET', body, headers = {}, signal, isConfirmWrite = false, timeoutMs = 15000, clearCsrfOn401 = true } = {}) {
   const controller = new AbortController()
   const cancel = () => controller.abort()
   signal?.addEventListener('abort', cancel, { once: true })
   if (signal?.aborted) cancel()
   const timeout = timeoutMs === null ? null : setTimeout(cancel, timeoutMs)
 
-  const requestToken = csrfToken
+  const requestRevision = csrfRevision
   const reqHeaders = { ...headers }
   if (body !== undefined) {
     reqHeaders['Content-Type'] = 'application/json'
@@ -92,7 +94,7 @@ export async function jsonRequest(path, { method = 'GET', body, headers = {}, si
     }
 
     if (!response.ok) {
-      if (response.status === 401 && !signal?.aborted && csrfToken === requestToken) {
+      if (response.status === 401 && clearCsrfOn401 && !signal?.aborted && csrfRevision === requestRevision) {
         setCsrfToken(null)
       }
       const error = parsed?.error ?? {

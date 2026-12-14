@@ -14,6 +14,8 @@ from typing import Literal
 from pydantic import Field, PositiveInt, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.auth.google_oauth import valid_oauth_urls
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_SESSION_SECRET = "change-me-local-dev-only"
@@ -44,6 +46,19 @@ class Settings(BaseSettings):
     demo_login_enabled: bool = True
     session_ttl_minutes: PositiveInt = 480
     cookie_secure: bool = False
+
+    # --- Google OAuth 2.0 / OIDC & Partner Linking ---
+    google_oauth_enabled: bool = True
+    google_client_id: str = ""
+    google_client_secret: str = ""  # NEVER log this value
+    google_redirect_uri: str = "http://127.0.0.1:8000/api/v1/auth/google/callback"
+    frontend_origin: str = "http://127.0.0.1:5173"
+    partner_link_demo_enabled: bool = True
+    auth_trust_vercel_ip: bool = False
+    auth_google_limit: PositiveInt = 20
+    auth_demo_limit: PositiveInt = 10
+    auth_profile_limit: PositiveInt = 60
+    auth_write_limit: PositiveInt = 10
 
     # --- LLM Provider (server-side only) ---
     llm_provider: str = ""          # e.g. "google", "openai", "mock"
@@ -76,6 +91,11 @@ class Settings(BaseSettings):
         """Return a dict safe for logging — secrets are masked."""
         return {
             "app_env": self.app_env,
+            "google_oauth_configured": bool(
+                self.google_oauth_enabled and self.google_client_id.strip() and self.google_client_secret.strip()
+                and valid_oauth_urls(self.frontend_origin.rstrip("/"), self.google_redirect_uri.strip(), self.cookie_secure)
+            ),
+            "google_client_secret": "***" if self.google_client_secret else "(not set)",
             "llm_provider": self.llm_provider or "(not set)",
             "llm_model": self.llm_model or "(not set)",
             "llm_api_key": "***" if self.llm_api_key else "(not set)",

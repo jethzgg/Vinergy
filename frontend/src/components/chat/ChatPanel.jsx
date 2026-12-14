@@ -41,7 +41,7 @@ function manualFilters(turn) {
 }
 
 export default function ChatPanel({ open, online, connectionRevision, onClose, form, onContext, selectedId, user, sessionBusy,
-  sessionError, onRefresh, onUnauthorized, onManual, onRequestLogin, api, pendingByUser, onOrderCreated }) {
+  sessionError, userLabel, onRefresh, onUnauthorized, onManual, onRequestLogin, api, pendingByUser, onOrderCreated }) {
   const dialog = useRef(null)
   const thread = useRef(null)
   const composer = useRef(null)
@@ -197,7 +197,7 @@ export default function ChatPanel({ open, online, connectionRevision, onClose, f
     onCancel={e => { e.preventDefault(); onClose() }}>
     <div className="chat-shell">
       <header><div><h2 id="chat-title">Trợ lý Vinergy</h2>
-        <p>{user ? getUserEmail(user) : 'Chưa đăng nhập'}</p></div>
+        <p>Dữ liệu mô phỏng · {user ? userLabel || getUserEmail(user) : 'Chưa đăng nhập'}</p></div>
         <button onClick={onClose} aria-label="Đóng trò chuyện">Đóng</button></header>
       {!online && <p className="chat-card" role="status">Bạn đang ngoại tuyến. Kết nối mạng để hỏi dữ liệu trạm mới.</p>}
       {open && <details className="chat-settings" open={!context.location || !context.family_code || undefined}>

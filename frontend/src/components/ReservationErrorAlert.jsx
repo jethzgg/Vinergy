@@ -1,5 +1,4 @@
 import { AlertTriangle, ClipboardList, RefreshCw, RotateCcw, Search, ShieldAlert, WifiOff } from 'lucide-react'
-import { ACCOUNTS } from '../lib/searchOptions.js'
 
 const ERROR_HEADINGS = {
   STATION_NOT_ELIGIBLE: 'Trạm không còn đủ điều kiện đặt pin',
@@ -22,12 +21,11 @@ export default function ReservationErrorAlert({
   retryAfter,
   busy = false,
   needsReconciliation = false,
-  confirmationOwner,
   onRetrySameKey,
   onCreateFreshDraft,
   onFindNearest,
   onViewOrders,
-  onSelectDemoUser,
+  onRequestLogin,
   onRefreshSession,
   onRetry,
 }) {
@@ -134,24 +132,11 @@ export default function ReservationErrorAlert({
           </button>
         )}
 
-        {isAuth && onSelectDemoUser && (
-          <>
-            {ACCOUNTS.filter((acc) => !confirmationOwner || confirmationOwner === acc.id).map((acc, idx) => (
-              <button
-                key={acc.id}
-                type="button"
-                disabled={busy}
-                onClick={() => onSelectDemoUser(acc.id)}
-                className={
-                  idx === 0
-                    ? 'inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60'
-                    : 'inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60'
-                }
-              >
-                {idx === 0 ? `Đăng nhập (${acc.email})` : acc.email}
-              </button>
-            ))}
-          </>
+        {isAuth && onRequestLogin && (
+          <button type="button" disabled={busy} onClick={onRequestLogin}
+            className="inline-flex min-h-[38px] items-center rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">
+            Đăng nhập
+          </button>
         )}
 
         {isCsrf && onRefreshSession && (

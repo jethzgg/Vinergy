@@ -25,7 +25,8 @@ JSON_PATH = DB_DIR.parent / "data" / "seed_stations_v0.json"
 RESET_ROUNDS = 3
 TABLES = [
     "battery_family", "app_user", "demo_origin", "station", "station_battery_stock",
-    "station_charging_port", "user_session", "reservation_draft", "reservation", "idempotency_record",
+    "station_charging_port", "user_session", "auth_identity", "driver_partner_link",
+    "reservation_draft", "reservation", "idempotency_record",
 ]
 
 failures = []

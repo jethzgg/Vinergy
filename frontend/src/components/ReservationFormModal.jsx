@@ -52,7 +52,8 @@ export default function ReservationFormModal({
   sessionUser,
   sessionBusy,
   reservationApi,
-  onSelectDemoUser,
+  onRequestLogin,
+  sessionVersion,
   onRefreshSession,
   onFindNearest,
   onViewOrders,
@@ -68,15 +69,17 @@ export default function ReservationFormModal({
   const [draftAttempt, setDraftAttempt] = useState(() => ({ connectionRevision }))
   const staleDraft = draftAttempt.connectionRevision !== connectionRevision
   const stockCurrent = online && !staleDraft
-  const draftUser = sessionBusy && !sessionUser ? undefined : sessionUser
-  const draft = draftState?.user === draftUser ? draftState?.value : null
+  const draftUser = sessionBusy ? undefined : sessionUser
+  const draft = draftState?.user === sessionUser && draftState?.version === sessionVersion ? draftState.value : null
   const pendingConfirm = pendingByUser.get(sessionUser)
   const needsReconciliation = Boolean(pendingConfirm)
   const submitting = phase === 'submitting'
 
+  const loadedDraft = useRef(draftState)
+  loadedDraft.current = draftState
   const confirmationRequest = useRef(null)
-  const activeUser = useRef(sessionUser)
-  activeUser.current = sessionUser
+  const activeSession = useRef(sessionVersion)
+  activeSession.current = sessionVersion
   const panelRef = useRef(null)
   const closeRef = useRef(null)
   const titleId = useId()
@@ -94,6 +97,8 @@ export default function ReservationFormModal({
   // Create draft (holds NO stock — BR-06 / AE-09). Never calls POST /reservations automatically.
   useEffect(() => {
     if (!request || !navigator.onLine || draftUser === undefined || pendingByUser.get(draftUser)) return
+    const saved = loadedDraft.current
+    if (saved?.user === draftUser && saved.version === sessionVersion && saved.attempt === draftAttempt && saved.request === request) return
     let alive = true
     const controller = new AbortController()
     setPhase('creating')
@@ -114,7 +119,7 @@ export default function ReservationFormModal({
           setPhase('draftError')
           return
         }
-        setDraft({ user: draftUser, value: res.body.draft })
+        setDraft({ user: draftUser, version: sessionVersion, attempt: draftAttempt, request, value: res.body.draft })
         setIdempotencyKey(makeIdempotencyKey())
         setPhase('ready')
       })
@@ -128,7 +133,7 @@ export default function ReservationFormModal({
       alive = false
       controller.abort()
     }
-  }, [request, draftAttempt, draftUser, pendingByUser, reservationApi])
+  }, [request, draftAttempt, draftUser, pendingByUser, reservationApi, sessionVersion])
 
   // Focus trap & Escape handling (mount-only effect; Escape locked while submitting).
   useDialogFocusTrap(panelRef, closeRef, onClose, !submitting)
@@ -139,11 +144,11 @@ export default function ReservationFormModal({
   }, [needsReconciliation, submitting])
 
   const refreshDraft = useCallback(() => {
-    if (!navigator.onLine || needsReconciliation) return
+    if (!navigator.onLine || sessionBusy || needsReconciliation) return
     setDraft(null)
     setPhase('creating')
     setDraftAttempt({ connectionRevision })
-  }, [connectionRevision, needsReconciliation])
+  }, [connectionRevision, needsReconciliation, sessionBusy])
 
   async function submitConfirmation(isRetry = false) {
     if (!navigator.onLine || !online || sessionBusy || !sessionUser || confirmationRequest.current) return
@@ -164,7 +169,7 @@ export default function ReservationFormModal({
       if (!res.ok) {
         const rejected = wasRejected(res, isRetry)
         if (rejected) pendingByUser.delete(sessionUser)
-        if (activeUser.current !== sessionUser) return
+        if (activeSession.current !== sessionVersion) return
         setError(res.body.error)
         setRetryAfter(res.headers?.retryAfter ?? null)
         setPhase(rejected && !draft ? 'draftError' : 'ready')
@@ -172,14 +177,14 @@ export default function ReservationFormModal({
       }
       const reservation = confirmedOrder(res, submission.payload)
       pendingByUser.delete(sessionUser)
-      if (activeUser.current !== sessionUser) return
+      if (activeSession.current !== sessionVersion) return
       onOrderCreated({
         reservation,
         idempotentReplayed: Boolean(res.headers?.idempotentReplayed),
         locationHeader: res.headers?.location ?? null,
       })
     } catch (err) {
-      if (controller.signal.aborted || activeUser.current !== sessionUser) return
+      if (controller.signal.aborted || activeSession.current !== sessionVersion) return
       setError({ code: 'UNKNOWN_OUTCOME', message: err.message })
       setPhase('ready')
     } finally {
@@ -190,20 +195,6 @@ export default function ReservationFormModal({
   const handleSessionRestored = useCallback(() => {
     setError(needsReconciliation ? { code: 'UNKNOWN_OUTCOME', message: 'Phiên đăng nhập đã được làm mới. Hãy đối soát yêu cầu đã gửi.' } : null)
   }, [needsReconciliation])
-
-  const handleSelectDemoUser = useCallback(
-    async (user) => {
-      if (needsReconciliation && user !== sessionUser) return
-      const ok = await onSelectDemoUser(user)
-      if (!ok) return
-      if (!needsReconciliation && !draft && user === sessionUser) {
-        refreshDraft()
-      } else {
-        handleSessionRestored()
-      }
-    },
-    [draft, handleSessionRestored, needsReconciliation, onSelectDemoUser, refreshDraft, sessionUser],
-  )
 
   const handleRefreshSession = useCallback(async () => {
     const ok = await onRefreshSession()
@@ -224,12 +215,11 @@ export default function ReservationFormModal({
       retryAfter={retryAfter}
       busy={busy}
       needsReconciliation={needsReconciliation}
-      confirmationOwner={needsReconciliation ? sessionUser : null}
       onRetrySameKey={() => submitConfirmation(true)}
       onCreateFreshDraft={stockCurrent ? refreshDraft : undefined}
       onFindNearest={onFindNearest}
       onViewOrders={onViewOrders}
-      onSelectDemoUser={handleSelectDemoUser}
+      onRequestLogin={onRequestLogin}
       onRefreshSession={handleRefreshSession}
     />
   )
@@ -307,7 +297,7 @@ export default function ReservationFormModal({
               onFindNearest={onFindNearest}
               onCreateFreshDraft={refreshDraft}
               onViewOrders={onViewOrders}
-              onSelectDemoUser={handleSelectDemoUser}
+              onRequestLogin={onRequestLogin}
               onRefreshSession={handleRefreshSession}
               onRetry={refreshDraft}
             />
