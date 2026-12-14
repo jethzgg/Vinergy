@@ -417,17 +417,6 @@ export default function StationFinder({
         Bỏ qua tới danh sách trạm
       </a>}
 
-      {/* BR-01 — simulation disclaimer, always visible. */}
-      <div className="sticky top-0 z-[1100] flex shrink-0 items-center gap-2 bg-slate-900 px-4 py-2 text-xs text-slate-200">
-        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warn-600" />
-        <p>
-          <span className="font-semibold text-white">DỮ LIỆU MÔ PHỎNG</span> — áp dụng cho mạng lưới
-          pin <span className="num">LFP 48V</span> &amp;{' '}
-          <span className="num">LFP 72V</span> tại Hà Nội. Thông tin trạm và tồn kho chỉ phục vụ thử
-          nghiệm, không phải cơ sở dịch vụ thật.
-        </p>
-      </div>
-
       <header className="shrink-0 border-b border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2">

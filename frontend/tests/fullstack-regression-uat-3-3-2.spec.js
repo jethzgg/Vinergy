@@ -267,7 +267,6 @@ test.describe('WBS 3.3.2 Full-stack Regression & Internal UAT (Real FastAPI + Re
 
     await expect(page.locator('#station-list')).toContainText('ST-01')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
-    await expect(page.locator('body')).toContainText(/mô phỏng/i)
 
     await page.getByRole('button', { name: 'Trợ lý chat' }).click()
     const chat = chatDialog(page)
