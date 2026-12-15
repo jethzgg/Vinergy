@@ -1,9 +1,9 @@
 # Vinergy — Thiết kế giao diện Chat Cards, Hỏi làm rõ & Xác nhận đặt pin (WBS 3.1.2)
 
-> **Trạng thái:** Draft v1.0 (Sprint 3, Task 3.1.2 — D29–D31)  
+> **Trạng thái:** v1.1 (Đồng bộ Sprint 3 & `PR #11`)  
 > **Phụ trách:** M3 (Phạm Đức Trí) | **Rà soát & tiếp nhận tích hợp:** M1 (3.1.1), M2 (3.2.1), M4 (3.1.4), M5 (3.1.5), M6 (3.1.3), M7 (3.3.1–3.3.2)  
-> **Tham chiếu:** [SRS.md](../requirements/SRS.md) (`FR-05`–`FR-12`, `BR-01`–`BR-10`, `NFR-01`–`NFR-05`), [Product_Backlog.md](../requirements/Product_Backlog.md) (`US-301`–`US-304`), [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md) (`AE-08`–`AE-21`, `AE-23`), [api_contracts.md](../architecture/api_contracts.md) (§4–§6), [tool_schemas.json](../architecture/tool_schemas.json) (v2.0), [system_prompt_v1.md](../prompts/system_prompt_v1.md) (v1.0), [3.1.1-llm-prompt-and-dialogues.md](../plans/3.1.1-llm-prompt-and-dialogues.md) (`CONV-01`–`CONV-10`), [Reservation_UI_Design.md](./Reservation_UI_Design.md)  
-> **Nguyên mẫu tương tác đi kèm:** [`prototypes/chat-cards/`](../../prototypes/chat-cards/) (Vite + React + Tailwind v4, dùng chung hệ design tokens với [`prototypes/station-search/`](../../prototypes/station-search/) và [`prototypes/reservation-flow/`](../../prototypes/reservation-flow/)).
+> **Tham chiếu:** [SRS.md](../requirements/SRS.md) (`FR-05`–`FR-15`, `BR-01`–`BR-10`, `NFR-01`–`NFR-05`), [Product_Backlog.md](../requirements/Product_Backlog.md) (`US-301`–`US-306`), [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md) (`AE-08`–`AE-21`, `AE-23`), [api_contracts.md](../architecture/api_contracts.md) (§4–§6), [tool_schemas.json](../architecture/tool_schemas.json) (v2.0), [system_prompt_v1.md](../prompts/system_prompt_v1.md) (v1.0), [3.1.1-llm-prompt-and-dialogues.md](../plans/3.1.1-llm-prompt-and-dialogues.md) (`CONV-01`–`CONV-10`), [Reservation_UI_Design.md](./Reservation_UI_Design.md)  
+> **Nguyên mẫu tham khảo:** [`prototypes/chat-cards/`](../../prototypes/chat-cards/); tích hợp chính thức trong `frontend/src/components/chat/`.
 
 ---
 
@@ -19,7 +19,7 @@ Thiết kế WBS `3.1.2` chuẩn hóa toàn bộ giao diện thẻ hội thoại
 | **Đổi lựa chọn = Xác nhận lại (`D-01`, `CONV-08`)** | Mỗi thẻ bản nháp gắn với một `draft_id` bất biến duy nhất. Khi người dùng yêu cầu đổi trạm, đổi nhóm pin hoặc tạo bản nháp mới trong luồng chat, thẻ bản nháp trước đó chuyển sang trạng thái **`Đã thay bằng bản nháp mới`** (khóa nút xác nhận) và người dùng bắt buộc xác nhận lại trên thẻ bản nháp mới nhất. |
 | **Hệ màu ngữ nghĩa & chữ số** | Đồng bộ hoàn toàn với `index.css` của Sprint 1–2: `swap` (emerald `#059669`) cho đổi pin / đủ điều kiện / đơn `ACTIVE`; `charge` (cyan `#0284c7`) cho trạm sạc (chỉ tra cứu & chỉ đường); `warn` (amber `#d97706`) cho trạng thái hỏi làm rõ, hết pin, bản nháp sắp hết hạn và `UNKNOWN_OUTCOME`; `stop` (crimson `#dc2626`) cho từ chối / lỗi xác nhận / lỗi dịch vụ; `slate` cho bề mặt chat và bản nháp đã hết hiệu lực/bị thay thế. Mọi mã trạm, UUID, số lượng, khoảng cách và đồng hồ đếm ngược dùng lớp `.num` (`tabular-nums`, monospace). |
 | **Mẫu bị từ chối (Anti-patterns)** | Không suy đoán `FAM_A`/`FAM_B` từ tên hãng xe thực tế (`VinFast`, `Feliz`, `Dat Bike`…); không truyền tọa độ `lat`/`lng` hay `user_id` trong văn bản prompt gửi LLM (`AD-05`, `NFR-04`); không cho sửa số lượng khác `1` trên thẻ bản nháp (`BR-05`); không hiện nút đặt pin trên thẻ trạm chỉ sạc (`BR-02`); không tự ý mở rộng `radius_km` khi `NO_ELIGIBLE_STATION` (`AE-18`); không biến lỗi `503`/`504`/`429`/`INTERNAL_ERROR` thành danh sách trạm rỗng (`AE-05`, `AE-21`); không tự sinh `Idempotency-Key` mới khi đối soát lỗi mất phản hồi (`BR-08`). |
-| **Thông báo mô phỏng (`BR-01`)** | Hiển thị cố định trên khung chat và lặp lại trên mọi thẻ bản nháp / thẻ đơn xác nhận: **“Dữ liệu mô phỏng — thông tin trạm và việc đặt pin không có hiệu lực tại các trạm thực tế.”** |
+| **Thông báo mô phỏng (`BR-01`)** | Hiển thị nhãn **`Dữ liệu mô phỏng · <email tài khoản>`** trên thanh đầu khung chat (`ChatPanel.jsx`) và thông báo mô phỏng đầy đủ trên thẻ bản nháp / đơn xác nhận. |
 
 ---
 
@@ -81,22 +81,22 @@ stateDiagram-v2
 
 ## 3. Wireframe các thành phần Chat Cards & Trạng thái hội thoại
 
-### 3.1. Khung hội thoại & Thanh ngữ cảnh tin cậy (`ChatContextToolbar`)
+### 3.1. Khung hội thoại & Thanh ngữ cảnh tin cậy (`ChatPanel` / `ChatContext`)
 
-Ngữ cảnh `context.location` và `context.family_code` được hiển thị tường minh ngay phía trên luồng hội thoại để người dùng thấy rõ ứng dụng đang truyền ngữ cảnh nào lên máy chủ (tọa độ chỉ chèn ở tầng backend, không nhúng vào prompt gửi LLM — `AD-05`, `NFR-04`).
+Khung chat được mở từ **nút nổi cố định ở góc phải dưới** (`Trợ lý chat` trong `StationFinder.jsx`). Ngữ cảnh `context.location` và `context.family_code` (hiển thị nhãn `LFP 48V` / `LFP 72V`) được đặt ở mục thu gọn phía trên luồng hội thoại để người dùng thấy rõ ứng dụng đang truyền ngữ cảnh nào lên máy chủ (tọa độ chỉ chèn ở tầng backend, không nhúng vào prompt gửi LLM — `AD-05`, `NFR-04`). Khi đang gửi yêu cầu, nút **`Gửi`** chuyển sang nút **`Dừng chờ`** (`cancelChat`) để người dùng hủy chờ phản hồi bất cứ lúc nào.
 
 ```text
 +-----------------------------------------------------------------------------------+
-|  TRỢ LÝ HỘI THOẠI VINERGY (2 Ý ĐỊNH)                 [ Chuyển sang biểu mẫu ]     |
-|  [i] Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.      |
+|  Trợ lý Vinergy                                                        [ Đóng ]   |
+|  Dữ liệu mô phỏng · minh.nguyen@vinergy.vn                                        |
 +-----------------------------------------------------------------------------------+
-|  Phiên: USER-A · Vị trí: [ LOC-01 · Hai Ba Trung v ] · Nhóm pin: [ FAM_A v ]      |
+|  > Vị trí và loại pin · LFP 48V · 21.0050, 105.8435                               |
 +-----------------------------------------------------------------------------------+
 |  (Luồng tin nhắn & các thẻ Chat Cards cuộn độc lập — role="log" aria-live="polite")|
 |  ...                                                                              |
 +-----------------------------------------------------------------------------------+
-|  Gợi ý nhanh: [ Trạm sạc gần nhất ] [ Trạm đổi pin gần nhất ] [ Đặt 1 pin gần nhất]|
-|  [ Nhập yêu cầu tiếng Việt (1–1000 ký tự)...                            ] [ Gửi ] |
+|  Gợi ý nhanh: [ Tìm trạm sạc gần tôi ] [ Chuẩn bị đặt 1 pin gần nhất ]           |
+|  [ Nhập yêu cầu tiếng Việt (1–1000 ký tự)... ] [ Gửi / Dừng chờ ]                |
 +-----------------------------------------------------------------------------------+
 ```
 
@@ -129,19 +129,19 @@ Render hoàn toàn từ `SearchStationsData` / `StationDetailData`. Phân biệt
 |  KẾT QUẢ TÌM TRẠM TỪ MÁY CHỦ · 4 trạm (SWAPPING · FAM_A · <= 2 km)    |
 |  Sắp xếp theo khoảng cách đường thẳng · Dữ liệu mô phỏng              |
 +-----------------------------------------------------------------------+
-|  1. ST-01 · Vinergy Demo Station 01             0.0 km   [ Đang mở ]  |
-|     Hai Ba Trung demo area · Sạc + Đổi pin                            |
-|     Pin đổi FAM_A: 6 pin khả dụng · Cổng sạc FAM_A: 3 cổng            |
+|  1. ST-01 · Vinergy Bách Khoa                     0.0 km   [ Đang mở ]  |
+|     Quận Hai Bà Trưng, Hà Nội · Sạc + Đổi pin                         |
+|     Pin đổi LFP 48V: 6 pin khả dụng · Cổng sạc LFP 48V: 3 cổng        |
 |     [ Chỉ đường (Maps) ]                  [ Tạo bản nháp đặt 1 pin ]  |
 +-----------------------------------------------------------------------+
-|  2. ST-03 · Vinergy Demo Station 03             0.9 km   [ Đang mở ]  |
-|     Hai Ba Trung demo area · Đổi pin                                  |
-|     Pin đổi FAM_A: 8 pin khả dụng                                     |
+|  2. ST-03 · Vinergy Lê Đại Hành                  0.9 km   [ Đang mở ]  |
+|     Quận Hai Bà Trưng, Hà Nội · Đổi pin                               |
+|     Pin đổi LFP 48V: 8 pin khả dụng                                   |
 |     [ Chỉ đường (Maps) ]                  [ Tạo bản nháp đặt 1 pin ]  |
 +-----------------------------------------------------------------------+
-|  3. ST-05 · Vinergy Demo Station 05             1.3 km   [ Hết pin ]  |
-|     Hai Ba Trung demo area · Sạc + Đổi pin                            |
-|     Pin đổi FAM_A: 0 pin (Hết pin khả dụng — không thể đặt giữ)       |
+|  3. ST-05 · Vinergy Bạch Mai                     1.3 km   [ Hết pin ]  |
+|     Quận Hai Bà Trưng, Hà Nội · Sạc + Đổi pin                         |
+|     Pin đổi LFP 48V: 0 pin (Hết pin khả dụng — không thể đặt giữ)     |
 |     [ Chỉ đường (Maps) ]                     [ Không đủ điều kiện ]   |
 +-----------------------------------------------------------------------+
 ```
@@ -159,12 +159,12 @@ Hiển thị bắt buộc đầy đủ **4 thông tin cốt lõi** (`trạm`, `n
 |      nhấn "Xác nhận đặt 1 pin" và máy chủ trả về mã đơn.              |
 +-----------------------------------------------------------------------+
 |  TRẠM ĐỔI PIN                                                         |
-|  ST-03 · Vinergy Demo Station 03                         [ Đang mở ]  |
-|  Hai Ba Trung demo area · 2.6 km đường thẳng · Tồn kho hiện tại: 8    |
+|  ST-03 · Vinergy Lê Đại Hành                               [ Đang mở ]  |
+|  Quận Hai Bà Trưng, Hà Nội · 2.6 km đường thẳng · Tồn kho hiện tại: 8 |
 +-----------------------------------------------------------------------+
 |  NHÓM PIN                |  SỐ LƯỢNG (BR-05)                          |
-|  FAM_A                   |  1 pin (cố định)                           |
-|  Fictional family A      |  Mỗi đơn chỉ giữ đúng 1 pin                |
+|  LFP 48V (FAM_A)         |  1 pin (cố định)                           |
+|  LFP 48V (Tiêu chuẩn)    |  Mỗi đơn chỉ giữ đúng 1 pin                |
 +-----------------------------------------------------------------------+
 |  HẠN XÁC NHẬN BẢN NHÁP            |  THỜI LƯỢNG GIỮ PIN KHI XÁC NHẬN  |
 |  Còn 04:48 (đến 18:35:00 UTC)     |  15 phút (từ draft.hold_minutes)  |

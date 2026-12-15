@@ -1,8 +1,8 @@
-# Vinergy — Hợp đồng API & LLM Tool (v2.2 — Sprint 1 + đặt pin Sprint 2)
+# Vinergy — Hợp đồng API & LLM Tool (v2.4 — Sprint 1–3, Google OAuth & Đối tác mô phỏng)
 
-> **Trạng thái:** §1–§5 v1.0 rev 2 (Task 1.1.2, M2). §6 v2.2 (Task 2.1.3, M4 — Bui Quang Minh) — đã triển khai và nghiệm thu Sprint 2 (`2.2.1`–`2.2.5`, `2.3.2`, [2.3.3](../plans/2.3.3-sprint-2-review.md)) | **Phụ trách:** M2 (Vu Duy Quang) và M4  
+> **Trạng thái:** §1–§6 v2.4 — đã đồng bộ thực tế triển khai Sprint 1–3, Google OAuth 2.0 PKCE/OIDC và liên kết đối tác mô phỏng (`PR #11`) | **Phụ trách:** M2 (Vu Duy Quang) và M4  
 > **Tham chiếu:** [architecture.md](./architecture.md), [tool_schemas.json](./tool_schemas.json), [SRS.md](../requirements/SRS.md), [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md), [seed_stations_v0.json](../../data/seed_stations_v0.json)  
-> **Phạm vi:** Hợp đồng Sprint 1 (§1–§5) và hợp đồng đặt pin Sprint 2 (§6, thiết kế ở [Reservation_Design.md](../design/Reservation_Design.md)). Thêm endpoint là thay đổi tương thích nên vẫn dùng base path `/api/v1`. Mọi ví dụ trong tài liệu được tính từ dữ liệu seed và khớp với giá trị đối chiếu của AE.
+> **Phạm vi:** Hợp đồng Sprint 1 (§1–§4), LLM/Chat Sprint 3 (§5), Đặt pin Sprint 2 (§6, thiết kế ở [Reservation_Design.md](../design/Reservation_Design.md)) và Xác thực Google OAuth + Liên kết đối tác (§3.5–§3.8). Mọi endpoint dùng chung base path `/api/v1`.
 
 ---
 
@@ -17,7 +17,7 @@
 | Cache | Response chứa dữ liệu trạm hoặc tồn kho có `Cache-Control: no-store`. |
 | Nhãn mô phỏng | Mọi response chứa dữ liệu trạm có `"is_simulated": true` (BR-01). UI hiển thị thông báo: **"Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế."** |
 | Phân trang | Không có, và đây là chủ ý vì bộ dữ liệu chỉ có 18 trạm. Nếu sau này cần, phân trang sẽ được thêm dưới dạng tham số tùy chọn để giữ tương thích. |
-| Xác thực | Endpoint trạm (§4) công khai, không cần phiên. Endpoint chat và đặt pin bắt buộc có phiên demo (§3). |
+| Xác thực | Endpoint trạm (§4) và `/auth/config` công khai. Endpoint chat (§5), đặt pin (§6) và `/driver/links/*` bắt buộc có phiên hợp lệ (§3: Google OAuth hoặc demo session). |
 
 ### 1.1. Khoảng cách (BR-04)
 
@@ -87,14 +87,20 @@ Mỗi `code` gắn với đúng một HTTP status.
 | HTTP | `error.code` | Khi nào | Áp dụng từ |
 | --- | --- | --- | --- |
 | `400` | `INVALID_INPUT` | Tham số query, path hoặc body sai theo §1.2 và §2.3 (AE-07) | Sprint 1 |
+| `400` | `OAUTH_STATE_INVALID` | Cookie/state/code Google OAuth thiếu, hết hạn hoặc sai chữ ký HMAC | W16 (`PR #11`) |
+| `400` | `LINK_STATE_INVALID` | `link_state` liên kết đối tác không hợp lệ, hết hạn hoặc khác phiên/người dùng | W16 (`PR #11`) |
 | `401` | `SESSION_REQUIRED` | Endpoint cần phiên nhưng thiếu cookie hoặc phiên không tồn tại | Sprint 1 |
 | `401` | `SESSION_EXPIRED` | Phiên đã quá `expires_at` (AE-23f) | Sprint 1 |
 | `403` | `CSRF_INVALID` | Request thay đổi trạng thái thiếu hoặc sai `X-CSRF-Token` | Sprint 1 |
 | `404` | `STATION_NOT_FOUND` | `station_id` đúng định dạng nhưng không tồn tại | Sprint 1 |
-| `404` | `ROUTE_NOT_FOUND` | Path hoặc method không tồn tại (gồm cả `/demo-session` khi `DEMO_LOGIN_ENABLED=false`) | Sprint 1 |
+| `404` | `PARTNER_LINK_NOT_FOUND` | `link_id` liên kết đối tác không tồn tại, đã thu hồi hoặc thuộc người khác | W16 (`PR #11`) |
+| `404` | `ROUTE_NOT_FOUND` | Path hoặc method không tồn tại (gồm `/demo-session` khi `DEMO_LOGIN_ENABLED=false` hoặc `/driver/links/*/start|complete` khi `PARTNER_LINK_DEMO_ENABLED=false`) | Sprint 1 |
+| `409` | `PARTNER_ALREADY_LINKED` | Đối tác hoặc `external_driver_id` đang có liên kết hoạt động | W16 (`PR #11`) |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | Body không phải `application/json` | Sprint 1 |
-| `429` | `RATE_LIMITED` | Vượt `LLM_RATE_LIMIT_PER_MINUTE` của phiên; kèm header `Retry-After` | Spike S1 / S3 |
+| `429` | `RATE_LIMITED` | Vượt giới hạn tần suất (`LLM_RATE_LIMIT_PER_MINUTE` hoặc `AuthRateLimiter`); kèm header `Retry-After` | Spike S1 / S3 / W16 |
 | `500` | `INTERNAL_ERROR` | Lỗi không lường trước hoặc lỗi DB | Sprint 1 |
+| `502` | `GOOGLE_OAUTH_FAILED` | Trao đổi mã hoặc xác minh Google `id_token` thất bại | W16 (`PR #11`) |
+| `503` | `GOOGLE_OAUTH_NOT_CONFIGURED` | Chưa cấu hình đủ Google OAuth client / URI hợp lệ | W16 (`PR #11`) |
 | `503` | `UPSTREAM_UNAVAILABLE` | LLM provider trả lỗi hoặc không kết nối được (AE-21) | Spike S1 / S3 |
 | `504` | `UPSTREAM_TIMEOUT` | LLM provider vượt `LLM_TIMEOUT_MS` (AE-21) | Spike S1 / S3 |
 
@@ -168,9 +174,46 @@ Yêu cầu `X-CSRF-Token`. Hủy phiên, xóa cookie, trả `204 No Content`.
 
 ### 3.4. Quy tắc chung
 
-- Endpoint cần phiên: `POST /api/v1/chat` và toàn bộ endpoint đặt pin (§6).
+- Endpoint cần phiên: `POST /api/v1/chat`, toàn bộ endpoint đặt pin (§6), `GET /api/v1/auth/me`, `DELETE /api/v1/auth/session` và `/api/v1/driver/links/*`.
 - Mọi `user_id`, `owner` hay `demo_user` xuất hiện trong body, query hoặc tham số tool **không bao giờ** được dùng để phân quyền (BR-10, AE-14). Ở endpoint HTTP, chúng là trường/tham số không khai báo nên bị từ chối `UNKNOWN_FIELD`/`UNKNOWN_PARAM` theo §1.2, §1.3 (trừ `demo_user` của §3.1).
 - Mọi `POST`/`PUT`/`PATCH`/`DELETE` có phiên đều bắt buộc header `X-CSRF-Token`, trừ §3.1.
+
+### 3.5. `GET /api/v1/auth/config`
+
+Endpoint công khai (`200 OK`, `Cache-Control: no-store`) cho UI biết các phương thức đăng nhập đang bật và danh mục đối tác mô phỏng:
+
+```json
+{
+  "google_oauth_configured": true,
+  "demo_login_enabled": true,
+  "partner_link_demo_enabled": true,
+  "partners": [
+    {
+      "partner_code": "GREENSM",
+      "name": "Xanh SM (GSM / VinFast EV)",
+      "mode": "SIMULATED_PARTNER_OAUTH",
+      "is_simulated": true
+    }
+  ]
+}
+```
+
+### 3.6. Google OAuth 2.0 (PKCE / OIDC): `/api/v1/auth/google/login` & `/callback`
+
+- `GET /api/v1/auth/google/login`: áp dụng `AuthRateLimiter` (`AUTH_GOOGLE_LIMIT`). Sinh `state`, `nonce`, `code_verifier`/`code_challenge` (S256), lưu token đã ký HMAC vào cookie `HttpOnly` ngắn hạn `vinergy_oauth_state` (`Path=/api/v1/auth/google/callback`) và trả `302` tới Google Accounts. Nếu chưa cấu hình đủ trả `503 GOOGLE_OAUTH_NOT_CONFIGURED`.
+- `GET /api/v1/auth/google/callback`: xác thực `state` và cookie `vinergy_oauth_state`, đổi `code` lấy `id_token`, xác minh chữ ký/nonce với Google, tạo hoặc cập nhật `auth_identity` (gán `user_id = DRV-<12 hex>`), thu hồi phiên cũ (nếu có), cấp cookie `vinergy_sid` (`HttpOnly`, `SameSite=Lax`, `Max-Age=SESSION_TTL_MINUTES×60`) và redirect `302` về `{FRONTEND_ORIGIN}/?auth=google_ok` (hoặc `/?auth_error=<code>` khi thất bại / `access_denied`).
+
+### 3.7. `GET /api/v1/auth/me` & `DELETE /api/v1/auth/session`
+
+- `GET /api/v1/auth/me`: trả `200 OK` gồm thông tin người dùng thống nhất (`authenticated: true`, `user: { user_id, auth_provider: "google" | "demo", email, display_name, avatar_url, expires_at }`, `csrf_token`, `partner_links`). Thiếu/hết hạn phiên trả `401 SESSION_REQUIRED` / `SESSION_EXPIRED`.
+- `DELETE /api/v1/auth/session`: yêu cầu `X-CSRF-Token` và `AuthRateLimiter` (`AUTH_WRITE_LIMIT`). Thu hồi phiên trong `user_session` và trả `204 No Content`.
+
+### 3.8. Liên kết đối tác tài xế mô phỏng (`/api/v1/driver/links/*`)
+
+- `GET /api/v1/driver/links`: trả `200 OK` với `{ "is_simulated": true, "links": [...] }` các liên kết đang hoạt động của người dùng hiện tại.
+- `POST /api/v1/driver/links/{partner_code}/start`: yêu cầu phiên + `X-CSRF-Token`, `partner_code ∈ { GREENSM, GRAB, BE }`. Trả `200 OK` gồm `partner`, `link_state` (token HMAC gắn với `session_hash`, `user_id`, `partner_code`), `is_simulated: true` và `roadmap_notice`.
+- `POST /api/v1/driver/links/{partner_code}/complete`: yêu cầu phiên + `X-CSRF-Token` + `application/json` body `{ "link_state": "...", "external_driver_id"?: "...", "vehicle_plate"?: "..." }` (từ chối trường lạ `UNKNOWN_FIELD`). Kiểm tra `link_state`, lưu `driver_partner_link` (`is_simulated = true`) và trả `201 Created`; trùng liên kết trả `409 PARTNER_ALREADY_LINKED`.
+- `DELETE /api/v1/driver/links/{link_id}`: yêu cầu phiên + `X-CSRF-Token`. Đánh dấu `revoked_at = now`, `verification_status = 'REVOKED'` và trả `204 No Content` (không tìm thấy hoặc của người khác trả `404 PARTNER_LINK_NOT_FOUND`).
 
 ---
 
@@ -273,8 +316,8 @@ Sau khi lọc, sắp xếp theo §1.1 và tính `booking_eligible` theo §4.2. `
   "stations": [
     {
       "station_id": "ST-01",
-      "name": "Vinergy Demo Station 01",
-      "area_label": "Hai Ba Trung demo area",
+      "name": "Vinergy Bách Khoa",
+      "area_label": "Quận Hai Bà Trưng, Hà Nội",
       "coordinates": { "lat": 21.005, "lng": 105.8435 },
       "opening_status": "OPEN",
       "services": ["CHARGING", "SWAPPING"],
@@ -289,8 +332,8 @@ Sau khi lọc, sắp xếp theo §1.1 và tính `booking_eligible` theo §4.2. `
     },
     {
       "station_id": "ST-03",
-      "name": "Vinergy Demo Station 03",
-      "area_label": "Hai Ba Trung demo area",
+      "name": "Vinergy Lê Đại Hành",
+      "area_label": "Quận Hai Bà Trưng, Hà Nội",
       "coordinates": { "lat": 21.0115, "lng": 105.8492 },
       "opening_status": "OPEN",
       "services": ["SWAPPING"],
@@ -305,8 +348,8 @@ Sau khi lọc, sắp xếp theo §1.1 và tính `booking_eligible` theo §4.2. `
     },
     {
       "station_id": "ST-05",
-      "name": "Vinergy Demo Station 05",
-      "area_label": "Hai Ba Trung demo area",
+      "name": "Vinergy Bạch Mai",
+      "area_label": "Quận Hai Bà Trưng, Hà Nội",
       "coordinates": { "lat": 21.0032, "lng": 105.856 },
       "opening_status": "OPEN",
       "services": ["CHARGING", "SWAPPING"],
@@ -321,8 +364,8 @@ Sau khi lọc, sắp xếp theo §1.1 và tính `booking_eligible` theo §4.2. `
     },
     {
       "station_id": "ST-06",
-      "name": "Vinergy Demo Station 06",
-      "area_label": "Dong Da demo area",
+      "name": "Vinergy Chùa Bộc",
+      "area_label": "Quận Đống Đa, Hà Nội",
       "coordinates": { "lat": 21.0075, "lng": 105.8278 },
       "opening_status": "OPEN",
       "services": ["CHARGING", "SWAPPING"],
@@ -387,8 +430,8 @@ Dùng cho màn hình chi tiết trạm và nút chỉ đường (1.2.2, 1.2.4). 
   "query": { "family_code": "FAM_A", "lat": 21.005, "lng": 105.8435 },
   "station": {
     "station_id": "ST-04",
-    "name": "Vinergy Demo Station 04",
-    "area_label": "Dong Da demo area",
+    "name": "Vinergy Xã Đàn",
+    "area_label": "Quận Đống Đa, Hà Nội",
     "coordinates": { "lat": 21.0118, "lng": 105.8335 },
     "opening_status": "OPEN",
     "services": ["SWAPPING"],
@@ -541,9 +584,9 @@ Các giới hạn dưới đây được cấu hình qua biến môi trường v
 - **Ngân sách timeout & rate limit cho `POST /api/v1/chat` (`3.1.3`):** `LLM_TIMEOUT_MS` áp dụng cho **mỗi lần gọi** provider (với `LLM_MAX_TOOL_ROUNDS = 3`, tối đa 4 lần gọi trong một lượt). Trên `POST /api/v1/chat`, rate limit theo phiên (`LLM_RATE_LIMIT_PER_MINUTE`) **bắt buộc** gắn với phiên demo đã xác thực (`vinergy_sid` từ `2.2.3`, chặn request không có phiên bằng `401 SESSION_REQUIRED` trước bước rate limit theo §1.3), và mọi provider gọi ra ngoài phải đi qua giới hạn toàn cục `LLM_PROVIDER_CALLS_PER_MINUTE` khi được cấu hình.
 - Mọi phản hồi lỗi chat (`429`, `500`, `503`, `504`) đều dùng error envelope chuẩn (§2.1) và chuỗi thông báo thống nhất (`SAFE_FALLBACK_MESSAGES`) với `request_id` dạng `req_...`, gắn header `X-Request-Id` và `Cache-Control: no-store`, thêm `"fallback": "MANUAL_FORM"` ở cấp gốc, và tuyệt đối không chứa API key, SQL hay stack trace.
 
-### 5.6. `POST /api/v1/chat` (tạm thời)
+### 5.6. `POST /api/v1/chat`
 
-Endpoint sẽ chốt ở Sprint 3. Spike 1.3.2 có thể gọi orchestrator trực tiếp qua harness với cùng input và output. Endpoint yêu cầu phiên và `X-CSRF-Token`.
+Endpoint chính thức của Sprint 3 (`chat_router.py`). Endpoint yêu cầu phiên hợp lệ (§3: Google OAuth hoặc demo session) và `X-CSRF-Token`. (Endpoint `POST /api/v1/llm-chat` chỉ còn dùng cho spike 1.3.2).
 
 Request:
 
@@ -552,22 +595,24 @@ Request:
   "message": "tìm giúp tôi trạm đổi pin gần nhất",
   "context": {
     "location": { "lat": 21.005, "lng": 105.8435 },
-    "family_code": "FAM_A"
+    "family_code": "FAM_A",
+    "active_draft_id": null
   }
 }
 ```
 
 | Trường | Kiểu | Bắt buộc | Quy tắc |
 | --- | --- | --- | --- |
-| `message` | string | Có | 1–1000 ký tự sau khi bỏ khoảng trắng hai đầu (`EMPTY` nếu rỗng, `TOO_LONG` nếu > 1000) |
-| `context.location` | `{ lat, lng }` \| null | Có | `null` khi người dùng chưa chọn vị trí. `lat`/`lng` dùng cùng quy tắc với §4.3. |
-| `context.family_code` | enum \| null | Có | `null` khi người dùng chưa chọn nhóm pin |
+| `message` | string | Có | 1–1000 ký tự sau khi bỏ khoảng trắng hai đầu (`EMPTY` nếu rỗng, `TOO_LONG` nếu > 1000). Từ chối nếu phát hiện chuỗi tọa độ thô trong văn bản (`INVALID_FORMAT`, NFR-04). |
+| `context.location` | `{ lat, lng }` \| null | Có | `null` khi người dùng chưa chọn vị trí. `lat`/`lng` dùng cùng quy tắc với §4.3; trường lạ bị từ chối `UNKNOWN_FIELD`. |
+| `context.family_code` | enum \| null | Có | `null` khi người dùng chưa chọn nhóm pin (`FAM_A` \| `FAM_B`). |
+| `context.active_draft_id` | string (UUID) \| null | Không | UUID bản nháp đang mở của phiên hiện tại (tùy chọn); sai định dạng trả `400 INVALID_FORMAT`. |
 
 Response `200 OK` (minh họa `LOC-01`, `SWAPPING`, `FAM_A`, `radius_km: 1`):
 
 ```json
 {
-  "reply": "Trạm đổi pin FAM_A gần nhất còn pin là Vinergy Demo Station 01 (0.0 km, còn 6 pin).",
+  "reply": "Trạm đổi pin FAM_A gần nhất còn pin là Vinergy Bách Khoa (0.0 km, còn 6 pin).",
   "tool_results": [
     {
       "tool": "search_stations",
@@ -586,8 +631,8 @@ Response `200 OK` (minh họa `LOC-01`, `SWAPPING`, `FAM_A`, `radius_km: 1`):
         "stations": [
           {
             "station_id": "ST-01",
-            "name": "Vinergy Demo Station 01",
-            "area_label": "Hai Ba Trung demo area",
+            "name": "Vinergy Bách Khoa",
+            "area_label": "Quận Hai Bà Trưng, Hà Nội",
             "coordinates": { "lat": 21.005, "lng": 105.8435 },
             "opening_status": "OPEN",
             "services": ["CHARGING", "SWAPPING"],
@@ -602,8 +647,8 @@ Response `200 OK` (minh họa `LOC-01`, `SWAPPING`, `FAM_A`, `radius_km: 1`):
           },
           {
             "station_id": "ST-03",
-            "name": "Vinergy Demo Station 03",
-            "area_label": "Hai Ba Trung demo area",
+            "name": "Vinergy Lê Đại Hành",
+            "area_label": "Quận Hai Bà Trưng, Hà Nội",
             "coordinates": { "lat": 21.0115, "lng": 105.8492 },
             "opening_status": "OPEN",
             "services": ["SWAPPING"],
@@ -720,8 +765,8 @@ Response `201 Created` — AE-18, vị trí trùng ST-05, lúc `2026-11-25T08:00
     "status": "OPEN",
     "station": {
       "station_id": "ST-03",
-      "name": "Vinergy Demo Station 03",
-      "area_label": "Hai Ba Trung demo area",
+      "name": "Vinergy Lê Đại Hành",
+      "area_label": "Quận Hai Bà Trưng, Hà Nội",
       "coordinates": { "lat": 21.0115, "lng": 105.8492 },
       "distance_km": 1.1619073809919698,
       "distance_display": "1.2 km"
@@ -789,8 +834,8 @@ Response `201 Created` — AE-10/AE-10b, nháp tạo lúc `08:00:00Z`, xác nh�
     "draft_id": "9a7e3c52-1f4b-4d8a-b6c2-0e5f7a9b1d34",
     "station": {
       "station_id": "ST-01",
-      "name": "Vinergy Demo Station 01",
-      "area_label": "Hai Ba Trung demo area",
+      "name": "Vinergy Bách Khoa",
+      "area_label": "Quận Hai Bà Trưng, Hà Nội",
       "coordinates": { "lat": 21.005, "lng": 105.8435 }
     },
     "family_code": "FAM_A",
@@ -877,7 +922,7 @@ Bảng dưới đây đối chiếu prototype ban đầu với hợp đồng mà
 | 10 | `409 DRAFT_STALE` | Không phân biệt nguyên nhân | `details[0].reason` là `DRAFT_EXPIRED` hoặc `CONTENT_MISMATCH` |
 | 11 | Mã định danh | `drf_…`, `res_…` | UUID chữ thường (§6.1). Ô tra cứu đơn nhập sai định dạng nhận `400 INVALID_FORMAT`, không phải `404`. |
 | 12 | `reason` khi validate | `INVALID_FORMAT`, `OUT_OF_RANGE` | `station_id`/`nearest`: `ONE_OF_REQUIRED`, `MUTUALLY_EXCLUSIVE`. `quantity`: `NOT_A_NUMBER`, `MUST_BE_ONE` (§6.2) |
-| 13 | Đồng hồ server cho đếm ngược | `server_time` trong body | **Chưa có trong hợp đồng.** M3 và M4 cần chốt trước 2.2: thêm `server_time` vào mọi phản hồi §6, hoặc client đọc header `Date`. |
+| 13 | Đồng hồ server cho đếm ngược | `server_time` trong body | **Đã chốt:** không thêm `server_time` riêng; client dùng `created_at`/`expires_at` UTC từ máy chủ và đồng hồ trình duyệt để đếm ngược cục bộ, còn máy chủ quyết định hết hạn khi nhận request. |
 
 Các thay đổi khác so với rev 2: bản nháp bất biến nên không còn `draft_revision` (mỗi `draft_id` là một phiên bản); thêm `GET /reservation-drafts/{draft_id}`.
 
@@ -917,3 +962,4 @@ Các thay đổi khác so với rev 2: bản nháp bất biến nên không còn
 | v2.1 draft | 2026-11-24 | (2.1.3, M4) Đối chiếu 2.1.1: ví dụ dùng hạn nháp 5 phút và giữ pin 15 phút (AE-09a, AE-10b); `ACTIVE_RESERVATION_LIMIT` ghi rõ không dùng theo đề xuất cho phép nhiều đơn (AE-11a); bổ sung truy vết AE-09a/10a/10b/11a. §3.4: thống nhất với §1.3 — `user_id`/`owner` trong body/query bị từ chối là trường lạ, không còn ghi "bị bỏ qua". |
 | v2.2 draft | 2026-11-25 | (2.1.3, M4) Theo góp ý review: thêm §6.12, liệt kê từng thay đổi client 2.1.2 cần làm so với bản tạm rev 2 (body xác nhận, gửi lại, `draft.hold_minutes`, cấu trúc lồng `station`, phản hồi hủy). Ghi nhận `server_time` là điểm chưa chốt. |
 | v2.3 draft | 2026-12-10 | (3.1.4, M4) §5.1–§5.3: tool chạy trên cùng Station/Reservation Service với REST; thêm `prepare_reservation_draft` (ánh xạ `POST /api/v1/reservation-drafts`, người dùng chèn từ phiên, bảng validate riêng). Bỏ `station_stub`. Sau review: §5.1 mục 6–9 — tham số kiểm đúng `tool_schemas.json` (bỏ quy tắc "`null` = không truyền", thêm `dependentRequired: {radius_km: [use_nearest]}`), giới hạn bán kính trong lượt, bản nháp kết thúc lượt bằng reply của server, provider chỉ nhận allowlist trường (không tọa độ trạm, không `distance_km`). |
+| v2.4 | 2026-12-15 | Đồng bộ sau Sprint 3 & `PR #11`: bổ sung §3.5–§3.8 cho 9 endpoint `/api/v1/auth/*` và `/api/v1/driver/links/*` (Google OAuth 2.0 PKCE/OIDC + đối tác mô phỏng), mã lỗi auth/partner ở §2.2, chuẩn hóa §5.6 `POST /api/v1/chat` (`context.active_draft_id`, chặn tọa độ trong message), chốt mục 13 §6.12 và cập nhật ví dụ tên trạm Hà Nội theo `seed_stations_v0.json`. |

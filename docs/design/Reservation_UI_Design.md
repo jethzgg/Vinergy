@@ -1,9 +1,9 @@
 # Vinergy — Thiết kế giao diện Xác nhận đặt pin, Quản lý đơn & Hủy đơn (WBS 2.1.2)
 
-> **Trạng thái:** Draft v1.0 (Sprint 2, Task 2.1.2 — D16–D18, 17–19/11/2026)  
+> **Trạng thái:** v1.1 (Đồng bộ Sprint 2–3 & tích hợp đăng nhập Google OAuth / `PartnerLinkModal`)  
 > **Phụ trách:** M3 (Phạm Đức Trí) | **Rà soát đề xuất:** M1, M2, M5, M7  
-> **Tham chiếu:** [SRS.md](../requirements/SRS.md) (§3, §4, §5 UC-02/UC-03, §7, §8), [Product_Backlog.md](../requirements/Product_Backlog.md) (US-201…US-204, US-304), [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md) (AE-08…AE-18, AE-21, AE-23), [api_contracts.md](../architecture/api_contracts.md) (§2, §3, §4.2, §6), [Database_Design.md](./Database_Design.md)  
-> **Nguyên mẫu tương tác đi kèm:** [`prototypes/reservation-flow/`](../../prototypes/reservation-flow/) (Vite + React + Tailwind v4, dùng chung design tokens với [`prototypes/station-search/`](../../prototypes/station-search/)).
+> **Tham chiếu:** [SRS.md](../requirements/SRS.md) (§3, §4, §5 UC-02/UC-03/UC-05, §7, §8), [Product_Backlog.md](../requirements/Product_Backlog.md) (US-201…US-204, US-304…US-306), [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md) (AE-08…AE-18, AE-21, AE-23), [api_contracts.md](../architecture/api_contracts.md) (§2, §3, §4.2, §6), [Database_Design.md](./Database_Design.md)  
+> **Nguyên mẫu tham khảo ban đầu:** [`prototypes/reservation-flow/`](../../prototypes/reservation-flow/) (Vite + React + Tailwind v4); bản chạy chính thức nằm trong `frontend/src/`.
 
 ---
 
@@ -18,7 +18,7 @@ Thiết kế tuân thủ ngôn ngữ hình ảnh đã thiết lập ở WBS 1.2.
 | **Hệ màu ngữ nghĩa** | Kế thừa nguyên vẹn `index.css`: `swap` (emerald `#059669`) cho đổi pin / trạng thái `ACTIVE`, `charge` (cyan `#0284c7`) cho sạc (chỉ tham khảo), `warn` (amber `#d97706`) cho hết pin / bản nháp sắp hết hạn / chưa rõ kết quả, `stop` (crimson `#dc2626`) cho lỗi / hủy đơn, `slate` cho bề mặt và trạng thái kết thúc (`CANCELLED`, `EXPIRED`). Không bao giờ dùng màu làm tín hiệu duy nhất — luôn đi kèm biểu tượng và nhãn văn bản. |
 | **Chữ số & thời gian** | Mọi mã trạm, mã đơn, số lượng pin, khoảng cách và đồng hồ đếm ngược dùng lớp `.num` (`font-variant-numeric: tabular-nums`, monospace) để không rung giật khi đếm giây. |
 | **Mẫu bị từ chối** | Không cho chọn số lượng khác `1` (BR-05); không ẩn thời hạn bản nháp/đơn; không hiển thị nút đặt pin cho trạm chỉ sạc (BR-02); không tự tạo khóa `Idempotency-Key` mới khi retry lỗi mạng (BR-08); không giả định thao tác mất phản hồi là thất bại hay thành công (FR-12); không dùng gradient/shadow nặng kiểu trang trí. |
-| **Thông báo mô phỏng** | Luôn hiển thị thông báo bắt buộc (BR-01): **“Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.”** |
+| **Thông báo mô phỏng** | Hiển thị đầy đủ câu **“Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.”** trong hộp thoại xác nhận đặt pin (`ReservationFormModal`) và kết quả đặt pin (`ReservationResultModal`), và thông báo chế độ mô phỏng đối tác trong `PartnerLinkModal` (không đặt banner cố định trên đầu trang chính `StationFinder`). |
 
 > **Lưu ý về cấu hình thời lượng (SRS §8 / API v2.2 §6.3):** Thời lượng hiệu lực bản nháp (`DRAFT_TTL_MINUTES`) và thời lượng giữ pin (`RESERVATION_HOLD_MINUTES`) do máy chủ cấu hình. UI đọc trực tiếp `draft.hold_minutes` và `draft.expires_at` từ phản hồi máy chủ (không mặc định 15 phút ở phía client). Trong nguyên mẫu `prototypes/reservation-flow/`, thanh tiêu đề có bộ chọn `Giữ pin` (`10p`/`15p`/`25p`/`30p`) và đồng hồ máy chủ mô phỏng để kiểm chứng với cấu hình khác 15 phút.
 
@@ -87,13 +87,13 @@ Hiển thị dạng modal dialog ở giữa màn hình trên desktop (`max-w-lg`
 |      "Xác nhận đặt 1 pin".                                            |
 +-----------------------------------------------------------------------+
 |  TRẠM ĐỔI PIN                                                         |
-|  ST-01 · Vinergy Demo Station 01                         [ Đang mở ]  |
-|  Hai Ba Trung demo area · 0.0 km đường thẳng                          |
-|  Tồn kho hiện tại (FAM_A): 6 pin khả dụng                             |
+|  ST-01 · Vinergy Bách Khoa                                [ Đang mở ]  |
+|  Quận Hai Bà Trưng, Hà Nội · 0.0 km đường thẳng                        |
+|  Tồn kho hiện tại (LFP 48V): 6 pin khả dụng                           |
 +-----------------------------------------------------------------------+
 |  NHÓM PIN                |  SỐ LƯỢNG (BR-05)                          |
-|  FAM_A                   |  1 pin (cố định)                           |
-|  Fictional family A      |  Chỉ cho phép đặt đúng 1 pin mỗi đơn       |
+|  LFP 48V (FAM_A)         |  1 pin (cố định)                           |
+|  LFP 48V (Tiêu chuẩn)    |  Chỉ cho phép đặt đúng 1 pin mỗi đơn       |
 +-----------------------------------------------------------------------+
 |  THỜI HẠN BẢN NHÁP (BR-06)                    HẠN GIỮ PIN DỰ KIẾN     |
 |  Còn 04:52 (hết hạn lúc 18:35:00 UTC)         Tính từ lúc máy chủ     |
@@ -117,46 +117,47 @@ Bố cục 2 cột trên desktop (`>= 1024px`: danh sách bên trái `380px`, ch
 
 ```text
 +---------------------------------------------------------------------------------------+
-|  VIBERGY / VINERGY   [ Tìm trạm ]  [ Đơn của tôi (1) ]       Phiên: [ USER-A v ]      |
-|  [i] Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.          |
+|  VINERGY — Đơn của tôi   [ Tìm trạm ]        [ minh.nguyen@vinergy.vn v ]              |
+|  (Menu tài khoản: Chuyển tài khoản | Đối tác mô phỏng | Đăng xuất)                    |
 +---------------------------------------------------------------------------------------+
-|  ĐƠN CỦA TÔI (USER-A)                  |  CHI TIẾT ĐƠN · res_01JCXZ...                |
+|  ĐƠN CỦA TÔI                           |  CHI TIẾT ĐƠN · res_01JCXZ...                |
 |  [ Tất cả (3) ] [ Đang giữ (1) ]       |  +-----------------------------------------+ |
 |  [ Đã hủy (1) ] [ Hết hạn (1) ]        |  | [● ĐANG GIỮ PIN (ACTIVE)]               | |
 |                                        |  | Hết hạn sau: 14:28 (18:45:00 UTC)       | |
 |  +----------------------------------+  |  | [==================-----]               | |
 |  | res_01JCXZ...      [ Đang giữ ]  |  |  +-----------------------------------------+ |
-|  | ST-01 · Station 01               |  |                                              |
-|  | FAM_A · 1 pin · Còn 14:28        |  |  Trạm đổi pin: ST-01 · Vinergy Demo 01       |
-|  +----------------------------------+  |  Khu vực:      Hai Ba Trung demo area        |
-|                                        |  Nhóm pin:     FAM_A (Fictional family A)    |
+|  | ST-01 · Vinergy Bách Khoa        |  |                                              |
+|  | LFP 48V · 1 pin · Còn 14:28      |  |  Trạm đổi pin: ST-01 · Vinergy Bách Khoa     |
+|  +----------------------------------+  |  Khu vực:      Quận Hai Bà Trưng, Hà Nội     |
+|                                        |  Nhóm pin:     LFP 48V (FAM_A)               |
 |  +----------------------------------+  |  Số lượng:     1 pin                         |
-|  | res_01J9AB...       [ Đã hủy ]   |  |  Chủ sở hữu:   USER-A (từ phiên máy chủ)     |
-|  | ST-03 · Station 03               |  |  Tạo lúc:      2026-11-25T18:30:00Z          |
-|  | FAM_A · 1 pin · Hủy lúc 18:12    |  |  Hết hạn lúc:  2026-11-25T18:45:00Z          |
+|  | res_01J9AB...       [ Đã hủy ]   |  |  Chủ sở hữu:   Tài khoản phiên hiện tại     |
+|  | ST-03 · Vinergy Lê Đại Hành      |  |  Tạo lúc:      2026-11-25T18:30:00Z          |
+|  | LFP 48V · 1 pin · Hủy lúc 18:12  |  |  Hết hạn lúc:  2026-11-25T18:45:00Z          |
 |  +----------------------------------+  |                                              |
 |                                        |  [ Làm mới từ máy chủ ] [ Chỉ đường (Maps) ] |
 |  +----------------------------------+  |  [ Hủy đơn này ]  (chỉ hiện khi ACTIVE)      |
 |  | res_01J8XY...       [ Hết hạn ]  |  +----------------------------------------------+
-|  | ST-06 · Station 06               |
-|  | FAM_A · 1 pin · Quá hạn 17:50    |
+|  | ST-06 · Vinergy Chùa Bộc         |
+|  | LFP 48V · 1 pin · Quá hạn 17:50  |
 |  +----------------------------------+
 +---------------------------------------------------------------------------------------+
 ```
 
 **Hành vi bắt buộc trên Màn hình B:**
-- Chỉ hiển thị đơn thuộc phiên hiện tại (`USER-A` hoặc `USER-B`). Khi đổi sang `USER-B`, danh sách được tải lại theo phiên mới; thử truy cập mã đơn của `USER-A` trả `404 RESERVATION_NOT_FOUND` (không lộ dữ liệu, AE-14).
+- Thanh tài khoản (`DemoSessionBar.jsx`): khi chưa đăng nhập hiển thị nút **Đăng nhập** mở `LoginDialog` (hỗ trợ **Đăng nhập Google** OAuth 2.0 khi `google_oauth_configured` và chọn tài khoản demo theo email `minh.nguyen@vinergy.vn` / `linh.tran@vinergy.vn` khi `demo_login_enabled`). Khi đã đăng nhập, menu mở ra gồm **Chuyển tài khoản**, **Đối tác mô phỏng (`linksCount`)** và **Đăng xuất**.
+- Chỉ hiển thị đơn thuộc phiên hiện tại (`USER-A`, `USER-B`, hoặc tài khoản Google `DRV-*`). Khi chuyển tài khoản, danh sách được tải lại theo phiên mới; thử truy cập mã đơn của người khác trả `404 RESERVATION_NOT_FOUND` (AE-14).
 - Nếu đơn `ACTIVE` đã vượt quá `expires_at`, thao tác tải danh sách / làm mới / hủy sẽ đối soát phía máy chủ và cập nhật giao diện sang `EXPIRED` (BR-09).
 - Nút `Chỉ đường (Maps)` mở Google Maps URL với tọa độ `coordinates` của trạm, không cam kết thời gian di chuyển (FR-04).
-- Khi danh sách trống: hiển thị empty state rõ ràng (*"Chưa có đơn đặt pin nào trong phiên USER-A"*) kèm nút tạo bản nháp mới, tách biệt hoàn toàn với trạng thái lỗi API.
+- Khi danh sách trống: hiển thị empty state rõ ràng kèm nút tạo bản nháp mới, tách biệt hoàn toàn với trạng thái lỗi API.
 
-### 3.3. Màn hình C — Hộp thoại Xác nhận hủy đơn (`CancelOrderDialog`)
+### 3.3. Màn hình C — Hộp thoại Xác nhận hủy đơn (`CancelOrderDialog`) & Liên kết đối tác (`PartnerLinkModal`)
 
 ```text
 +-----------------------------------------------------------------------+
 |  HỦY ĐƠN ĐẶT PIN?                                              [ X ]  |
 +-----------------------------------------------------------------------+
-|  Bạn sắp hủy lượt giữ 1 pin FAM_A tại ST-01 · Vinergy Demo Station 01 |
+|  Bạn sắp hủy lượt giữ 1 pin LFP 48V tại ST-01 · Vinergy Bách Khoa    |
 |  (Mã đơn: res_01JCXZ...).                                             |
 |                                                                       |
 |  • Thao tác này không thể hoàn tác.                                   |
@@ -173,6 +174,16 @@ Bố cục 2 cột trên desktop (`>= 1024px`: danh sách bên trái `380px`, ch
 
 ---
 
+### 3.4. Hộp thoại Liên kết tài xế đối tác (`PartnerLinkModal`)
+
+Mở từ mục **Đối tác mô phỏng** trong menu tài khoản của `DemoSessionBar.jsx` khi người dùng đã đăng nhập và `partner_link_demo_enabled === true`:
+- Hiển thị banner giải thích **Chế độ mô phỏng đối tác** (Partnership Roadmap: Xanh SM / Grab / Be).
+- Liệt kê danh mục đối tác từ `GET /api/v1/auth/config` cùng trạng thái đã liên kết (`GET /api/v1/driver/links`).
+- Luồng liên kết 2 bước: nhấn **Liên kết** gọi `POST /api/v1/driver/links/{partner_code}/start` nhận `link_state` → hiển thị biểu mẫu nhập tùy chọn `external_driver_id` và `vehicle_plate` → xác nhận gọi `POST /api/v1/driver/links/{partner_code}/complete` (`201 Created`).
+- Hỗ trợ hủy liên kết đang hoạt động qua `DELETE /api/v1/driver/links/{link_id}` (`204 No Content`).
+
+---
+
 ## 4. Ma trận xử lý lỗi tồn kho, bản nháp, idempotency & API
 
 Mỗi lỗi từ `api_contracts.md §2.2 & §6.2` có thông điệp người dùng rõ nguyên nhân và hành động khôi phục cụ thể (không hiển thị mã lỗi kỹ thuật thô thay cho giải thích, không tạo đơn trùng).
@@ -180,8 +191,8 @@ Mỗi lỗi từ `api_contracts.md §2.2 & §6.2` có thông điệp người d�
 | HTTP / Nguồn | `error.code` / `reason` | Thông điệp hiển thị cho người dùng | Hành động khôi phục trên UI | AE liên quan |
 | --- | --- | --- | --- | --- |
 | `400` | `INVALID_INPUT` (gồm `quantity ≠ 1`) | "Thông tin đặt pin chưa hợp lệ." + danh sách lỗi từng trường (`details`) | Giữ nguyên trường hợp lệ, đưa focus về trường lỗi | AE-08 |
-| `401` | `SESSION_REQUIRED` / `SESSION_EXPIRED` | "Phiên demo đã hết hạn hoặc chưa được chọn. Vui lòng chọn lại người dùng demo để tiếp tục." | Nút `Khôi phục phiên demo` (chọn `USER-A`/`USER-B`); không lộ dữ liệu đơn cũ | AE-23f |
-| `403` | `CSRF_INVALID` | "Mã bảo vệ phiên không hợp lệ. Vui lòng làm mới phiên và thử lại." | Nút `Làm mới phiên` (`GET /api/v1/demo-session`) | NFR-03 |
+| `401` | `SESSION_REQUIRED` / `SESSION_EXPIRED` | "Phiên đăng nhập đã hết hạn hoặc chưa đăng nhập. Vui lòng đăng nhập lại để tiếp tục." | Mở `LoginDialog` (Google OAuth hoặc tài khoản demo); không lộ dữ liệu đơn cũ | AE-23f |
+| `403` | `CSRF_INVALID` | "Mã bảo vệ phiên không hợp lệ. Vui lòng làm mới phiên và thử lại." | Nút `Làm mới phiên` (`GET /api/v1/auth/me` / `/demo-session`) | NFR-03 |
 | `404` | `DRAFT_NOT_FOUND` | "Không tìm thấy bản nháp đặt pin trong phiên hiện tại." | Nút `Tạo bản nháp mới` | AE-17 |
 | `404` | `RESERVATION_NOT_FOUND` | "Không tìm thấy đơn đặt pin trong phiên hiện tại." (không tiết lộ đơn thuộc người khác) | Nút `Quay về Đơn của tôi` | AE-14 |
 | `409` | `STATION_NOT_ELIGIBLE` · `OUT_OF_STOCK` | "Viên pin cuối cùng tại trạm này vừa được giữ trước khi bạn xác nhận. Chưa có đơn nào được tạo." | Nút `Tìm trạm gần nhất còn pin` (AE-18) / `Quay lại danh sách` | AE-10, AE-13 |

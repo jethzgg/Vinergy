@@ -1,8 +1,8 @@
 # Vinergy — Kiến trúc hệ thống & Thiết kế thành phần (1.1.2)
 
-> **Trạng thái:** Draft v1.0 — rev 2 (Sprint 1, Task 1.1.2), chờ M4/M6 rà soát | **Phụ trách:** M2 (Vu Duy Quang)  
+> **Trạng thái:** v2.0 (Đồng bộ thực tế Sprint 1–3 & tích hợp Google OAuth / MapLibre GL) | **Phụ trách:** M2 (Vu Duy Quang)  
 > **Tham chiếu:** [SRS.md](../requirements/SRS.md), [Product_Backlog.md](../requirements/Product_Backlog.md), [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md), [api_contracts.md](./api_contracts.md), [tool_schemas.json](./tool_schemas.json)  
-> **Phạm vi:** Kiến trúc cho Sprint 1 và các ràng buộc kiến trúc Sprint 2–3 phải tuân theo. Chi tiết endpoint, mã lỗi và schema nằm ở [api_contracts.md](./api_contracts.md). Tài liệu mô tả thiết kế, không khẳng định đã triển khai hoặc kiểm thử.
+> **Phạm vi:** Kiến trúc tổng thể đã triển khai cho toàn bộ ứng dụng (Sprint 1–3, Google OAuth 2.0, liên kết đối tác mô phỏng và triển khai Vercel). Chi tiết endpoint, mã lỗi và schema nằm ở [api_contracts.md](./api_contracts.md).
 
 ---
 
@@ -13,7 +13,7 @@
 | P1 | **Một lõi nghiệp vụ dùng chung.** Form, bản đồ và chatbot gọi cùng các service phía server. Mỗi quy tắc nghiệp vụ chỉ được cài một lần trong domain service, không lặp lại ở UI hoặc prompt. | FR-02, FR-11, BR-01…BR-10 |
 | P2 | **Server là nguồn sự thật duy nhất.** Khoảng cách, lọc, sắp xếp, điều kiện đặt pin, tồn kho và trạng thái đơn đều do server tính. UI và LLM chỉ hiển thị. | BR-04, BR-10, FR-10 |
 | P3 | **LLM chỉ đề xuất, server quyết định.** LLM chỉ gọi tool trong allowlist. Tool adapter validate lại mọi tham số. Danh tính và vị trí do server lấy từ ngữ cảnh tin cậy, không bao giờ lấy từ tham số của LLM. | BR-10, AE-14, AE-19, AE-20 |
-| P4 | **Bí mật chỉ tồn tại ở server.** `LLM_API_KEY`, `DATABASE_URL`, `SESSION_SECRET` không vào bundle frontend, repository hay log. Khóa Maps phía trình duyệt là công khai theo thiết kế và phải bị giới hạn referrer/API. | NFR-03, AE-23a, AE-23b |
+| P4 | **Bí mật chỉ tồn tại ở server.** `LLM_API_KEY`, `DATABASE_URL`, `SESSION_SECRET`, `GOOGLE_CLIENT_SECRET` không vào bundle frontend, repository hay log. Style bản đồ MapLibre (`VITE_MAP_STYLE_URL`) là tài nguyên công khai không chứa khóa bí mật. | NFR-03, AE-23a, AE-23b |
 | P5 | **Hạ cấp có kiểm soát.** Maps lỗi không làm mất danh sách. LLM lỗi chuyển sang form thủ công. Kết quả rỗng hợp lệ luôn khác lỗi. Thao tác ghi chưa rõ kết quả không được mặc định thành công hay thất bại. | FR-12, AE-05, AE-06, AE-21 |
 | P6 | **Kiểm thử được theo thiết kế.** Mọi logic thời gian đi qua `Clock` có thể thay thế. Dữ liệu demo được seed tái lập và cô lập theo môi trường. | AE-16, AE-22, NFR-07 |
 | P7 | **Thu thập tối thiểu.** Không lưu hoặc ghi log vị trí chính xác và nội dung hội thoại khi không cần. Không gửi tọa độ người dùng cho LLM provider. | NFR-04, AE-23c |
@@ -29,24 +29,25 @@ flowchart LR
     User(["Người dùng demo (trình duyệt)"])
 
     subgraph Client["Frontend Web App"]
-        SessionUI["Chọn người dùng demo"]
+        SessionUI["Đăng nhập Google / Demo & Đối tác mô phỏng"]
         SearchUI["Tìm kiếm, bộ lọc, danh sách"]
-        MapUI["Bản đồ và marker"]
+        MapUI["Bản đồ MapLibre GL và marker"]
         DetailUI["Chi tiết trạm, nút chỉ đường"]
         OrderUI["Đặt pin, đơn của tôi (S2)"]
         ChatUI["Chatbot (S3)"]
     end
 
     subgraph External["Dịch vụ bên ngoài"]
-        MapsJS["Google Maps JavaScript API"]
+        MapsJS["MapLibre Style / OpenFreeMap"]
         MapsURL["Google Maps URL (chỉ đường, tab mới)"]
+        GoogleOAuth["Google OAuth 2.0 (OIDC / PKCE)"]
         LLM["LLM provider (function calling)"]
     end
 
     subgraph Backend["Backend (modular monolith)"]
-        API["HTTP layer: routing, validation, error envelope, request log"]
-        Session["Session và CSRF middleware"]
-        Orch["LLM Orchestrator và Tool Adapter"]
+        API["HTTP layer: routing, validation, CORS, error envelope, request log"]
+        Session["Session, Google OAuth & CSRF middleware (app/auth + demo_session)"]
+        Orch["LLM Orchestrator, Tool Adapter & assets/"]
         StationSvc["Station Service: Haversine, lọc, sắp xếp, eligibility"]
         OrderSvc["Reservation Service: draft, giữ pin nguyên tử, idempotency (S2)"]
         Expiry["Expiry Worker (S2)"]
@@ -55,19 +56,21 @@ flowchart LR
     end
 
     Spike["Spike harness / integration test (1.3.2)"]
-    Seed["Seed/Reset CLI (chỉ development/test)"]
-    DB[("PostgreSQL")]
+    Seed["Seed/Reset CLI (scripts/demo_database.py)"]
+    DB[("PostgreSQL 18")]
 
     User --> Client
-    SessionUI -->|"POST/GET/DELETE /api/v1/demo-session"| API
+    SessionUI -->|"GET/POST/DELETE /api/v1/auth/* & /demo-session"| API
+    SessionUI -->|"GET/POST/DELETE /api/v1/driver/links/*"| API
     SearchUI -->|"GET /api/v1/stations"| API
     DetailUI -->|"GET /api/v1/stations/:station_id"| API
     OrderUI -.->|"/api/v1/reservation-drafts, /reservations, .../cancel"| API
     ChatUI -.->|"POST /api/v1/chat"| API
-    MapUI -->|"browser key, giới hạn referrer"| MapsJS
+    MapUI -->|"public style URL (VITE_MAP_STYLE_URL)"| MapsJS
     DetailUI -->|"destination=lat,lng"| MapsURL
 
     API --> Session
+    Session -->|"PKCE / id_token"| GoogleOAuth
     API --> StationSvc
     API -.-> OrderSvc
     API -.-> Orch
@@ -91,11 +94,11 @@ flowchart LR
 
 | Thành phần | Trách nhiệm | Sprint | Phụ trách |
 | --- | --- | --- | --- |
-| **SessionUI, SearchUI, MapUI, DetailUI** | Chọn người dùng demo. Lấy vị trí bằng GPS hoặc nhập tay khi bị từ chối quyền. Chọn `service_type`, `family_code`, `only_open`, `radius_km`. Render danh sách và marker theo cùng `station_id`, xóa marker cũ kể cả khi kết quả rỗng. Mở chỉ đường bằng Google Maps URL. Hiển thị nhãn dữ liệu mô phỏng. | 1 | M3 (UX), M5 (UI/Maps) |
-| **HTTP layer** | Routing, parse và validate tham số theo [api_contracts.md §1.2](./api_contracts.md#12-quy-tắc-đọc-tham-số-query), chuẩn hóa error envelope, gắn `X-Request-Id`, ghi request log theo §7. | 1 | M2 (contract), M4 |
-| **Session & CSRF middleware** | Tạo, đọc, hủy phiên demo. Gắn danh tính tin cậy vào request. Kiểm tra `X-CSRF-Token` cho request thay đổi trạng thái. | 1 | M4 |
-| **Station Service** | Tính Haversine (R = 6371 km) trên giá trị chưa làm tròn. Lọc theo dịch vụ, nhóm pin, trạng thái, bán kính. Sắp xếp `(distance_km ASC, station_id ASC)`. Tính `booking_eligible` theo thuật toán duy nhất ở [api_contracts.md §4.2](./api_contracts.md#42-thuật-toán-điều-kiện-đặt-pin). | 1 | M4 |
-| **LLM Orchestrator & Tool Adapter** | Gửi message và tool schema tới provider. Chỉ chấp nhận tool trong allowlist. Validate tham số bằng cùng validator với HTTP layer. Chèn danh tính, vị trí và nhóm pin mặc định từ ngữ cảnh. Gọi service trực tiếp trong tiến trình (không gọi vòng qua HTTP). Áp dụng timeout, giới hạn lượt và rate limit. | Spike 1, đầy đủ 3 | M6, M2 (contract) |
+| **SessionUI, SearchUI, MapUI, DetailUI** | `LoginDialog` (Google OAuth 2.0 + email tài khoản demo) và `PartnerLinkModal` (`GREENSM`/`GRAB`/`BE`). Lấy vị trí bằng GPS hoặc nhập tay. Chọn `service_type`, `family_code` (`LFP 48V`/`LFP 72V`), `only_open`, `radius_km`. Render danh sách và marker trên **MapLibre GL** (`@turf/circle`) theo cùng `station_id`, hỗ trợ retry tile khi mất basemap. Mở chỉ đường bằng Google Maps URL. | 1–3+ | M3 (UX), M5 (UI/Maps) |
+| **HTTP layer** | Routing, parse và validate tham số theo [api_contracts.md §1.2](./api_contracts.md#12-quy-tắc-đọc-tham-số-query), `CORSMiddleware` (`CORS_ORIGINS`), chuẩn hóa error envelope, gắn `X-Request-Id`, ghi request log theo §7. | 1 | M2 (contract), M4 |
+| **Session, OAuth & CSRF middleware** | `demo_session.py` + `app/auth/` (`DriverAuthService`, `google_oauth.py`, `AuthRateLimiter`): xác thực Google OAuth 2.0 (PKCE/OIDC), tạo/đọc/hủy phiên thống nhất (`vinergy_sid`), liên kết đối tác mô phỏng, kiểm tra `X-CSRF-Token` và rate limit lưu DB (`auth_rate_window`). | 1–3+ | M2, M4 |
+| **Station Service** | Tính Haversine (R = 6371 km) trên giá trị chưa làm tròn. Lọc theo dịch vụ, nhóm pin, trạng thái, bán kính. Sắp xếp `(distance_km ASC, station_id ASC)`. Tính `booking_eligible` theo thuật toán duy nhất ở [api_contracts.md §4.2](./api_contracts.md#42-thuật-toán-điều-kiện-đặt-pin). Fallback SQLite in-memory khi chưa cấu hình `DATABASE_URL`. | 1 | M4 |
+| **LLM Orchestrator & Tool Adapter** | Nạp `system_prompt_v1.md` và `tool_schemas.json` (có fallback `backend/app/llm/assets/` cho Vercel serverless). Chỉ chấp nhận tool trong allowlist. Validate tham số bằng cùng validator với HTTP layer. Chèn danh tính, vị trí và nhóm pin mặc định từ ngữ cảnh. Áp dụng timeout, giới hạn vòng/lượt và rate limit. | Spike 1, đầy đủ 3 | M6, M2, M4 |
 | **Reservation Service** | Bản nháp không giữ tồn kho. Xác nhận nguyên tử (`quantity = 1`). Idempotency theo `(user, operation, key)`. Hủy và hết hạn hoàn pin đúng một lần. Đối soát đơn quá hạn khi đọc/hủy (BR-09). | 2 | M4, M6, M2 |
 | **Expiry Worker** | Chạy định kỳ, chuyển đơn `ACTIVE` quá hạn sang `EXPIRED` bằng cùng thao tác có điều kiện với Reservation Service. Phục hồi phi trạng thái bằng cách quét lại toàn bộ đơn quá hạn khi khởi động và ở mỗi chu kỳ. Chu kỳ và độ trễ tối đa chốt ở 2.1.3. | 2 | M6 |
 | **Clock** | Nguồn thời gian duy nhất (`now()` theo UTC), dùng cho `Session`, `Reservation Service` và rate limiter. Test dùng đồng hồ giả lập để kiểm tra mốc hết hạn (AE-16). | 1 | M4 |
@@ -116,7 +119,7 @@ sequenceDiagram
     participant API as Backend API
     participant SS as Station Service
     participant DB as PostgreSQL
-    participant M as Google Maps JS
+    participant M as MapLibre GL (OpenFreeMap)
     U->>FE: Chọn vị trí (GPS hoặc nhập tay), dịch vụ, nhóm pin
     FE->>API: GET /api/v1/stations
     API->>API: Validate tham số (sai thì 400 INVALID_INPUT)
@@ -126,10 +129,10 @@ sequenceDiagram
     SS-->>API: Danh sách đã xếp hạng
     API-->>FE: 200 OK (stations có thể rỗng)
     FE->>FE: Render danh sách, xóa marker cũ
-    alt Maps tải được
+    alt MapLibre GL & tiles tải được
         FE->>M: Vẽ marker theo đúng station_id của danh sách
-    else Maps lỗi
-        FE->>FE: Giữ danh sách, báo bản đồ không khả dụng
+    else Maps hoặc basemap tiles lỗi
+        FE->>FE: Giữ danh sách, nút Tải lại bản đồ / báo gián đoạn
     end
 ```
 
@@ -172,33 +175,34 @@ Provider lỗi hoặc quá thời gian trả `503`/`504` kèm `fallback: "MANUAL
 
 | Mã | Quyết định | Lý do | Hệ quả / ràng buộc | Trạng thái |
 | --- | --- | --- | --- | --- |
-| AD-01 | **Modular monolith:** một backend deploy được, chia module `station`, `session`, `chat`, `reservation`. Module chỉ gọi nhau qua service interface, không đọc bảng của module khác. | Nhóm 7 người, 6 tuần, 18 bản ghi. Microservice chỉ thêm chi phí vận hành. | Một tiến trình, một DB. Ranh giới module giữ cho code dễ tách khi cần. | Đề xuất |
-| AD-02 | **PostgreSQL** cho mọi môi trường (development/test chạy bằng container). | BR-07/BR-08 cần transaction, khóa dòng và unique constraint. Test race AE-13 phải chạy trên cùng engine với bản demo. SQLite không đại diện được cho truy cập đồng thời. | Integration test cần DB thật, không dùng mock. | Đề xuất, M4 xác nhận ở 1.1.3 |
+| AD-01 | **Modular monolith:** một backend FastAPI deploy được (gồm Vercel serverless `vercel.json`), chia module `stations`, `demo_session`, `auth`, `llm`, `reservations`. Module chỉ gọi nhau qua service interface, không đọc bảng của module khác. | Nhóm 7 người, 6 tuần, 18 bản ghi. Microservice chỉ thêm chi phí vận hành. | Một tiến trình, một DB. Ranh giới module giữ cho code dễ tách khi cần. | Chốt |
+| AD-02 | **PostgreSQL 18** cho môi trường đặt pin/xác thực/test; tìm kiếm trạm có fallback SQLite in-memory khi `DATABASE_URL` trống. | BR-07/BR-08 cần transaction, khóa dòng và unique constraint. Test race AE-13 chạy trên PostgreSQL thật. | Integration test dùng `TEST_DATABASE_URL` (`*_test`). | Chốt |
 | AD-03 | **Tính Haversine trong Station Service** trên toàn bộ trạm, không dùng PostGIS hay truy vấn không gian. | 18 bản ghi. Dễ kiểm thử trực tiếp với giá trị đối chiếu của AE. | Cần xem lại nếu dữ liệu tăng lên hàng nghìn bản ghi. | Chốt |
-| AD-04 | **Phiên demo bằng cookie phía server và CSRF token** (chi tiết §6). | BR-10, AE-14: danh tính không được do client hoặc LLM tự khai trong từng request. | Không có header danh tính do client đặt. Mọi `user_id` trong body, query hoặc tham số tool không bao giờ được dùng để phân quyền; ở endpoint HTTP chúng bị từ chối là trường lạ (api_contracts §3.4). | Chốt |
+| AD-04 | **Phiên thống nhất bằng cookie phía server và CSRF token** (chi tiết §6). | BR-10, AE-14: danh tính không được do client hoặc LLM tự khai trong từng request. | Không có header danh tính do client đặt. Hỗ trợ cả demo (`USER-A`/`USER-B`) và Google OAuth (`DRV-<12 hex>`). | Chốt |
 | AD-05 | **Ngữ cảnh do orchestrator chèn:** `user`, `location` và `family_code` mặc định đến từ phiên và UI. Tool schema không có `user_id`, `lat`, `lng`. | Ngăn LLM bịa tọa độ hoặc danh tính (AE-19, AE-20) và không gửi vị trí cho bên thứ ba (NFR-04). | Chat UI phải gửi `context.location` khi người dùng đã chọn vị trí. | Chốt |
-| AD-06 | **Một nguồn chuẩn cho ràng buộc đầu vào:** một module validator dùng chung cho HTTP và tool adapter. CI có contract test đối chiếu enum và giới hạn của validator với [tool_schemas.json](./tool_schemas.json), và kiểm tra response mẫu của [api_contracts.md](./api_contracts.md) theo `result_schemas`. | Tránh lệch giữa bảng tham số, JSON schema và code. | Đổi ràng buộc phải sửa validator, schema và tài liệu trong cùng một PR. | Chốt |
+| AD-06 | **Một nguồn chuẩn cho ràng buộc đầu vào:** một module validator dùng chung cho HTTP và tool adapter. CI có contract test đối chiếu enum và giới hạn của validator với [tool_schemas.json](./tool_schemas.json) (và bản đóng gói `backend/app/llm/assets/`). | Tránh lệch giữa bảng tham số, JSON schema và code. | Đổi ràng buộc phải sửa validator, schema và bản đóng gói trong cùng một PR. | Chốt |
 | AD-07 | **Clock abstraction:** mọi logic thời gian (`expires_at`, TTL phiên, hết hạn bản nháp) gọi `Clock.now()`. Lưu thời gian dạng UTC. | AE-16 yêu cầu đồng hồ server điều khiển được. | Cấm gọi trực tiếp giờ hệ thống trong domain code. | Chốt |
-| AD-08 | **Chỉ đường bằng Google Maps URL** `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`, không dùng Directions API. | SRS chỉ yêu cầu mở chỉ đường bên ngoài. Không tốn khóa hay quota, và vẫn dùng được khi Maps JS lỗi (AE-06). | Chỉ bật Maps JavaScript API cho browser key. | Chốt |
-| AD-09 | **Hướng giữ pin nguyên tử** (chi tiết hóa ở [Reservation_Design.md §6](../design/Reservation_Design.md#6-giao-dịch-nguyên-tử), 2.1.3). Trong một transaction: (1) tra hoặc tạo bản ghi idempotency unique `(user_id, operation, idempotency_key)` kèm hash nội dung request; (2) cập nhật có điều kiện bản nháp `used_at IS NULL`; (3) `UPDATE battery_stock SET available = available - 1 WHERE station_id = ? AND family_code = ? AND available >= 1` và yêu cầu đúng 1 dòng bị ảnh hưởng; (4) tạo đơn với unique `draft_id`. Hoàn pin chỉ khi `UPDATE reservations SET status = ? WHERE id = ? AND status = 'ACTIVE'` ảnh hưởng đúng 1 dòng. | Đáp ứng BR-06…BR-09, AE-11, AE-13, AE-15, AE-16d mà không cần khóa phân tán. | Bước (1) chạy trước kiểm tra hạn bản nháp, đúng thứ tự của BR-08. | Đề xuất, chốt ở 2.1.3 |
-| AD-10 | **Ngôn ngữ và framework:** chưa chốt (§10). Ràng buộc bắt buộc: hỗ trợ transaction PostgreSQL, có thư viện schema validation dùng được cho cả HTTP và tool, có công cụ đo coverage line và branch. | Cần thống nhất với năng lực của nhóm. | Chặn 1.3.1 nếu chưa chốt. | Mở |
+| AD-08 | **Bản đồ MapLibre GL + Chỉ đường Google Maps URL:** hiển thị bản đồ bằng MapLibre GL (`VITE_MAP_STYLE_URL`, mặc định OpenFreeMap Liberty) + `@turf/circle`; chỉ đường mở `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`. | Không phụ thuộc khóa trả phí Google Maps JS; vẫn mở chỉ đường bên ngoài khi basemap lỗi (AE-06). | Hỗ trợ nút *Tải lại bản đồ* tại chỗ khi tile lỗi. | Chốt |
+| AD-09 | **Hướng giữ pin nguyên tử** (chi tiết hóa ở [Reservation_Design.md §6](../design/Reservation_Design.md#6-giao-dịch-nguyên-tử), 2.1.3). Trong một transaction: (1) tra hoặc tạo bản ghi idempotency unique `(user_id, operation, idempotency_key)` kèm hash nội dung request; (2) cập nhật có điều kiện bản nháp `used_at IS NULL`; (3) `UPDATE battery_stock SET available = available - 1 WHERE station_id = ? AND family_code = ? AND available >= 1` và yêu cầu đúng 1 dòng bị ảnh hưởng; (4) tạo đơn với unique `draft_id`. Hoàn pin chỉ khi `UPDATE reservations SET status = ? WHERE id = ? AND status = 'ACTIVE'` ảnh hưởng đúng 1 dòng. | Đáp ứng BR-06…BR-09, AE-11, AE-13, AE-15, AE-16d mà không cần khóa phân tán. | Bước (1) chạy trước kiểm tra hạn bản nháp, đúng thứ tự của BR-08. | Chốt |
+| AD-10 | **Ngôn ngữ và framework:** Backend **Python / FastAPI / psycopg / Pydantic**; Frontend **React 18 / Vite 5 / Tailwind CSS v4 / MapLibre GL**; Kiểm thử **pytest + Playwright**. | Đáp ứng đầy đủ transaction PostgreSQL, validation dùng chung, coverage line + branch và deploy Vercel. | Đã triển khai & nghiệm thu trong CI (`1.3.1`–`3.3.2`). | Chốt |
 
 ---
 
-## 6. Phiên demo & bảo mật
+## 6. Phiên thống nhất, Google OAuth & bảo mật
 
-**Phiên demo (AD-04)**
+**Phiên xác thực thống nhất (AD-04)**
 
-1. Người dùng chọn `USER-A` hoặc `USER-B` trên UI. Client gọi `POST /api/v1/demo-session`. Đây là bước "đăng nhập" của bản demo. Sau bước này, danh tính **chỉ** đến từ cookie.
-2. Server tạo session id ngẫu nhiên `raw_sid` (≥ 128 bit), chỉ lưu giá trị băm `HMAC-SHA256(SESSION_SECRET, raw_sid)` trong bảng `sessions`, đặt cookie `vinergy_sid=<raw_sid>` với `HttpOnly; Secure; SameSite=Lax; Path=/`. Chỉ được bỏ `Secure` khi chạy `http://localhost`. Server trả `csrf_token` ngẫu nhiên gắn với phiên.
-3. Phiên hết hạn tuyệt đối sau `SESSION_TTL_MINUTES`. Phiên hết hạn trả `401 SESSION_EXPIRED` và không cho phép thay đổi dữ liệu hay xem đơn (AE-23f). Để phục hồi, UI yêu cầu chọn lại người dùng demo qua `POST /api/v1/demo-session`; các đơn đã tạo trong DB vẫn giữ nguyên theo `USER-A` / `USER-B`.
-4. Endpoint tạo phiên chỉ được đăng ký khi `DEMO_LOGIN_ENABLED=true`. Nếu không, nó trả `404`.
+1. Người dùng đăng nhập qua **Google OAuth 2.0 (Authorization Code + PKCE/OIDC)** tại `GET /api/v1/auth/google/login` → `/callback` (tạo/cập nhật bản ghi `auth_identity` và gán `user_id = DRV-<12 hex>`), **hoặc** chọn tài khoản demo (`USER-A`/`USER-B`) qua `POST /api/v1/demo-session` khi `DEMO_LOGIN_ENABLED=true`.
+2. Server tạo session id ngẫu nhiên `raw_sid` (≥ 128 bit), chỉ lưu giá trị băm `HMAC-SHA256(SESSION_SECRET, raw_sid)` trong bảng `user_session`, đặt cookie `vinergy_sid=<raw_sid>` với `HttpOnly; Secure; SameSite=Lax; Path=/` (`Secure=false` khi `COOKIE_SECURE=false` ở localhost HTTP). Client lấy thông tin người dùng, `csrf_token` và danh sách `partner_links` qua `GET /api/v1/auth/me`.
+3. Phiên hết hạn tuyệt đối sau `SESSION_TTL_MINUTES` (`480` phút). Phiên hết hạn trả `401 SESSION_EXPIRED` và không cho phép thay đổi dữ liệu hay xem đơn (AE-23f).
+4. Đăng xuất qua `DELETE /api/v1/auth/session` (hoặc `DELETE /api/v1/demo-session`) yêu cầu `X-CSRF-Token` và thu hồi phiên trong DB (`revoked_at = now`).
+5. **Giới hạn tần suất Auth (`AuthRateLimiter`):** Giới hạn theo cửa sổ 60 giây lưu trong bảng `auth_rate_window` (`004_auth_rate_limit.sql`) cho đăng nhập Google, đăng nhập demo, đọc hồ sơ và ghi/đăng xuất/liên kết đối tác.
 
 **CSRF và CORS**
 
 - Mọi request `POST`/`PUT`/`PATCH`/`DELETE` có phiên phải gửi header `X-CSRF-Token` khớp với phiên. Sai hoặc thiếu trả `403 CSRF_INVALID`. Ngoại lệ duy nhất là `POST /api/v1/demo-session`.
 - Body request chỉ nhận `application/json`. Kiểu khác trả `415`.
-- Không bật CORS: frontend và API cùng origin.
+- **CORS:** Bật `CORSMiddleware` với danh sách origin cho phép từ biến `CORS_ORIGINS` (mặc định `http://localhost:5173,http://127.0.0.1:5173`), `allow_credentials=true` và `expose_headers=["X-Request-Id", "Location", "Idempotent-Replayed", "Retry-After"]` để hỗ trợ frontend/backend tách origin khi phát triển hoặc preview.
 
 **Phân quyền và LLM**
 
@@ -230,22 +234,23 @@ Provider lỗi hoặc quá thời gian trả `503`/`504` kèm `fallback: "MANUAL
 | Biến | Phía | Bí mật | Giá trị mặc định / ghi chú |
 | --- | --- | --- | --- |
 | `APP_ENV` | Server | Không | `development` \| `test` \| `demo`. Seed/Reset CLI chỉ chạy khi giá trị là `development` hoặc `test`. |
-| `DATABASE_URL` | Server | **Có** | — |
-| `SESSION_SECRET` | Server | **Có** | Dùng ký và bảo vệ phiên |
-| `SESSION_TTL_MINUTES` | Server | Không | `480` (đề xuất) |
-| `DEMO_LOGIN_ENABLED` | Server | Không | `true` ở môi trường demo/dev/test |
-| `DRAFT_TTL_MINUTES` | Server | Không | `5`, tính từ lúc tạo nháp (đề xuất M1 ở 2.1.1, SRS §8; chờ M1/M2/M4 xác nhận) |
-| `RESERVATION_HOLD_MINUTES` | Server | Không | `15`, tính từ lúc xác nhận thành công (đề xuất M1 ở 2.1.1, SRS §8; chờ M1/M2/M4 xác nhận) |
-| `EXPIRY_SWEEP_INTERVAL_SECONDS` | Server | Không | `30` (đề xuất 2.1.3, chờ M2/M6/M7) |
-| `EXPIRY_MAX_RELEASE_DELAY_SECONDS` | Server | Không | `60` (đề xuất 2.1.3, chờ M2/M6/M7) |
-| `IDEMPOTENCY_LOCK_TIMEOUT_MS` | Server | Không | `5000` |
-| `MAX_ACTIVE_RESERVATIONS_PER_USER` | Server | Không | `0` = không giới hạn (đề xuất M1 ở 2.1.1) |
-| `LLM_PROVIDER`, `LLM_MODEL` | Server | Không | Chưa chốt (§10) |
-| `LLM_API_KEY` | Server | **Có** | Áp dụng giới hạn ngân sách/quota ở phía provider |
-| `LLM_TIMEOUT_MS` | Server | Không | `15000` (đề xuất cho spike) |
-| `LLM_MAX_TOOL_ROUNDS` | Server | Không | `3` mỗi lượt người dùng (đề xuất cho spike) |
-| `LLM_RATE_LIMIT_PER_MINUTE` | Server | Không | `10` mỗi phiên (đề xuất cho spike) |
-| `MAPS_BROWSER_KEY` | Browser | Không (công khai theo thiết kế) | Giới hạn HTTP referrer theo origin demo; chỉ bật Maps JavaScript API |
+| `DATABASE_URL` | Server | **Có** | Chuỗi kết nối PostgreSQL; nếu trống thì trạm dùng SQLite in-memory, đặt pin/auth trả lỗi. |
+| `SESSION_SECRET` | Server | **Có** | Dùng ký và bảo vệ phiên, `csrf_token`, `oauth_state` và `link_state`. |
+| `SESSION_TTL_MINUTES` | Server | Không | `480` (8 giờ, hết hạn tuyệt đối). |
+| `COOKIE_SECURE` | Server | Không | `false` cho localhost HTTP; `true` cho HTTPS preview/production. |
+| `DEMO_LOGIN_ENABLED` | Server | Không | `true` ở môi trường demo/dev/test; đặt `false` để ẩn tài khoản demo. |
+| `GOOGLE_OAUTH_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Server | `CLIENT_SECRET`: **Có** | Cấu hình Google OAuth 2.0 (PKCE/OIDC). |
+| `FRONTEND_ORIGIN`, `CORS_ORIGINS` | Server | Không | Origin frontend sau callback OAuth (`http://127.0.0.1:5173`) và danh sách CORS cho phép. |
+| `PARTNER_LINK_DEMO_ENABLED`, `AUTH_TRUST_VERCEL_IP` | Server | Không | Bật luồng liên kết đối tác mô phỏng (`true`) và tin cậy IP proxy Vercel (`false` mặc định). |
+| `AUTH_GOOGLE_LIMIT`, `AUTH_DEMO_LIMIT`, `AUTH_PROFILE_LIMIT`, `AUTH_WRITE_LIMIT` | Server | Không | Giới hạn lượt/60s cho `AuthRateLimiter` (`20` / `10` / `60` / `10`). |
+| `DRAFT_TTL_MINUTES` | Server | Không | `5`, tính từ lúc tạo nháp. |
+| `RESERVATION_HOLD_MINUTES` | Server | Không | `15`, tính từ lúc xác nhận thành công. |
+| `EXPIRY_WORKER_ENABLED`, `EXPIRY_SWEEP_INTERVAL_SECONDS`, `EXPIRY_MAX_RELEASE_DELAY_SECONDS`, `EXPIRY_LOCK_TIMEOUT_MS` | Server | Không | `true`, `30`, `60`, `5000`. |
+| `IDEMPOTENCY_LOCK_TIMEOUT_MS`, `MAX_ACTIVE_RESERVATIONS_PER_USER` | Server | Không | `5000`, `0` (không giới hạn số đơn `ACTIVE`). |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Server | `LLM_API_KEY`: **Có** | `mock` / `google`, model (ví dụ `gemini-2.5-flash`) và khóa phía server. |
+| `LLM_TIMEOUT_MS`, `LLM_MAX_TOOL_ROUNDS`, `LLM_MAX_TOOL_CALLS_PER_TURN` | Server | Không | `15000`, `3`, `6`. |
+| `LLM_RATE_LIMIT_PER_MINUTE`, `LLM_PROVIDER_CALLS_PER_MINUTE` | Server | Không | `10` mỗi phiên; giới hạn toàn cục bắt buộc `>= 1` khi `LLM_PROVIDER=google`. |
+| `VITE_API_BASE_URL`, `VITE_MAP_STYLE_URL` | Browser | Không | Base URL API (`http://127.0.0.1:8000/api/v1`) và URL style MapLibre GL (mặc định OpenFreeMap Liberty). |
 
 `.env` không được commit. Repository chỉ chứa `.env.example` không có giá trị bí mật.
 
@@ -279,18 +284,17 @@ So sánh `distance_km` với giá trị đối chiếu theo sai số tuyệt đ�
 
 ## 10. Quyết định còn mở
 
-| Quyết định | Đề xuất hiện tại | Phụ trách | Hạn chốt |
+| Quyết định | Trạng thái / Giá trị đã chốt | Phụ trách | Mốc chốt |
 | --- | --- | --- | --- |
-| Ngôn ngữ và framework (AD-10) | Thỏa ràng buộc ở AD-10 | M2/M4 | Trước 1.3.1 |
-| Xác nhận PostgreSQL (AD-02) | PostgreSQL | M4 | Trong 1.1.3 |
-| LLM provider và model | Bắt buộc hỗ trợ function calling | M2/M6 | Trước 1.3.2 |
-| Giới hạn LLM (timeout, số lượt tool, rate limit) | 15 s / 3 lượt / 10 lần mỗi phút | M2/M6 | Giá trị spike trước 1.3.2; giá trị cuối trước 3.1.3 |
-| Thời gian giữ pin, hạn bản nháp | Cấu hình được. M1 đề xuất ở 2.1.1 (SRS §8): giữ 15 phút từ lúc xác nhận, nháp 5 phút từ lúc tạo. 2.1.3 dùng đúng hai giá trị này ([Reservation_Design.md §2](../design/Reservation_Design.md#2-cấu-hình)) | M1/M2/M4 | Xác nhận trước 2.2.1 |
-| Chu kỳ Expiry Worker, độ trễ hoàn pin tối đa, phục hồi khi lỗi | 2.1.3 đề xuất 30 s / 60 s, một worker nhờ advisory lock, chạy một lượt khi khởi động ([Reservation_Design.md §6.5](../design/Reservation_Design.md#65-tác-vụ-nền-hết-hạn-expiry-worker)) | M2/M6/M7 | Xác nhận trước 2.2.5 |
-| Giới hạn một đơn `ACTIVE` mỗi người | Không giới hạn; M1 đề xuất cho phép nhiều đơn ở 2.1.1 (AE-11a) | M1/M2 | Xác nhận trước 2.2.1 |
-| Lưu nội dung hội thoại ở Sprint 3 | Mặc định không lưu | M2/M7 | Trước 3.1.3 |
-| Ngưỡng độ trễ | Theo kết quả đo ở §9 | M2/M7 | Sau rà soát Sprint 1, trước 3.3.2 |
-| Xác nhận phạm vi và loại trừ coverage | Theo đề xuất ở §9 | M2/M7 | Trước 1.3.1 / 1.3.3 |
+| Ngôn ngữ và framework (AD-10) | **Đã chốt:** FastAPI (Python), PostgreSQL 18 + `psycopg`, React 18 + Vite 5 + Tailwind v4 + MapLibre GL. | M2/M4 | Sprint 1 (`1.3.1`) & `PR #7` |
+| Cơ sở dữ liệu (AD-02) | **Đã chốt:** PostgreSQL 18 cho toàn bộ nghiệp vụ ghi/test; SQLite fallback chỉ đọc cho trạm. | M4 | `1.1.3` |
+| LLM provider, model & giới hạn | **Đã chốt:** hỗ trợ `mock` và `google` (Gemini function calling); `15000 ms`, `3` rounds, `6` calls/turn, `10` req/min/phiên. | M2/M6 | `3.2.1`, `3.1.3` |
+| Thời gian giữ pin, hạn bản nháp | **Đã chốt:** giữ `15` phút từ lúc xác nhận, nháp `5` phút từ lúc tạo (`AE-09a`, `AE-10b`). | M1/M2/M4 | `2.3.3` |
+| Chu kỳ Expiry Worker & phục hồi | **Đã chốt:** `30s` / `60s`, advisory lock, chạy bù khi khởi động và đối soát `BR-09` khi đọc/hủy/replay. | M2/M6/M7 | `2.2.5`, `2.3.3` |
+| Giới hạn đơn `ACTIVE` mỗi người | **Đã chốt:** `0` (cho phép nhiều đơn từ các bản nháp hợp lệ, `AE-11a`). | M1/M2 | `2.3.3` |
+| Lưu nội dung hội thoại ở Sprint 3 | **Đã chốt:** Không lưu trong DB hay request log; chặn tọa độ thô trong message. | M2/M7 | `3.1.3`, `3.3.2` |
+| Xác thực & Liên kết đối tác | **Đã chốt:** Google OAuth 2.0 (PKCE/OIDC) + tài khoản demo + đối tác mô phỏng (`003`–`004`). | M2 | `PR #11` |
+| Độ trễ & Phạm vi coverage | **Đã đo & nghiệm thu:** `AE-24` ghi nhận tại `3.3.2`; backend coverage đạt **96,53%** (≥ 80%). | M2/M7 | `3.3.2` |
 
 ---
 

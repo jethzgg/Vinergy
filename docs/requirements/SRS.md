@@ -1,10 +1,10 @@
 # Đặc tả yêu cầu phần mềm Vinergy
 
-Phiên bản 0.5. Cập nhật ngày 08 tháng 12 năm 2026. **Sprint 1 & Sprint 2 đã triển khai và nghiệm thu kỹ thuật; phần Sprint 3 đang chuẩn bị triển khai.** Người phụ trách: M1; người rà soát đề xuất: M2, M4 và M7. Tài liệu mô tả yêu cầu của ba sprint. Phần tìm kiếm Sprint 1 được đối chiếu trong [báo cáo Sprint 1](../plans/1.3.4-sprint-1-review.md); phần đặt pin Sprint 2 và cấu hình vận hành được tổng hợp trong [báo cáo Sprint 2 (2.3.3)](../plans/2.3.3-sprint-2-review.md).
+Phiên bản 0.6. Cập nhật ngày 15 tháng 12 năm 2026. **Sprint 1, Sprint 2 và Sprint 3 đã triển khai và nghiệm thu kỹ thuật; phần hoàn thiện UX, Google OAuth 2.0 và liên kết đối tác mô phỏng đã tích hợp trên `main`.** Người phụ trách: M1; người rà soát đề xuất: M2, M4 và M7. Tài liệu mô tả yêu cầu của ba sprint và bản phát hành W16. Phần tìm kiếm Sprint 1 được đối chiếu trong [báo cáo Sprint 1](../plans/1.3.4-sprint-1-review.md); phần đặt pin Sprint 2 được tổng hợp trong [báo cáo Sprint 2 (2.3.3)](../plans/2.3.3-sprint-2-review.md); phần hồi quy/UAT Sprint 3 nằm trong [báo cáo 3.3.2](../plans/3.3.2-regression-and-uat.md).
 
 ## 1. Mục đích, phạm vi và cơ sở yêu cầu
 
-Vinergy là bản trình diễn ứng dụng web phục vụ đồ án, dùng để tìm trạm sạc/đổi pin và đặt giữ **đúng một pin** tại trạm đổi pin đủ điều kiện. Ứng dụng sử dụng 18 bản ghi trạm giả lập tại khu vực Hà Nội, hai nhóm xe/pin giả lập, Google Maps và chatbot có phạm vi hoạt động giới hạn.
+Vinergy là bản trình diễn ứng dụng web phục vụ đồ án, dùng để tìm trạm sạc/đổi pin và đặt giữ **đúng một pin** tại trạm đổi pin đủ điều kiện. Ứng dụng sử dụng 18 bản ghi trạm mô phỏng tại khu vực Hà Nội, hai nhóm xe/pin (`FAM_A` — `LFP 48V` và `FAM_B` — `LFP 72V`), bản đồ MapLibre GL kết hợp chỉ đường Google Maps URL, xác thực phiên (Google OAuth 2.0 PKCE/OIDC hoặc tài khoản demo) và chatbot có phạm vi hoạt động giới hạn.
 
 Đây là tài liệu yêu cầu chính cho nhiệm vụ **1.1.1, D1–D3, ngày 2–4 tháng 11 năm 2026**. Tài liệu liên quan: [Danh sách yêu cầu sản phẩm](Product_Backlog.md) và [Ví dụ nghiệm thu và dữ liệu mẫu](Acceptance_Examples_and_Sample_Data.md). Nguồn lịch thực hiện: [kế hoạch tổng](../../../Vinergy_Project_Plan.xlsx) và [kế hoạch sprint chi tiết](../../../Vinergy_Detail_Plan.xlsx).
 
@@ -17,17 +17,18 @@ Vinergy là bản trình diễn ứng dụng web phục vụ đồ án, dùng đ
 
 Trong phạm vi: vị trí hiện tại/nhập thủ công, lọc theo dịch vụ/nhóm xe-pin/trạng thái, xếp hạng theo khoảng cách đường thẳng, danh sách/bản đồ/chi tiết/chỉ đường, vòng đời đặt pin giả lập, các công cụ dùng chung ở phía máy chủ và yêu cầu đặt lại bộ dữ liệu demo biệt lập. Thử nghiệm kỹ thuật ở Sprint 1 chưa phải chatbot hoàn chỉnh. Các chức năng Sprint 2/3 là bắt buộc, không phải phần mở rộng tùy chọn.
 
-Ngoài phạm vi: đặt cổng sạc, thanh toán, giao dịch thực với đơn vị vận hành/quy trình quản trị, hoàn tất đổi pin hoặc trả pin ngoài thực tế, IoT/dữ liệu thiết bị trực tiếp, bảo đảm thành phần hóa học/điện áp/trạng thái sạc của pin, ứng dụng di động gốc và hỗ trợ mọi loại xe. Không cam kết dự đoán thời gian di chuyển/tình trạng giao thông. Không khẳng định mối liên kết với VinFast hoặc bất kỳ nhà sản xuất/đơn vị vận hành nào khác.
+Ngoài phạm vi: đặt cổng sạc, thanh toán, giao dịch thực với đơn vị vận hành/quy trình quản trị, hoàn tất đổi pin hoặc trả pin ngoài thực tế, IoT/dữ liệu thiết bị trực tiếp, bảo đảm thành phần hóa học/điện áp/trạng thái sạc của pin, ứng dụng di động gốc và hỗ trợ mọi loại xe. Không cam kết dự đoán thời gian di chuyển/tình trạng giao thông. Không khẳng định mối liên kết thương mại chính thức với VinFast hoặc bất kỳ nhà sản xuất/đơn vị vận hành nào khác; tính năng liên kết tài khoản đối tác (`GREENSM`, `GRAB`, `BE`) chỉ chạy ở chế độ mô phỏng (`is_simulated: true`) nhằm minh họa lộ trình tích hợp B2B.
 
-`FAM_A` và `FAM_B` là **hai nhóm giả lập trong bộ dữ liệu mẫu**, không tương thích với nhau; không phải thông số xe/đầu nối đã được xác minh. Tất cả tên trạm và tọa độ gần đúng chỉ mang tính minh họa, không phải địa điểm dịch vụ thực đã khảo sát. Hiển thị thông báo **“Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.”**
+`FAM_A` (`LFP 48V (Tiêu chuẩn)`) và `FAM_B` (`LFP 72V (Hiệu năng cao)`) là **hai nhóm mô phỏng trong bộ dữ liệu mẫu**, không tương thích với nhau; không phải thông số xe/đầu nối đã được xác minh. Tên trạm đặt theo các quận Hà Nội và tọa độ gần đúng chỉ mang tính minh họa, không phải địa điểm dịch vụ thực đã khảo sát. Hiển thị thông báo **“Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.”** trong các hộp thoại đặt pin và kết quả đặt pin, nhãn **“Dữ liệu mô phỏng”** trong khung trợ lý AI, và nhãn chế độ mô phỏng trong hộp thoại liên kết đối tác (không bắt buộc banner cố định trên đầu trang tìm kiếm chính).
 
 ## 2. Tác nhân và ranh giới hệ thống
 
-- **Người dùng demo:** chọn vị trí/nhóm xe-pin, tìm trạm và quản lý đơn đặt pin trong phiên demo.
+- **Người dùng / Tài xế:** đăng nhập qua Google OAuth 2.0 hoặc tài khoản demo (`USER-A`/`USER-B`), chọn vị trí/nhóm xe-pin, tìm trạm, liên kết đối tác mô phỏng và quản lý đơn đặt pin của mình.
 - **Chức năng định vị của trình duyệt:** cung cấp tọa độ khi được người dùng cho phép; vẫn hỗ trợ chọn vị trí thủ công.
-- **Google Maps:** hiển thị bản đồ và mở chỉ đường bên ngoài; không quản lý tồn kho của Vinergy.
+- **MapLibre GL / OpenFreeMap & Google Maps URL:** MapLibre GL hiển thị bản đồ trạm từ style công khai; Google Maps URL mở chỉ đường bên ngoài trong tab mới; không quản lý tồn kho của Vinergy.
+- **Google OAuth 2.0 (OIDC / PKCE):** xác thực danh tính tài xế Google ở phía máy chủ để cấp phiên `vinergy_sid` (`DRV-<12 hex>`).
 - **Nhà cung cấp LLM:** đề xuất các lệnh gọi công cụ trong phạm vi cho phép; Vinergy kiểm tra và thực thi.
-- **Nhóm phát triển/kiểm thử:** duy trì bộ dữ liệu mẫu biệt lập, không thực hiện quy trình vận hành trạm ngoài thực tế. Giảng viên đánh giá bản demo cuối cùng; việc nghiệm thu đang chờ thực hiện.
+- **Nhóm phát triển/kiểm thử:** duy trì bộ dữ liệu mẫu biệt lập, không thực hiện quy trình vận hành trạm ngoài thực tế. Giảng viên đánh giá bản demo cuối cùng tại W16.
 
 ```mermaid
 flowchart LR
@@ -50,7 +51,7 @@ flowchart LR
 
 | Mã | Quy tắc cơ sở |
 | --- | --- |
-| BR-01 | Gắn nhãn mô phỏng cho trạm, số lượng tài nguyên và đơn đặt pin. Chỉ hỗ trợ hai nhóm mẫu `FAM_A`/`FAM_B`. |
+| BR-01 | Gắn nhãn mô phỏng cho trạm, số lượng tài nguyên, đơn đặt pin và liên kết đối tác. Chỉ hỗ trợ hai nhóm mẫu `FAM_A` (`LFP 48V`) / `FAM_B` (`LFP 72V`). Thông báo mô phỏng đầy đủ hiển thị ở luồng đặt pin/kết quả, kèm nhãn mô phỏng trong chat và hộp thoại đối tác. |
 | BR-02 | `CHARGING` chỉ phục vụ tìm kiếm. Chỉ `SWAPPING` cho phép giữ pin. Trường `services` của trạm là mảng chứa các giá trị này; `BOTH` không phải giá trị liệt kê riêng. |
 | BR-03 | Khả năng tương thích được xác định từ `supported_families`, không phụ thuộc tồn kho có lớn hơn không hay không. Trạm đang mở và tương thích nhưng hết pin vẫn xuất hiện trong kết quả, hiển thị “không còn pin” và không cho đặt. Trạm không hỗ trợ nhóm được chọn bị loại khỏi kết quả tìm kiếm đã lọc. |
 | BR-04 | Dùng khoảng cách Haversine với bán kính Trái Đất 6371 km. Sắp xếp tăng dần theo khoảng cách chưa làm tròn, sau đó theo `station_id` khi bằng nhau. Hiển thị km với một chữ số thập phân và nhãn khoảng cách đường thẳng. Hai tọa độ trùng nhau có khoảng cách bằng không. |
@@ -101,6 +102,8 @@ Bản nháp là đối tượng riêng trước khi đặt, nằm ngoài sơ đ�
 | FR-11 | Đặt pin qua chatbot dùng cùng dịch vụ bản nháp/xác nhận/đơn với biểu mẫu, gồm tìm trạm đủ điều kiện gần nhất. | 3 |
 | FR-12 | Phân biệt trạng thái đang tải, kết quả rỗng, không khả dụng và lỗi dịch vụ. Khi chỉ Maps lỗi nhưng máy chủ còn hoạt động, vẫn giữ danh sách/tìm bằng tọa độ thủ công. LLM lỗi thì cung cấp biểu mẫu thay thế. Thao tác thay đổi dữ liệu chưa nhận được xác nhận có kết quả chưa rõ, không mặc định thành công/thất bại. | 1–3 |
 | FR-13 | Nạp/đặt lại bộ dữ liệu mẫu biệt lập có thể lặp lại. Đặt lại có xóa dữ liệu đòi hỏi ngữ cảnh phát triển/kiểm thử được cấp quyền và xác nhận rõ ràng; không cung cấp như thao tác công khai của người dùng, không tác động dữ liệu thật/môi trường vận hành. | 1–3 |
+| FR-14 | Đăng nhập/đăng xuất thống nhất qua **Google OAuth 2.0 (Authorization Code + PKCE/OIDC)** tạo tài khoản `DRV-<12 hex>` hoặc qua tài khoản demo (`USER-A`/`USER-B` với nhãn email demo khi `DEMO_LOGIN_ENABLED=true`), dùng chung cookie `vinergy_sid` (`HttpOnly`) và `X-CSRF-Token`. | 3+ (W16) |
+| FR-15 | Liên kết và hủy liên kết tài khoản tài xế đối tác mô phỏng (`GREENSM`, `GRAB`, `BE`) thuộc sở hữu của phiên hiện tại (`PARTNER_LINK_DEMO_ENABLED=true`), kiểm tra `link_state` ràng buộc phiên và giới hạn tần suất ghi. | 3+ (W16) |
 
 ## 5. Đặc tả ca sử dụng chi tiết
 
@@ -154,6 +157,18 @@ Các đặc tả chín trường sau mô tả hành vi; chưa phải địa ch�
 8. **Đầu ra:** Câu hỏi làm rõ, kết quả trạm, đề xuất hoặc kết quả đơn/lỗi từ máy chủ.
 9. **Điều kiện sau:** Tìm kiếm không giữ pin; biểu mẫu và chatbot tuân thủ cùng các quy tắc bất biến khi đặt pin.
 
+### UC-05 — Đăng nhập phiên thống nhất và Liên kết đối tác mô phỏng
+
+1. **Mã:** UC-05.
+2. **Mô tả:** Xác thực người dùng qua Google OAuth 2.0 hoặc tài khoản demo và quản lý liên kết tài xế đối tác mô phỏng.
+3. **Tác nhân:** Người dùng, Google OAuth 2.0 (OIDC/PKCE) và máy chủ Vinergy.
+4. **Điều kiện trước:** Đã cấu hình PostgreSQL (`003_driver_auth.sql`, `004_auth_rate_limit.sql`); bật ít nhất một trong `GOOGLE_OAUTH_ENABLED` hoặc `DEMO_LOGIN_ENABLED`.
+5. **Luồng cơ bản:** (1) Nhấn **Đăng nhập** trên thanh tiêu đề để mở `LoginDialog`. (2) Chọn **Đăng nhập Google** (chuyển hướng PKCE/OIDC, xác thực `id_token`, tạo/cập nhật `auth_identity` và cấp `vinergy_sid`) hoặc chọn tài khoản demo. (3) Lấy hồ sơ và `csrf_token` qua `GET /api/v1/auth/me`. (4) Mở **Đối tác mô phỏng** để khởi tạo (`start`) và hoàn tất (`complete`) liên kết `GREENSM`/`GRAB`/`BE` với mã `link_state` ràng buộc phiên, hoặc hủy liên kết. (5) Đăng xuất qua `DELETE /api/v1/auth/session` kèm `X-CSRF-Token`.
+6. **Luồng thay thế/ngoại lệ:** Google OAuth chưa cấu hình hoặc thất bại/từ chối quyền → chuyển hướng về giao diện kèm `auth_error` rõ ràng, không tạo phiên. Sai `link_state`, sai định dạng biển số/mã tài xế, hoặc liên kết trùng đối tác đang hoạt động → từ chối `400`/`409` tương ứng.
+7. **Đầu vào:** `code`/`state` từ Google callback hoặc `demo_user`; `partner_code`, `link_state`, `external_driver_id`, `vehicle_plate`.
+8. **Đầu ra:** Hồ sơ `user` (`user_id`, `auth_provider`, `email`, `display_name`), `csrf_token`, danh sách `partner_links` có `is_simulated: true`.
+9. **Điều kiện sau:** Danh tính đặt pin/chat lấy thống nhất từ `user_id` trong phiên; đăng xuất thu hồi phiên trong DB.
+
 ## 6. Bản nháp ý nghĩa dữ liệu
 
 M2/M4 rà soát tên trường, cách truyền dữ liệu/mã hóa lỗi và hợp đồng cuối cùng trong 1.1.2/2.1.3. Các trường này giúp tài liệu/ví dụ thống nhất. Hợp đồng HTTP tìm kiếm/chi tiết v1 đã triển khai được ghi tại [hợp đồng API v1](../architecture/api_contracts.md); hợp đồng đặt pin tiếp tục được thiết kế trong 2.1.3.
@@ -169,7 +184,7 @@ M2/M4 rà soát tên trường, cách truyền dữ liệu/mã hóa lỗi và h�
 | `quantity` | Số nguyên bắt buộc đúng bằng 1 cho bản nháp/đặt pin |
 | `draft_id`, revision/token | Ngữ cảnh xác nhận không để bên gọi tự diễn giải, do máy chủ cấp và ràng buộc theo BR-06 |
 | `idempotency_key` | Định danh cho việc gửi lại xác nhận, có phạm vi theo BR-08 |
-| Người dùng đáng tin cậy | Phiên demo phía máy chủ; mã người dùng do bên gọi gửi không tự cấp quyền truy cập |
+| Người dùng đáng tin cậy | Phiên phía máy chủ (`USER-A`/`USER-B` hoặc `DRV-<12 hex>` từ Google OAuth); mã người dùng do bên gọi/LLM gửi không tự cấp quyền truy cập |
 
 | Khái niệm đầu ra/dữ liệu | Ý nghĩa |
 | --- | --- |
@@ -190,7 +205,7 @@ Bảo mật, quyền riêng tư, thao tác bằng bàn phím, nhãn và thông b
 | --- | --- |
 | NFR-01 | Các quy tắc bất biến về tồn kho/đơn phải được giữ khi xác nhận đồng thời, gửi lại và hủy/xử lý hết hạn chạy đua. Kiểm tra đơn/tồn kho kết quả trong kịch bản tích hợp; tồn kho âm hoặc hoàn pin hai lần là không đạt nghiệm thu. |
 | NFR-02 | Chủ động tạo lỗi để kiểm tra việc phân biệt trạng thái rỗng/lỗi, nhập vị trí thủ công thay thế và dùng danh sách khi chỉ bản đồ lỗi. Lỗi trong thao tác không thay đổi dữ liệu không làm thay đổi tồn kho. |
-| NFR-03 | Không đưa bí mật máy chủ/nhà cung cấp vào gói mã phía trình duyệt, mã nguồn hoặc nhật ký. Khóa Maps dùng trên trình duyệt có thể hiển thị theo thiết kế: giới hạn origin/referrer được phép và API được bật; áp dụng hạn chế máy chủ phù hợp cho khóa phía máy chủ. Chỉ dùng biến môi trường không khiến khóa trình duyệt trở thành bí mật. Kiểm tra đầu vào, thực thi quyền sở hữu và bảo vệ yêu cầu thay đổi trạng thái trong phiên trước việc sử dụng sai quyền giữa người dùng/CSRF, phù hợp thiết kế phiên đã chọn. |
+| NFR-03 | Không đưa bí mật máy chủ/nhà cung cấp (`SESSION_SECRET`, `DATABASE_URL`, `LLM_API_KEY`, `GOOGLE_CLIENT_SECRET`) vào gói mã phía trình duyệt, mã nguồn hoặc nhật ký. Style bản đồ MapLibre (`VITE_MAP_STYLE_URL`) chỉ dùng tài nguyên công khai được cấp phép. Kiểm tra đầu vào, thực thi quyền sở hữu, giới hạn tần suất (`AuthRateLimiter` trên DB cho auth và `InMemoryRateLimiter` cho chat), `CORSMiddleware` giới hạn theo `CORS_ORIGINS`, và bảo vệ CSRF HMAC trên các thao tác ghi trong phiên (AE-23f). |
 | NFR-04 | Xin quyền định vị và tránh lưu vị trí chính xác/nội dung hội thoại không cần thiết. Che thông tin xác thực/token và thông tin cá nhân/vị trí không cần thiết khỏi nhật ký; rà soát các trường được lưu/quyền truy cập. Chính sách lưu giữ đang chờ thống nhất. |
 | NFR-05 | Các điều khiển chính hoạt động bằng bàn phím và tại kích thước hiển thị máy tính/di động đã thống nhất, có nhãn, trạng thái lỗi và thông báo mô phỏng rõ ràng. Đánh giá luồng nguyên mẫu/cuối cùng; danh sách kích thước đang chờ M3/M5 rà soát. |
 | NFR-06 | Đo tìm kiếm phía máy chủ tách biệt với thời gian gọi/nhận phản hồi Maps/LLM trên bộ 18 bản ghi mẫu. Ghi môi trường, cỡ mẫu, trung vị và p95, bao gồm các lần thất bại. Ngưỡng nghiệm thu bằng số đang chờ đo/nhóm rà soát; không áp dụng hoặc xác nhận cam kết 300 ms. |
@@ -206,13 +221,12 @@ Bảo mật, quyền riêng tư, thao tác bằng bàn phím, nhãn và thông b
 | Mỗi người chỉ có một đơn hoạt động | **Đã chốt cho demo Sprint 2 (2.3.3):** `MAX_ACTIVE_RESERVATIONS_PER_USER = 0` — cho phép nhiều đơn `ACTIVE` của một người khi từng bản nháp riêng đều hợp lệ và còn tồn kho; mỗi bản nháp chỉ tạo được một đơn (`DRAFT_ALREADY_USED`). Xem [báo cáo Sprint 2](../plans/2.3.3-sprint-2-review.md). | M1/M2 | Đã triển khai & nghiệm thu tại 2.3.2–2.3.3 |
 | Thời gian giữ pin/thời hạn bản nháp | **Đã chốt cho demo Sprint 2 (2.3.3):** giữ pin `15` phút (`RESERVATION_HOLD_MINUTES = 15`) kể từ khi xác nhận thành công; bản nháp hiệu lực `5` phút (`DRAFT_TTL_MINUTES = 5`) từ khi tạo, độc lập ở máy chủ (`AE-09a`, `AE-10b`). | M1/M2/M4 | Đã triển khai & nghiệm thu tại 2.3.2–2.3.3 |
 | Lịch xử lý hết hạn và phục hồi | **Đã chốt cho demo Sprint 2 (2.3.3):** `EXPIRY_SWEEP_INTERVAL_SECONDS = 30`, `EXPIRY_MAX_RELEASE_DELAY_SECONDS = 60`, `EXPIRY_LOCK_TIMEOUT_MS = 5000`; giữ đối soát `BR-09` khi đọc/hủy/replay và phục hồi khi worker lỗi. | M2/M6/M7 | Đã triển khai & nghiệm thu tại 2.2.5, 2.3.2–2.3.3 |
-| Nhà cung cấp/mô hình, hạn mức/ngân sách/giới hạn gọi | Thống nhất cấu hình thử nghiệm kỹ thuật, sau đó xác nhận giới hạn chatbot cuối cùng; tài liệu này không thực hiện thiết lập có trả phí. | M2/M6 | Cấu hình thử nghiệm trước 1.3.2; giới hạn cuối cùng trước 3.1.3 |
-| Lỗi API/phiên demo | **Đã chốt và nghiệm thu trong [api_contracts.md §3 & §6](../architecture/api_contracts.md):** `SESSION_TTL_MINUTES = 480`, cookie `HttpOnly` + `X-CSRF-Token` HMAC, `IDEMPOTENCY_LOCK_TIMEOUT_MS = 5000`, `409 REQUEST_IN_PROGRESS` (`Retry-After: 1`). | M2/M4 | Đã triển khai & nghiệm thu tại 2.2.1–2.2.5, 2.3.2–2.3.3 |
-| Lưu giữ dữ liệu riêng tư | Liệt kê trường lưu, mục đích, quyền truy cập và thời hạn lưu/xóa trước khi bật lưu trữ/ghi nhật ký liên quan. | M2/M7 | Chính sách ban đầu trong 1.1.2; xem lại nội dung hội thoại trước 3.1.3 |
-| Kích thước hiển thị máy tính/di động | Thống nhất ma trận kích thước và kiểm tra bàn phím cho tìm kiếm, sau đó mở rộng sang đặt pin/hội thoại. | M3/M5/M7 | Nguyên mẫu tìm kiếm trong 1.2.1; mở rộng trong 2.1.2 và 3.1.2 |
-| Mục tiêu độ trễ | Xác định môi trường/mẫu đo và dùng kết quả đo ban đầu để thống nhất mục tiêu trước nghiệm thu cuối. | M2/M7 | Phương pháp trong 1.3.3; mục tiêu sau rà soát Sprint 1, trước 3.3.2 |
-| Phạm vi và chỉ số độ bao phủ | Định nghĩa chỉ số dòng/nhánh, mô-đun được tính, phần loại trừ và cách báo cáo cho mục tiêu >=80% trong kế hoạch. | M2/M7 | Trước thiết lập/báo cáo kiểm thử tự động trong 1.3.1/1.3.3 |
+| Nhà cung cấp/mô hình, hạn mức/ngân sách/giới hạn gọi | **Đã chốt & triển khai ở Sprint 3 (`3.2.1`):** `LLM_TIMEOUT_MS = 15000`, `LLM_MAX_TOOL_ROUNDS = 3`, `LLM_MAX_TOOL_CALLS_PER_TURN = 6`, `LLM_RATE_LIMIT_PER_MINUTE = 10`, `LLM_PROVIDER_CALLS_PER_MINUTE` (bắt buộc với Google, tùy chọn với mock). | M2/M6 | Đã nghiệm thu tại `3.1-wave1-review.md` & `3.3.2` |
+| Lỗi API/phiên/OAuth | **Đã chốt và nghiệm thu trong [api_contracts.md §3 & §6](../architecture/api_contracts.md):** `SESSION_TTL_MINUTES = 480`, cookie `HttpOnly` + `X-CSRF-Token` HMAC, `IDEMPOTENCY_LOCK_TIMEOUT_MS = 5000`, `409 REQUEST_IN_PROGRESS`, Google OAuth 2.0 PKCE/OIDC + `AuthRateLimiter` (`003`–`004`). | M2/M4 | Đã triển khai & nghiệm thu (`2.3.3` & `PR #11`) |
+| Lưu giữ dữ liệu riêng tư | **Đã chốt (Sprint 3):** Không lưu lịch sử hội thoại chat hay tọa độ GPS trong DB/request log; kiểm tra tọa độ thô trong tin nhắn chat trước khi gọi LLM. | M2/M7 | Đã triển khai & kiểm thử (`REG-09`) |
+| Kích thước hiển thị máy tính/di động | **Đã chốt & kiểm chứng:** Desktop (`1024px+`) và Mobile (`320px+`), kiểm thử bàn phím và responsive cho tìm kiếm, đặt pin, chat cards. | M3/M5/M7 | Đã nghiệm thu (`1.3.4`, `2.3.3`, `3.3.2`) |
+| Mục tiêu độ trễ | **Đã đo (`AE-24`, `3.3.2`):** Lưu môi trường, cỡ mẫu, median/p95 trên PostgreSQL 18 tại `docs/plans/evidence-3.3.2/ae-24-latency.md`. | M2/M7 | Đã ghi nhận (`3.3.2`) |
+| Phạm vi và chỉ số độ bao phủ | **Đã chốt & vượt ngưỡng `≥80%`:** Đo line + branch trên `backend/app/` bằng `pytest --cov=app --cov-branch`, đạt **96,53%** (97,65% dòng / 92,84% nhánh) ở `3.3.2`. | M2/M7 | Đạt mục tiêu tại `3.3.2` |
+| Bản đồ & Deploy đa origin | **Đã chốt & triển khai:** MapLibre GL + OpenFreeMap (`VITE_MAP_STYLE_URL`), chỉ đường bằng Google Maps URL; bật `CORSMiddleware` qua `CORS_ORIGINS` (`allow_credentials=True`). | M2/M5 | Đã triển khai (`PR #7`, `vercel.json`) |
 
-Đây là các mốc chốt quyết định trong những gói công việc hiện có, không thêm giờ công hoặc Story Points. Ngưỡng nghiệm thu chưa thống nhất được ghi là đang chờ, không phải đã đạt.
-
-Tất cả tài liệu, ví dụ và dữ liệu mẫu vẫn là bản nháp. Ghi nhận phê duyệt và bằng chứng triển khai riêng khi thực sự có; chốt các quyết định còn mở trước khi dùng chúng làm yêu cầu nghiệm thu.
+Tài liệu cập nhật đồng bộ với mã nguồn thực tế (`main`) và các báo cáo nghiệm thu `1.3.4`, `2.3.3`, `3.3.2` và `PR #11`.

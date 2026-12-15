@@ -1,7 +1,7 @@
 # Vinergy — Thiết kế đặt pin: trạng thái, dữ liệu và giao dịch (WBS 2.1.3)
 
-> **Trạng thái:** v2.3 (Sprint 2, Task 2.1.3), đã đối chiếu 2.1.1 (`840319d`), góp ý review 25/11 và 28/11 — đã triển khai và nghiệm thu Sprint 2 tại [2.3.3-sprint-2-review.md](../plans/2.3.3-sprint-2-review.md) | **Phụ trách:** M4 (Bui Quang Minh), rà soát cùng M1, M2, M3, M6, M7
-> **Tham chiếu:** [SRS.md](../requirements/SRS.md) v0.4 BR-05…BR-10, FR-06…FR-09, §8; [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md) v0.4 AE-08…AE-18 (gồm AE-09a, AE-10a, AE-10b, AE-11a của 2.1.1); [architecture.md](../architecture/architecture.md) AD-04, AD-07, AD-09; [api_contracts.md](../architecture/api_contracts.md) §3, §6; [Database_Design.md](./Database_Design.md)
+> **Trạng thái:** v2.4 (Sprint 2, Task 2.1.3 — đã triển khai và nghiệm thu Sprint 2 tại [2.3.3-sprint-2-review.md](../plans/2.3.3-sprint-2-review.md) và mở rộng phiên Google OAuth tại `PR #11`) | **Phụ trách:** M4 (Bui Quang Minh), rà soát cùng M1, M2, M3, M6, M7
+> **Tham chiếu:** [SRS.md](../requirements/SRS.md) v0.6 BR-05…BR-10, FR-06…FR-09, FR-14, §8; [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md) v0.6 AE-08…AE-18 (gồm AE-09a, AE-10a, AE-10b, AE-11a của 2.1.1); [architecture.md](../architecture/architecture.md) AD-04, AD-07, AD-09; [api_contracts.md](../architecture/api_contracts.md) §3, §6; [Database_Design.md](./Database_Design.md)
 > **Phạm vi:** Thiết kế mà 2.2 (M2/M5/M6) dùng để triển khai form đặt pin, xem, hủy và hết hạn đơn. Hợp đồng HTTP chi tiết nằm ở [api_contracts.md §6](../architecture/api_contracts.md#6-đặt-pin-sprint-2). Tài liệu này giải thích **vì sao** và **giao dịch chạy thế nào**.
 
 Các giá trị đánh dấu **(đề xuất M1, SRS §8)** lấy từ 2.1.1 (24/11/2026). SRS ghi chúng còn chờ M1/M2/M4 xác nhận; nếu nhóm đổi giá trị thì chỉ đổi cấu hình, không đổi thiết kế.
@@ -40,13 +40,13 @@ Các giá trị đánh dấu **(đề xuất M1, SRS §8)** lấy từ 2.1.1 (24
 
 ## 3. Sơ đồ trạng thái
 
-### 3.1 Phiên demo
+### 3.1 Phiên xác thực thống nhất (Demo & Google OAuth)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> ACTIVE: POST /demo-session<br/>(tạo raw_sid, lưu HMAC)
+    [*] --> ACTIVE: POST /demo-session hoặc<br/>GET /auth/google/callback<br/>(tạo raw_sid, lưu HMAC)
     ACTIVE --> ACTIVE: request hợp lệ<br/>(không gia hạn)
-    ACTIVE --> REVOKED: DELETE /demo-session<br/>hoặc POST /demo-session lần nữa
+    ACTIVE --> REVOKED: DELETE /auth/session, DELETE /demo-session<br/>hoặc đăng nhập phiên mới
     ACTIVE --> EXPIRED: now >= expires_at
     REVOKED --> [*]
     EXPIRED --> [*]
@@ -59,7 +59,7 @@ stateDiagram-v2
 | `EXPIRED` | `revoked_at IS NULL AND now >= expires_at` | `401 SESSION_EXPIRED` (AE-23f) |
 | — | Không tìm thấy hash | `401 SESSION_REQUIRED` |
 
-Trạng thái được suy ra, không lưu cột `status`. Đơn và bản nháp gắn với `user_id`, không gắn với phiên, nên đăng nhập lại `USER-A` vẫn thấy đơn cũ.
+Trạng thái được suy ra, không lưu cột `status`. Đơn và bản nháp gắn với `user_id` (`USER-A`/`USER-B` hoặc `DRV-<12 hex>` từ `auth_identity`), không gắn với phiên, nên đăng nhập lại cùng tài khoản vẫn thấy đơn cũ.
 
 ### 3.2 Bản nháp
 

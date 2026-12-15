@@ -1,6 +1,6 @@
 # Vinergy
 
-An academic web demo for finding charging/swapping stations and reserving one compatible battery through a form or chatbot. **Requirements status: Draft — team review pending.** Application features, tests, provider setup and deployment are not implemented by this documentation package.
+An academic web demo for finding charging/swapping stations in Hanoi and reserving one compatible battery (`LFP 48V` / `LFP 72V`) through a form or bounded AI chatbot. **Status: Sprint 1–3, Google OAuth 2.0 (PKCE/OIDC), simulated partner linking, and Vercel deployment (`vercel.json`) are implemented on `main`.**
 
 ## Requirements package
 
@@ -13,7 +13,7 @@ An academic web demo for finding charging/swapping stations and reserving one co
 | [Database design](docs/design/Database_Design.md) | Draft data requirements, ER entities/relationships, relational schema and normalization (task 1.1.3, review pending) |
 | [Reservation design](docs/design/Reservation_Design.md) / [evidence](docs/design/Reservation_Design_Evidence.md) | Task 2.1.3 draft v2.2: session, draft, reservation and idempotency states; sequence diagrams; ERD v2 (no schema change); atomic confirm/cancel/expiry SQL; `python db/check_reservation_tx.py` verifies them on a `*_test` PostgreSQL database. Booking API contract in [api_contracts.md §6](docs/architecture/api_contracts.md) |
 | [Create-reservation API evidence](docs/design/Reservation_Create_API_Evidence.md) | Task 2.2.1: `POST /reservation-drafts`, `GET /reservation-drafts/{id}`, `POST /reservations` with atomic stock hold on PostgreSQL; validation, retry and last-battery concurrency tests |
-| [Migrations](db/migrations/) / [seed](db/seed.sql) SQL | Numbered PostgreSQL schema migrations (`001_initial_schema.sql`, then `002_reservation_stock.sql`) and insert-only seed generated from the station fixture |
+| [Migrations](db/migrations/) / [seed](db/seed.sql) SQL | Numbered PostgreSQL schema migrations (`001_initial_schema.sql`, `002_reservation_stock.sql`, `003_driver_auth.sql`, `004_auth_rate_limit.sql`) and insert-only seed generated from the station fixture |
 | [Demo database CLI](scripts/demo_database.py) / [runbook](docs/plans/3.2.3-demo-runbook.md) | Guarded seed and reset for an isolated PostgreSQL demo database, with 38 checks in the same transaction |
 | [Seed check](db/check_seed.py) | SQL smoke check on throwaway in-memory SQLite |
 
@@ -81,7 +81,11 @@ PostgreSQL integration tests require `TEST_DATABASE_URL` pointing to a disposabl
 
 ## Sprint 3 chat backend
 
-`POST /api/v1/chat` requires an active demo-session cookie and `X-CSRF-Token`. Its JSON body contains `message` and `context` with `location` (`{ "lat": ..., "lng": ... }` or `null`) and `family_code` (`"FAM_A"`, `"FAM_B"`, or `null`). `context.active_draft_id` may optionally refer to a draft owned by the current user. Responses contain `reply`, `tool_results`, and `fallback`; clients should render station and draft cards from structured tool results.
+`POST /api/v1/chat` requires an active authenticated session cookie (`vinergy_sid` from Google OAuth or demo login) and `X-CSRF-Token`. Its JSON body contains `message` and `context` with `location` (`{ "lat": ..., "lng": ... }` or `null`) and `family_code` (`"FAM_A"`, `"FAM_B"`, or `null`). `context.active_draft_id` may optionally refer to a draft owned by the current user. Responses contain `reply`, `tool_results`, and `fallback`; clients should render station and draft cards from structured tool results.
+
+## Driver authentication & simulated partner linking
+
+`backend/app/auth/` provides unified session management via **Google OAuth 2.0 (Authorization Code + PKCE/OIDC)** (`/api/v1/auth/google/login`, `/callback`, creating `DRV-<12 hex>` accounts in `auth_identity`), alongside demo account sign-in (`/api/v1/demo-session` when `DEMO_LOGIN_ENABLED=true`), unified profile/logout (`/api/v1/auth/me`, `DELETE /api/v1/auth/session`), DB-backed rate limiting (`auth_rate_window`), and simulated B2B partner linking (`GREENSM`, `GRAB`, `BE` under `/api/v1/driver/links/*`). See [api_contracts.md §3.5–§3.8](docs/architecture/api_contracts.md) and [frontend/README.md](frontend/README.md#google-oauth-and-demo-sign-in).
 
 The server loads the versioned Sprint 3 prompt and uses the same station and reservation services as the form. Chat may prepare one user-bound draft but cannot confirm a reservation; the user confirms through `POST /api/v1/reservations`. Provider and service failures offer the manual-form fallback. The mock provider supports a limited set of deterministic English/Vietnamese phrases for local tests; it is not a substitute for testing a configured real provider.
 

@@ -6,12 +6,13 @@
 
 | # | Yêu cầu dữ liệu | Nguồn |
 | --- | --- | --- |
-| R1 | Đúng hai nhóm xe/pin giả lập `FAM_A`/`FAM_B`, mỗi nhóm có nhãn và một mã xe demo | BR-01 |
-| R2 | 18 trạm giả lập: mã, tên, nhãn khu vực, tọa độ, trạng thái `OPEN`/`CLOSED`/`MAINTENANCE` | FR-04, mục 6 SRS |
+| R1 | Đúng hai nhóm xe/pin mô phỏng `FAM_A` (`LFP 48V (Tiêu chuẩn)`) / `FAM_B` (`LFP 72V (Hiệu năng cao)`), mỗi nhóm có nhãn và một mã xe demo | BR-01 |
+| R2 | 18 trạm mô phỏng tại Hà Nội: mã, tên, nhãn khu vực, tọa độ, trạng thái `OPEN`/`CLOSED`/`MAINTENANCE` | FR-04, mục 6 SRS |
 | R3 | Mỗi trạm cung cấp `CHARGING` và/hoặc `SWAPPING`; không có giá trị `BOTH` | BR-02 |
 | R4 | Với từng dịch vụ, trạm hỗ trợ một hoặc cả hai nhóm; mỗi cặp (trạm, nhóm) có số lượng nguyên không âm: số pin khả dụng (đổi pin) hoặc số cổng sạc (sạc) | BR-03, mục 6 SRS |
 | R5 | Phân biệt được “không hỗ trợ” với “hỗ trợ nhưng số lượng bằng không” | BR-03, AE-02 |
-| R6 | Người dùng demo (`USER-A`, `USER-B`); danh tính lấy từ phiên phía máy chủ | BR-10, AE-14 |
+| R6 | Người dùng demo (`USER-A`, `USER-B`) và người dùng Google OAuth (`DRV-<12 hex>`); danh tính lấy từ phiên phía máy chủ | BR-10, FR-14, AE-14 |
+| R12 | Danh tính Google OAuth (`auth_identity`), liên kết đối tác tài xế mô phỏng (`driver_partner_link`) và cửa sổ giới hạn tần suất auth (`auth_rate_window`) | FR-14, FR-15, NFR-03 |
 | R7 | Bản nháp đặt pin: gắn với người dùng, trạm, nhóm, `quantity = 1`, có thời hạn; không giữ tồn kho | BR-05, BR-06 |
 | R8 | Đơn đặt pin: mã đơn, trạng thái `ACTIVE`/`CANCELLED`/`EXPIRED`, thời điểm tạo/hết hạn/hủy do máy chủ ghi | BR-09 |
 | R9 | Mỗi bản nháp tạo tối đa một đơn, kể cả khi xác nhận đồng thời | BR-06, AE-17 |
@@ -46,7 +47,10 @@ Khóa chính được **in đậm**. Thuộc tính suy diễn không lưu trữ 
 | --- | --- | --- |
 | **BATTERY_FAMILY** (nhóm xe/pin) | Mạnh | **family_code**, label, demo_vehicle_id (duy nhất) |
 | **STATION** (trạm) | Mạnh | **station_id**, name, area_label, tọa độ (thuộc tính phức hợp: lat, lng), opening_status. Suy diễn: `services`, `supported_families` |
-| **APP_USER** (người dùng demo) | Mạnh | **user_id**, created_at |
+| **APP_USER** (người dùng) | Mạnh | **user_id** (`USER-A`/`USER-B` hoặc `DRV-<12 hex>`), created_at |
+| **AUTH_IDENTITY** (danh tính OAuth) | Mạnh | **identity_id**, provider (`google`), provider_sub, email, email_verified, display_name, avatar_url, created_at |
+| **DRIVER_PARTNER_LINK** (liên kết đối tác) | Mạnh | **link_id**, partner_code (`GREENSM`/`GRAB`/`BE`), external_driver_id, partner_display, vehicle_plate, verification_status, is_simulated, linked_at, revoked_at |
+| **AUTH_RATE_WINDOW** (giới hạn tần suất auth) | Mạnh | **(action, client_key, expires_at)**, hits |
 | **USER_SESSION** (phiên) — *tạm thời* | Mạnh | **session_token_hash**, created_at, expires_at, revoked_at |
 | **RESERVATION_DRAFT** (bản nháp) | Mạnh | **draft_id**, quantity, created_at, expires_at. Suy diễn: “đã dùng” = có đơn liên kết; “hết hạn” = so `expires_at` với giờ máy chủ |
 | **RESERVATION** (đơn đặt pin) | Mạnh | **reservation_id**, status, created_at, expires_at, cancelled_at, expired_at |
@@ -67,6 +71,8 @@ Khóa chính được **in đậm**. Thuộc tính suy diễn không lưu trữ 
 | R6 | **CONFIRMED_AS** (được xác nhận thành) | RESERVATION_DRAFT — RESERVATION | 1 : 1 | Đơn bắt buộc có đúng một bản nháp; bản nháp có 0..1 đơn | — |
 | R7 | **OWNS_KEY** (quan hệ định danh) | APP_USER — IDEMPOTENCY_RECORD | 1 : N | Bản ghi bắt buộc có người dùng | — |
 | R8 | **RESULTED_IN** (cho kết quả) | IDEMPOTENCY_RECORD — RESERVATION | 1 : 1 | Bản ghi bắt buộc trỏ tới đúng một đơn; mỗi đơn có đúng một bản ghi thao tác xác nhận | — |
+| R9 | **HAS_IDENTITY** | APP_USER — AUTH_IDENTITY | 1 : N | Danh tính OAuth thuộc đúng một người dùng; khóa duy nhất `(provider, provider_sub)` | — |
+| R10 | **HAS_PARTNER_LINK** | APP_USER — DRIVER_PARTNER_LINK | 1 : N | Liên kết đối tác thuộc đúng một người dùng; tối đa 1 liên kết đang hoạt động mỗi `(user_id, partner_code)` và mỗi `(partner_code, external_driver_id)` | — |
 
 Ghi chú khi vẽ:
 
@@ -129,6 +135,17 @@ idempotency_record    (user_id, operation, idempotency_key, request_hash, reserv
 
 demo_origin           (origin_id, lat, lng)
                       PK origin_id
+
+auth_identity         (identity_id, user_id, provider, provider_sub, email, email_verified, display_name, avatar_url, created_at)
+                      PK identity_id · UNIQUE (provider, provider_sub) · FK user_id → app_user
+
+driver_partner_link   (link_id, user_id, partner_code, external_driver_id, partner_display, vehicle_plate, verification_status, is_simulated, linked_at, revoked_at)
+                      PK link_id · FK user_id → app_user
+                      UNIQUE partial (partner_code, external_driver_id) WHERE revoked_at IS NULL
+                      UNIQUE partial (user_id, partner_code) WHERE revoked_at IS NULL
+
+auth_rate_window      (action, client_key, expires_at, hits)
+                      PK (action, client_key, expires_at)
 ```
 
 ### 3.3 Miền giá trị và ràng buộc
@@ -142,6 +159,9 @@ demo_origin           (origin_id, lat, lng)
 | reservation_draft | `quantity = 1`; `expires_at > created_at`; khóa ngoại tới trạm và nhóm pin | BR-05, BR-02 |
 | reservation | `UNIQUE (draft_id)`; ràng buộc trạng thái: ACTIVE ⇒ không có mốc kết thúc; CANCELLED ⇒ `cancelled_at < expires_at`; EXPIRED ⇒ `expired_at >= expires_at` | BR-06, BR-09 |
 | idempotency_record | Khóa chính theo phạm vi (người dùng, thao tác, khóa); `operation IN ('CONFIRM_RESERVATION')` | BR-08 |
+| auth_identity | `provider IN ('google')`; `UNIQUE (provider, provider_sub)` | FR-14 |
+| driver_partner_link | `partner_code IN ('GREENSM', 'GRAB', 'BE')`; `verification_status IN ('PENDING', 'VERIFIED', 'REVOKED')`; partial unique khi `revoked_at IS NULL` | FR-15 |
+| auth_rate_window | `hits > 0` | NFR-03 |
 
 Kiểu dữ liệu: tọa độ `NUMERIC(8,6)`/`NUMERIC(9,6)` để giữ đúng giá trị thập phân trong bộ dữ liệu mẫu; thời gian `TIMESTAMPTZ` theo giờ máy chủ; `draft_id`/`reservation_id` là `UUID` do máy chủ sinh.
 
@@ -149,7 +169,7 @@ Kiểu dữ liệu: tọa độ `NUMERIC(8,6)`/`NUMERIC(9,6)` để giữ đúng
 
 - `v_station_resource (station_id, service_type, family_code, available_count)`: hợp của hai bảng tài nguyên. Phép tìm kiếm lọc theo `service_type` và `family_code` trên khung nhìn này; các trường `services` và `supported_families` của JSON là phép chiếu của nó.
 - `v_reservation_detail`: đơn kèm chủ sở hữu/trạm/nhóm/số lượng lấy từ bản nháp, đúng khái niệm “Đơn đặt pin” ở mục 6 SRS.
-- Chỉ mục: `reservation (expires_at) WHERE status = 'ACTIVE'` cho tác vụ hết hạn; `reservation_draft (user_id)` cho “đơn của tôi”; `reservation_draft (station_id, family_code)`; `user_session (user_id)`.
+- Chỉ mục: `reservation (expires_at) WHERE status = 'ACTIVE'` cho tác vụ hết hạn; `reservation_draft (user_id)` cho “đơn của tôi”; `reservation_draft (station_id, family_code)`; `user_session (user_id)`; `auth_identity (user_id)`; `driver_partner_link (user_id)` (cùng 2 partial unique index); `auth_rate_window (expires_at)`.
 
 ### 3.5 Cách lược đồ hỗ trợ các giao dịch bắt buộc
 
@@ -182,6 +202,8 @@ Lược đồ được quản lý bằng các tệp SQL đánh số trong [db/mi
 | --- | --- |
 | [001_initial_schema.sql](../../db/migrations/001_initial_schema.sql) | 10 bảng, 4 chỉ mục, 2 khung nhìn của thiết kế v0 |
 | [002_reservation_stock.sql](../../db/migrations/002_reservation_stock.sql) | Tách liên kết trạm và nhóm pin của bản nháp, bảo vệ dòng tồn kho khi còn đơn ACTIVE. [Bản SQLite](../../db/migrations/sqlite/002_reservation_stock.sql) áp dụng quy tắc tương ứng. |
+| [003_driver_auth.sql](../../db/migrations/003_driver_auth.sql) | Bổ sung `auth_identity` (Google OAuth `DRV-<12 hex>`) và `driver_partner_link` (`GREENSM`/`GRAB`/`BE`) tương thích PostgreSQL 18 và SQLite |
+| [004_auth_rate_limit.sql](../../db/migrations/004_auth_rate_limit.sql) | Bổ sung bảng `auth_rate_window` phục vụ giới hạn tần suất theo cửa sổ cố định cho các thao tác auth |
 
 Quy ước:
 
@@ -294,10 +316,10 @@ Khung tọa độ ở C3 chỉ là phép kiểm tra hợp lý cho dữ liệu m�
 
 ### 5.2 Đặt lại lặp lại được
 
-[db/reset.sql](../../db/reset.sql) xóa mọi dòng của cả 10 bảng theo thứ tự khóa ngoại trong một giao dịch. Đặt lại = chạy `reset.sql` rồi `seed.sql`;
+[db/reset.sql](../../db/reset.sql) xóa mọi dòng của cả 13 bảng theo thứ tự khóa ngoại trong một giao dịch. Đặt lại = chạy `reset.sql` rồi `seed.sql` (hoặc dùng `scripts/demo_database.py reset --confirm-reset <TEN_DB>`):
 
 ```
-psql -d <db_thử_nghiệm> -v ON_ERROR_STOP=1 -f db/migrations/001_initial_schema.sql -f db/migrations/002_reservation_stock.sql -f db/seed.sql   # lần đầu, trên CSDL trống
+psql -d <db_thử_nghiệm> -v ON_ERROR_STOP=1 -f db/migrations/001_initial_schema.sql -f db/migrations/002_reservation_stock.sql -f db/migrations/003_driver_auth.sql -f db/migrations/004_auth_rate_limit.sql -f db/seed.sql   # lần đầu, trên CSDL trống
 psql -d <db_thử_nghiệm> -f db/reset.sql  -f db/seed.sql        # đặt lại sau mỗi ca kiểm thử
 psql -d <db_thử_nghiệm> -f db/validate_seed.sql                # kiểm tra
 ```
