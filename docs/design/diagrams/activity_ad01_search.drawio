@@ -1,0 +1,367 @@
+<mxfile host="app.diagrams.net" agent="Vinergy-UML" version="24.7.17">
+  <diagram id="vinergy-ad01-search" name="AD-01 - Tìm kiếm và đồng bộ bản đồ">
+    <mxGraphModel dx="1560" dy="1340" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1660" pageHeight="1420" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="ad1_title" value="Activity Diagram (AD-01) — Tìm kiếm trạm &amp; Đồng bộ bản đồ MapLibre GL (UC-01)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="30" y="15" width="900" height="32" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 1: Tài xế -->
+        <mxCell id="lane_drv" value="Tài xế / Người dùng" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.5;fontColor=#1E3A8A;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="60" width="440" height="1320" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_start" value="" style="ellipse;fillColor=#0F172A;strokeColor=#0F172A;html=1;" vertex="1" parent="lane_drv">
+          <mxGeometry x="206" y="45" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_open" value="Mở màn hình tìm kiếm trạm" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_drv">
+          <mxGeometry x="115" y="100" width="210" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_d_gps" value="Đổi vị trí&lt;br/&gt;bằng GPS?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="lane_drv">
+          <mxGeometry x="155" y="175" width="130" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_merge_manual" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="lane_drv">
+          <mxGeometry x="206" y="254" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_manual" value="Chọn mẫu LOC-01..03 hoặc nhập tay&lt;br/&gt;Giữ vị trí nếu chỉ đổi bộ lọc" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_drv">
+          <mxGeometry x="95" y="290" width="250" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_merge_criteria" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="lane_drv">
+          <mxGeometry x="204" y="356" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_criteria" value="Dùng bộ lọc hiện tại hoặc chỉnh dịch vụ,&lt;br/&gt;nhóm pin, bán kính và lọc mở cửa" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_drv">
+          <mxGeometry x="70" y="408" width="300" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_d_detail" value="Thao tác&lt;br/&gt;tiếp theo?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="lane_drv">
+          <mxGeometry x="145" y="1005" width="150" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_select_st" value="Chọn 1 trạm từ danh sách&lt;br/&gt;hoặc marker trên bản đồ" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_drv">
+          <mxGeometry x="105" y="1125" width="230" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_end" value="" style="ellipse;shape=doubleEllipse;fillColor=#0F172A;strokeColor=#0F172A;html=1;" vertex="1" parent="lane_drv">
+          <mxGeometry x="206" y="1235" width="28" height="28" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 2: Frontend -->
+        <mxCell id="lane_fe" value="Frontend (React SPA &amp; MapLibre GL)" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#059669;strokeWidth=1.5;fontColor=#065F46;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="470" y="60" width="660" height="1320" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_get_gps" value="Gọi Browser Geolocation" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_fe">
+          <mxGeometry x="35" y="185" width="212" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_call_api" value="Gửi GET /api/v1/stations&lt;br/&gt;(lat, lng, service_type, family_code, ...)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_fe">
+          <mxGeometry x="305" y="410" width="294" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_merge_400" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="lane_fe">
+          <mxGeometry x="272" y="522" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_show_400" value="Giữ trường hợp lệ và hướng dẫn sửa&lt;br/&gt;(kiểm tra tại UI hoặc HTTP 400)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_fe">
+          <mxGeometry x="25" y="510" width="230" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_show_5xx" value="Hiển thị trạng thái lỗi dịch vụ&lt;br/&gt;&amp; nút Thử lại (không giả rỗng)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_fe">
+          <mxGeometry x="320" y="510" width="225" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_d_retry_5xx" value="Thử lại?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=10;fontStyle=1;" vertex="1" parent="lane_fe">
+          <mxGeometry x="562" y="506" width="86" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Fork / Merge / Join Sync (UML 2.x compliant) -->
+        <mxCell id="ad1_fork" value="" style="rounded=0;fillColor=#0F172A;strokeColor=#0F172A;html=1;" vertex="1" parent="lane_fe">
+          <mxGeometry x="120" y="615" width="420" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_render_list" value="Render danh sách trạm xếp hạng&lt;br/&gt;(hoặc thông báo rỗng hợp lệ nếu 0 trạm)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_fe">
+          <mxGeometry x="30" y="675" width="245" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_d_map" value="OpenFreeMap&lt;br/&gt;tải được tile?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="lane_fe">
+          <mxGeometry x="395" y="655" width="150" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_draw_markers" value="Xóa marker cũ &amp; vẽ marker&lt;br/&gt;đồng bộ đúng station_id + vòng bán kính" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_fe">
+          <mxGeometry x="295" y="768" width="165" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_map_fallback" value="Giữ nguyên danh sách &amp;&lt;br/&gt;hiện nút Tải lại bản đồ (AE-06)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_fe">
+          <mxGeometry x="480" y="768" width="165" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_merge_map" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="lane_fe">
+          <mxGeometry x="448" y="868" width="44" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_join" value="" style="rounded=0;fillColor=#0F172A;strokeColor=#0F172A;html=1;" vertex="1" parent="lane_fe">
+          <mxGeometry x="120" y="945" width="420" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_drawer" value="Gọi GET /api/v1/stations/{id}&lt;br/&gt;&amp; mở DetailDrawer (tồn kho, điều kiện đặt)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_fe">
+          <mxGeometry x="35" y="1118" width="255" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_d_dir" value="Mở chỉ&lt;br/&gt;đường?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="lane_fe">
+          <mxGeometry x="325" y="1112" width="116" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_gmaps" value="Mở Google Maps URL&lt;br/&gt;chỉ đường ở tab mới" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_fe">
+          <mxGeometry x="475" y="1118" width="170" height="58" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 3: Backend -->
+        <mxCell id="lane_be" value="Backend (FastAPI &amp; StationService)" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#334155;strokeWidth=1.5;fontColor=#0F172A;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="60" width="500" height="1320" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_validate" value="Validate tham số &amp; áp dụng mặc định&lt;br/&gt;(only_open=true, radius_km tùy chọn)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_be">
+          <mxGeometry x="110" y="408" width="280" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_d_valid" value="Tham số&lt;br/&gt;hợp lệ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="lane_be">
+          <mxGeometry x="185" y="498" width="130" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_compute" value="Đọc trạm &amp; tồn kho (PostgreSQL / SQLite)&lt;br/&gt;Tính Haversine (R=6371 km), lọc,&lt;br/&gt;xếp hạng (distance_km, station_id) &amp; eligibility" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_be">
+          <mxGeometry x="85" y="610" width="330" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_d_ok" value="Truy vấn&lt;br/&gt;thành công?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="lane_be">
+          <mxGeometry x="180" y="720" width="140" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_detail_be" value="Trả chi tiết trạm &amp; booking_eligible&lt;br/&gt;(200 OK — 0 thay đổi tồn kho)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_be">
+          <mxGeometry x="105" y="1118" width="290" height="58" as="geometry" />
+        </mxCell>
+
+        <!-- Transitions -->
+        <mxCell id="t1_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="lane_drv" source="ad1_start" target="ad1_open">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad1_open" target="ad1_default">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_gps_no" value="[Không]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#EFF6FF;" edge="1" parent="lane_drv" source="ad1_d_gps" target="ad1_merge_manual">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_mg_man" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="lane_drv" source="ad1_merge_manual" target="ad1_manual">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_gps_yes" value="[Chọn GPS]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad1_d_gps" target="ad1_get_gps">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_gps_back" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad1_get_gps" target="ad1_gps_ok">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_man_cri" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="lane_drv" source="ad1_manual" target="ad1_merge_criteria">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_mg_cri" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="lane_drv" source="ad1_merge_criteria" target="ad1_criteria">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_cri_api" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad1_criteria" target="ad1_merge_search">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_api_val" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad1_call_api" target="ad1_validate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_val_d" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="lane_be" source="ad1_validate" target="ad1_d_valid">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_val_no" value="[Không hợp lệ — 400]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad1_d_valid" target="ad1_merge_400">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1170" y="596" />
+              <mxPoint x="1170" y="555" />
+              <mxPoint x="780" y="555" />
+              <mxPoint x="780" y="596" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_mg_400" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;" edge="1" parent="lane_fe" source="ad1_merge_400" target="ad1_show_400">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_400_retry" value="[Sửa]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ad1_show_400" target="ad1_merge_criteria">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="82" y="596" />
+              <mxPoint x="82" y="432" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_val_yes" value="[Hợp lệ]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="lane_be" source="ad1_d_valid" target="ad1_compute">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_comp_ok" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="lane_be" source="ad1_compute" target="ad1_d_ok">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_ok_no" value="[Lỗi 5xx / Timeout]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;entryX=0.5;entryY=1;" edge="1" parent="1" source="ad1_d_ok" target="ad1_show_5xx">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1150" y="818" />
+              <mxPoint x="1150" y="646" />
+              <mxPoint x="902" y="646" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_5xx_retry_d" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.4;" edge="1" parent="lane_fe" source="ad1_show_5xx" target="ad1_d_retry_5xx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_5xx_retry_yes" value="[Có]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.4;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" edge="1" parent="1" source="ad1_d_retry_5xx" target="ad1_merge_search">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1075" y="440" />
+              <mxPoint x="517" y="440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_5xx_end" value="[Không]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.3;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;" edge="1" parent="1" source="ad1_d_retry_5xx" target="ad1_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1124" y="596" />
+              <mxPoint x="1124" y="1309" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_ok_yes" value="[200 OK]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad1_d_ok" target="ad1_fork">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1200" y="845" />
+              <mxPoint x="1200" y="679" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Fork -> parallel branches -> Merge (map choices) -> Join -->
+        <mxCell id="t1_fk_list" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;exitX=0.2;exitY=1;exitDx=0;exitDy=0;" edge="1" parent="lane_fe" source="ad1_fork" target="ad1_render_list">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_fk_map" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;exitX=0.83;exitY=1;exitDx=0;exitDy=0;" edge="1" parent="lane_fe" source="ad1_fork" target="ad1_d_map">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_map_yes" value="[Có]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F0FDF4;" edge="1" parent="lane_fe" source="ad1_d_map" target="ad1_draw_markers">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_map_no" value="[Lỗi tile]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F0FDF4;" edge="1" parent="lane_fe" source="ad1_d_map" target="ad1_map_fallback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_draw_mg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;" edge="1" parent="lane_fe" source="ad1_draw_markers" target="ad1_merge_map">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_fb_mg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.5;" edge="1" parent="lane_fe" source="ad1_map_fallback" target="ad1_merge_map">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_list_jn" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;entryX=0.2;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="lane_fe" source="ad1_render_list" target="ad1_join">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_mg_jn" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;entryX=0.83;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="lane_fe" source="ad1_merge_map" target="ad1_join">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Post-Join to Detail / Optional Directions -->
+        <mxCell id="t1_jn_det" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad1_join" target="ad1_d_detail">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="800" y="1050" />
+              <mxPoint x="250" y="1050" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_det_no" value="[Kết thúc]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#64748B;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#EFF6FF;" edge="1" parent="lane_drv" source="ad1_d_detail" target="ad1_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="55" y="1044" />
+              <mxPoint x="55" y="1249" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_det_yes" value="[Xem trạm]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#EFF6FF;" edge="1" parent="lane_drv" source="ad1_d_detail" target="ad1_select_st">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_sel_drw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;" edge="1" parent="1" source="ad1_select_st" target="ad1_drawer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_drw_be" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad1_drawer" target="ad1_detail_be">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="632" y="1090" />
+              <mxPoint x="1380" y="1090" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_be_dir" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;" edge="1" parent="1" source="ad1_detail_be" target="ad1_d_dir">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1380" y="1264" />
+              <mxPoint x="853" y="1264" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_dir_yes" value="[Có]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F0FDF4;" edge="1" parent="lane_fe" source="ad1_d_dir" target="ad1_gmaps">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_dir_no" value="[Không]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#64748B;strokeWidth=1.4;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad1_d_dir" target="ad1_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="778" y="1207" />
+              <mxPoint x="778" y="1309" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_gmaps_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;" edge="1" parent="1" source="ad1_gmaps" target="ad1_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1030" y="1309" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ad1_default" value="Tự tìm theo DEFAULT_FORM&lt;br/&gt;LOC-01 · SWAPPING · FAM_A · 2 km · only_open=true" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="lane_fe">
+          <mxGeometry x="140" y="94" width="350" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad1_gps_ok" value="Có tọa độ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="lane_fe">
+          <mxGeometry x="305" y="174" width="162" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_change" value="[Đổi vị trí / bộ lọc]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ad1_d_detail" target="ad1_d_gps">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="65" y="1104" />
+              <mxPoint x="65" y="271" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_gps_err" value="[Từ chối / lỗi]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad1_gps_ok" target="ad1_merge_manual">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="856" y="328" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_gps_ok" value="[Có]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad1_gps_ok" target="ad1_merge_criteria">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="976" y="272" />
+              <mxPoint x="976" y="380" />
+              <mxPoint x="460" y="380" />
+              <mxPoint x="460" y="430" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ad1_merge_search" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="lane_fe">
+          <mxGeometry x="31" y="421" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_default" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="ad1_default" target="ad1_merge_search">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1080" y="183" />
+              <mxPoint x="1080" y="414" />
+              <mxPoint x="517" y="414" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ad1_form_ok" value="Form hợp lệ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="lane_fe">
+          <mxGeometry x="87" y="396" width="156" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_validate_form" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad1_merge_search" target="ad1_form_ok">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1_form_err" value="[Không]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ad1_form_ok" target="ad1_merge_400">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="635" y="555" />
+              <mxPoint x="756" y="555" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1_form_ok" value="[Có]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad1_form_ok" target="ad1_call_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,451 @@
+<mxfile host="app.diagrams.net" agent="Vinergy-UML" version="24.7.17">
+  <diagram id="vinergy-ad03-chat" name="AD-03 - Chatbot AI, gọi công cụ và fallback biểu mẫu">
+    <mxGraphModel dx="1900" dy="1600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1980" pageHeight="2320" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="ad3_title" value="Activity Diagram (AD-03) — Tương tác Chatbot AI, Gọi công cụ Allowlist &amp; Fallback biểu mẫu thủ công (UC-04)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="30" y="15" width="1180" height="32" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 1: Tài xế -->
+        <mxCell id="s3_drv" value="Tài xế" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.5;fontColor=#1E3A8A;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="60" width="360" height="2220" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_start" value="" style="ellipse;fillColor=#0F172A;strokeColor=#0F172A;html=1;" vertex="1" parent="s3_drv">
+          <mxGeometry x="166" y="38" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_merge_input" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s3_drv">
+          <mxGeometry x="164" y="84" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_input" value="Nhập tin nhắn tiếng Việt&lt;br/&gt;(hoặc bấm chip gợi ý nhanh)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_drv">
+          <mxGeometry x="60" y="134" width="240" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_manual_use" value="Dùng biểu mẫu tìm kiếm /&lt;br/&gt;đặt pin thủ công thay thế" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_drv">
+          <mxGeometry x="60" y="655" width="240" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_fill_ctx" value="Chọn nhanh vị trí mẫu / GPS&lt;br/&gt;hoặc nhóm pin FAM_A / FAM_B" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_drv">
+          <mxGeometry x="55" y="1270" width="250" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_d_confirm" value="Xác nhận đặt 1 pin&lt;br/&gt;trên thẻ nháp?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_drv">
+          <mxGeometry x="100" y="1795" width="160" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_end" value="" style="ellipse;shape=doubleEllipse;fillColor=#0F172A;strokeColor=#0F172A;html=1;" vertex="1" parent="s3_drv">
+          <mxGeometry x="166" y="2155" width="28" height="28" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 2: Frontend -->
+        <mxCell id="s3_fe" value="Frontend (ChatPanel &amp; Chat Cards)" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#059669;strokeWidth=1.5;fontColor=#065F46;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="390" y="60" width="460" height="2220" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_post_chat" value="Gửi POST /api/v1/chat&lt;br/&gt;(vinergy_sid + X-CSRF-Token + message + context)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_fe">
+          <mxGeometry x="60" y="134" width="340" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_fe_auth_err" value="401 → onUnauthorized, đăng nhập lại" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_fe">
+          <mxGeometry x="105" y="218" width="250" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_fe_input_err" value="400 / 404 / 415 → sửa dữ liệu / active_draft_id&lt;br/&gt;403 CSRF → cho phép làm mới phiên" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s3_fe">
+          <mxGeometry x="75" y="312" width="310" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_fe_fallback" value="ManualFormFallbackCard&lt;br/&gt;Lỗi HTTP hoặc 200 với MANUAL_FORM&lt;br/&gt;Thử lại hoặc mở biểu mẫu thủ công" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_fe">
+          <mxGeometry x="40" y="648" width="350" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_merge_fallback" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s3_fe">
+          <mxGeometry x="414" y="666" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_fe_clarify" value="Render ClarificationChatCard&lt;br/&gt;(sửa yêu cầu, thiếu location / family_code hoặc làm rõ ý định)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_fe">
+          <mxGeometry x="65" y="1268" width="330" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_d_resp_type" value="Phản hồi yêu cầu&lt;br/&gt;làm rõ ngữ cảnh?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_fe">
+          <mxGeometry x="135" y="1400" width="190" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_fe_cards" value="Render StationChatCards hoặc DraftConfirmChatCard&lt;br/&gt;từ tool_results (đánh dấu thẻ nháp cũ SUPERSEDED)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_fe">
+          <mxGeometry x="45" y="1550" width="355" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_fe_confirm_api" value="Gọi trực tiếp POST /api/v1/reservations&lt;br/&gt;(Idempotency-Key + X-CSRF-Token — bỏ qua LLM)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_fe">
+          <mxGeometry x="55" y="1808" width="350" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_d_conf_res" value="Kết quả&lt;br/&gt;xác nhận?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=10;fontStyle=1;" vertex="1" parent="s3_fe">
+          <mxGeometry x="228" y="1902" width="194" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_fe_confirmed" value="phase = confirmed (201/200)&lt;br/&gt;Hiển thị reservation_id UUID thật" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s3_fe">
+          <mxGeometry x="25" y="2028" width="195" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_fe_conf_err" value="403 → csrf, làm mới phiên&lt;br/&gt;DRAFT_STALE → expired&lt;br/&gt;400 INVALID_INPUT / 404 / 409&lt;br/&gt;xác định khác → rejected&lt;br/&gt;REQUEST_IN_PROGRESS hoặc chưa rõ&lt;br/&gt;→ unknown, giữ nguyên K và payload" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s3_fe">
+          <mxGeometry x="235" y="2012" width="205" height="102" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 3: Backend -->
+        <mxCell id="s3_be" value="Backend (ChatRouter, LLMOrchestrator &amp; ToolAdapter)" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#F0F9FF;strokeColor=#0284C7;strokeWidth=1.5;fontColor=#075985;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="850" y="60" width="630" height="2220" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_be_guard" value="Xác thực phiên, kiểm tra CSRF,&lt;br/&gt;chặn tọa độ thô &amp; InMemoryRateLimiter" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_be">
+          <mxGeometry x="160" y="132" width="310" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_d_guard" value="Phiên, CSRF, đầu vào&lt;br/&gt;&amp; Rate limit OK?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_be">
+          <mxGeometry x="220" y="218" width="190" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_be_send_llm" value="Đọc draft_intent và tạo prompt&lt;br/&gt;Gửi tin nhắn và 3 schema, giữ tọa độ ở backend" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s3_be">
+          <mxGeometry x="135" y="530" width="360" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_merge_llm_ok" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s3_be">
+          <mxGeometry x="452" y="658" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_d_llm_ok" value="Provider&lt;br/&gt;phản hồi được?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_be">
+          <mxGeometry x="220" y="632" width="190" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_d_tool" value="LLM đề xuất&lt;br/&gt;gọi công cụ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_be">
+          <mxGeometry x="230" y="752" width="170" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_be_adapter" value="ToolAdapter: kiểm tra allowlist (3 tool), validate&lt;br/&gt;&amp; chèn user_id, location, family_code từ ngữ cảnh" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_be">
+          <mxGeometry x="135" y="1192" width="360" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_be_exec" value="Thực thi StationService / ReservationService.create_draft&lt;br/&gt;(KHÔNG giữ kho) hoặc tạo ToolError (ok=false)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_be">
+          <mxGeometry x="135" y="1286" width="360" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_d_draft_ok" value="prepare_reservation_draft&lt;br/&gt;thành công (ok=true)?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_be">
+          <mxGeometry x="195" y="1380" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_be_draft_reply" value="draft_ready_reply và fallback=null&lt;br/&gt;Dừng ngay, bỏ qua các lệnh còn lại&lt;br/&gt;Không gọi lại provider" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=10;fontStyle=1;" vertex="1" parent="s3_be">
+          <mxGeometry x="97" y="1505" width="218" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_merge_sanitize" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s3_be">
+          <mxGeometry x="458" y="1460" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_be_sanitize" value="Ghi kết quả cho UI và lọc dữ liệu gửi LLM&lt;br/&gt;sanitize_tool_result_for_llm" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s3_be">
+          <mxGeometry x="335" y="1505" width="275" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_merge_return" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s3_be">
+          <mxGeometry x="96" y="1747" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_be_return" value="200 OK {reply, tool_results, fallback}&lt;br/&gt;UI hiển thị dữ liệu từ tool_results" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_be">
+          <mxGeometry x="170" y="1735" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_d_fallback" value="fallback ==&lt;br/&gt;MANUAL_FORM?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=10;fontStyle=1;" vertex="1" parent="s3_be">
+          <mxGeometry x="220" y="1812" width="220" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_be_confirm" value="Gọi AD-02: ReservationService.confirm() nguyên tử&lt;br/&gt;(201/200 hoặc 401/403/404/409/mất mạng)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s3_be">
+          <mxGeometry x="155" y="1915" width="320" height="58" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 4: LLM Provider -->
+        <mxCell id="s3_llm" value="LLM Provider (Gemini / Mock)" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=1.5;fontColor=#5B21B6;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1480" y="60" width="470" height="2220" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_llm_infer" value="Phân tích yêu cầu, trả lời hoặc đề xuất&lt;br/&gt;một hay nhiều ToolCall&lt;br/&gt;Timeout mặc định 15 giây" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_llm">
+          <mxGeometry x="85" y="525" width="300" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_llm_continue" value="Nhận kết quả đã lọc, trả lời hoặc đề xuất ToolCall&lt;br/&gt;Với mặc định, lần gọi provider thứ 4 vẫn được&lt;br/&gt;trả lời bằng văn bản sau 3 vòng công cụ" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_llm">
+          <mxGeometry x="65" y="1620" width="340" height="86" as="geometry" />
+        </mxCell>
+
+        <!-- Transitions -->
+        <mxCell id="t3_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="s3_drv" source="ad3_start" target="ad3_merge_input">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_mg_in" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="s3_drv" source="ad3_merge_input" target="ad3_input">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad3_input" target="ad3_post_chat">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad3_post_chat" target="ad3_be_guard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="s3_be" source="ad3_be_guard" target="ad3_d_guard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_g_401" value="[401]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_d_guard" target="ad3_fe_auth_err">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_401_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.3;" edge="1" parent="1" source="ad3_fe_auth_err" target="ad3_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="410" y="304" />
+              <mxPoint x="410" y="2229" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_g_400" value="[400 / 403 / 404 / 415]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="ad3_d_guard" target="ad3_fe_input_err">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="915" y="320" />
+              <mxPoint x="915" y="351" />
+              <mxPoint x="620" y="351" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_400_end" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="ad3_fe_input_err" target="ad3_merge_fallback">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="820" y="399" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_g_429" value="[429 / 500 / 503]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_d_guard" target="ad3_merge_fallback">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="945" y="355" />
+              <mxPoint x="945" y="742" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_g_ok" value="[Hợp lệ]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_d_guard" target="ad3_early">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_to_llm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="1" source="ad3_be_send_llm" target="ad3_llm_infer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_from_llm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="1" source="ad3_llm_infer" target="ad3_merge_llm_ok">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1715" y="734" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_mg_llm_ok" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="s3_be" source="ad3_merge_llm_ok" target="ad3_d_llm_ok">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_llm_err" value="[429 / 503 / 504]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_d_llm_ok" target="ad3_merge_fallback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_mg_fb" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;" edge="1" parent="s3_fe" source="ad3_merge_fallback" target="ad3_fe_fallback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_fb_man" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.5;" edge="1" parent="1" source="ad3_fe_fallback" target="ad3_manual_use">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_man_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.3;" edge="1" parent="s3_drv" source="ad3_manual_use" target="ad3_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="25" y="682" />
+              <mxPoint x="25" y="2169" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_llm_ok" value="[Thành công]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F0F9FF;" edge="1" parent="s3_be" source="ad3_d_llm_ok" target="ad3_d_tool">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_tool_no" value="[Không · trả lời]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ad3_d_tool" target="ad3_merge_return">
+          <mxGeometry relative="1" as="geometry" x="-0.39">
+            <Array as="points">
+              <mxPoint x="925" y="853" />
+              <mxPoint x="925" y="1823" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_tool_yes" value="[Có]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_d_tool" target="ad3_merge_budget">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_adp_exec" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;" edge="1" parent="s3_be" source="ad3_be_adapter" target="ad3_be_exec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_exec_d_draft" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;" edge="1" parent="s3_be" source="ad3_be_exec" target="ad3_d_draft_ok">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_draft_yes" value="[Có]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.8;fontSize=10;fontStyle=1;labelBackgroundColor=#F0F9FF;" edge="1" parent="s3_be" source="ad3_d_draft_ok" target="ad3_be_draft_reply">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_draft_ret" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ad3_be_draft_reply" target="ad3_merge_return">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1056" y="1740" />
+              <mxPoint x="962" y="1740" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_mg_ret" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;" edge="1" parent="s3_be" source="ad3_merge_return" target="ad3_be_return">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_draft_no" value="[Không]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F0F9FF;" edge="1" parent="s3_be" source="ad3_d_draft_ok" target="ad3_merge_sanitize">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_mg_san" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;" edge="1" parent="s3_be" source="ad3_merge_sanitize" target="ad3_be_sanitize">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_san_llm" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_be_sanitize" target="ad3_more">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_llm_loop" value="[Vòng tiếp theo]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad3_llm_continue" target="ad3_merge_llm_ok">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1920" y="1716" />
+              <mxPoint x="1920" y="734" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_ret_df" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;" edge="1" parent="s3_be" source="ad3_be_return" target="ad3_d_fallback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_ret_fe" value="[Không fallback]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad3_d_fallback" target="ad3_d_resp_type">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1180" y="1960" />
+              <mxPoint x="832" y="1960" />
+              <mxPoint x="832" y="1502" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_resp_clarify" value="[Cần làm rõ]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F0FDF4;" edge="1" parent="s3_fe" source="ad3_d_resp_type" target="ad3_fe_clarify">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_cla_drv" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.5;" edge="1" parent="1" source="ad3_fe_clarify" target="ad3_fill_ctx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_ctx_loop" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2563EB;strokeWidth=1.4;" edge="1" parent="s3_drv" source="ad3_fill_ctx" target="ad3_merge_input">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="335" y="1297" />
+              <mxPoint x="335" y="100" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_resp_cards" value="[Có thẻ / trả lời]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F0FDF4;" edge="1" parent="s3_fe" source="ad3_d_resp_type" target="ad3_fe_cards">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_cards_d" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad3_fe_cards" target="ad3_d_confirm">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="612" y="1820" />
+              <mxPoint x="210" y="1820" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_conf_no" value="[Chỉ xem trạm / bỏ nháp]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#64748B;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#EFF6FF;" edge="1" parent="s3_drv" source="ad3_d_confirm" target="ad3_end">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_conf_yes" value="[Bấm Xác nhận]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_d_confirm" target="ad3_fe_confirm_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_fe_be_conf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;" edge="1" parent="1" source="ad3_fe_confirm_api" target="ad3_be_confirm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_be_fe_ok" value="Phản hồi xác nhận" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_be_confirm" target="ad3_d_conf_res">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1165" y="2002" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_res_ok" value="[201 / 200]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ad3_d_conf_res" target="ad3_fe_confirmed">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="715" y="2054" />
+              <mxPoint x="512" y="2054" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_res_err" value="[Lỗi khác]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ad3_d_conf_res" target="ad3_fe_conf_err">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="791" y="2054" />
+              <mxPoint x="791" y="2060" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_ok_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;" edge="1" parent="1" source="ad3_fe_confirmed" target="ad3_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="512" y="2229" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_err_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.4;" edge="1" parent="1" source="ad3_fe_conf_err" target="ad3_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="727" y="2229" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ad3_early" value="read_turn_input&lt;br/&gt;cần làm rõ ngay?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_be">
+          <mxGeometry x="198" y="345" width="234" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_early_yes" value="[Có · hỏi lại ngay]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="ad3_early" target="ad3_merge_return">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="878" y="450" />
+              <mxPoint x="878" y="1858" />
+              <mxPoint x="962" y="1858" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_early_no" value="[Không]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_early" target="ad3_be_send_llm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_merge_budget" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s3_be">
+          <mxGeometry x="301" y="840" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="ad3_budget" value="Còn lượt gọi?&lt;br/&gt;Mặc định 3 vòng,&lt;br/&gt;6 tool calls mỗi lượt" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_be">
+          <mxGeometry x="184" y="881" width="262" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_mg_budget" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;" edge="1" parent="s3_be" source="ad3_merge_budget" target="ad3_budget">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_cap" value="[Vượt hạn mức · 200 MANUAL_FORM]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad3_budget" target="ad3_merge_fallback">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="907" y="982" />
+              <mxPoint x="907" y="742" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ad3_intent" value="Nếu tạo nháp,&lt;br/&gt;draft_intent.allows(args)&lt;br/&gt;cho phép?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_be">
+          <mxGeometry x="170" y="1009" width="290" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_budget_ok" value="[Còn]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_budget" target="ad3_intent">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_allowed" value="[Có / công cụ khác]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_intent" target="ad3_be_adapter">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_denied" value="[Không · INVALID_INPUT&lt;br/&gt;không ghi nháp]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad3_intent" target="ad3_merge_sanitize">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1454" y="1120" />
+              <mxPoint x="1454" y="1534" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ad3_more" value="Còn ToolCall trong&lt;br/&gt;cùng phản hồi?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s3_be">
+          <mxGeometry x="365" y="1613" width="215" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_next_tool" value="[Còn]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad3_more" target="ad3_merge_budget">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1470" y="1716" />
+              <mxPoint x="1470" y="914" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3_next_round" value="[Hết · gửi kết quả đã lọc]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_more" target="ad3_llm_continue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_fb_tool" value="[Có · 200 MANUAL_FORM]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="ad3_d_fallback" target="ad3_merge_fallback">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="865" y="1909" />
+              <mxPoint x="865" y="780" />
+              <mxPoint x="820" y="780" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ad3_unauthorized" value="401 → onUnauthorized&lt;br/&gt;Yêu cầu đăng nhập lại" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s3_fe">
+          <mxGeometry x="42" y="1911" width="159" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_unauth" value="[401]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad3_d_conf_res" target="ad3_unauthorized">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3_unauth_end" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad3_unauthorized" target="ad3_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="398" y="2002" />
+              <mxPoint x="398" y="2229" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

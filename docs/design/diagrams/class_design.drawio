@@ -9,17 +9,11 @@
         <mxCell id="pkg_stations" value="package backend.app.stations" style="shape=folder;fontStyle=1;tabWidth=210;tabHeight=26;tabPosition=left;html=1;boundedLbl=1;labelInHeader=1;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=8;fillColor=#F0FDF4;strokeColor=#059669;fontColor=#065F46;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="30" y="30" width="830" height="480" as="geometry" />
         </mxCell>
-        <mxCell id="d_station" value="&lt;&lt;dataclass&gt;&gt;&#xa;Station" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_stations">
+        <mxCell id="d_station" value="«dataclass»&lt;br/&gt;Station" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_stations">
           <mxGeometry x="30" y="55" width="270" height="190" as="geometry" />
         </mxCell>
-        <mxCell id="d_station_a" value="+ station_id, name, area_label: str&#xa;+ lat, lng: float&#xa;+ opening_status: str&#xa;+ available_batteries_by_family: dict&#xa;+ available_charging_ports_by_family: dict" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_station">
-          <mxGeometry y="38" width="270" height="90" as="geometry" />
-        </mxCell>
-        <mxCell id="d_station_sep" value="" style="line;strokeWidth=1;strokeColor=#059669;" vertex="1" parent="d_station">
-          <mxGeometry y="128" width="270" height="8" as="geometry" />
-        </mxCell>
-        <mxCell id="d_station_m" value="+ services(): list&#xa;+ supported_families(): list" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_station">
-          <mxGeometry y="136" width="270" height="54" as="geometry" />
+        <mxCell id="d_station_a" value="+ station_id, name, area_label: str&#xa;+ lat, lng: float&#xa;+ opening_status: str&#xa;+ available_batteries_by_family: dict&#xa;+ available_charging_ports_by_family: dict&#xa;+ /services: list&lt;str&gt; {@property}&#xa;+ /supported_families: list&lt;str&gt; {@property}" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_station">
+          <mxGeometry y="38" width="270" height="152" as="geometry" />
         </mxCell>
 
         <mxCell id="d_st_svc" value="StationService" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;collapsible=0;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_stations">
@@ -35,7 +29,7 @@
           <mxGeometry y="68" width="270" height="77" as="geometry" />
         </mxCell>
 
-        <mxCell id="d_st_repo" value="&lt;&lt;Protocol&gt;&gt;&#xa;StationRepository" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_stations">
+        <mxCell id="d_st_repo" value="«Protocol»&lt;br/&gt;StationRepository" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_stations">
           <mxGeometry x="430" y="55" width="280" height="110" as="geometry" />
         </mxCell>
         <mxCell id="d_st_repo_m" value="+ list_all(): list&lt;Station&gt;&#xa;+ get(station_id: str): Optional&lt;Station&gt;" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=6;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_st_repo">
@@ -51,7 +45,7 @@
         <mxCell id="d_sql_repo_sep" value="" style="line;strokeWidth=1;strokeColor=#059669;" vertex="1" parent="d_sql_repo">
           <mxGeometry y="72" width="220" height="8" as="geometry" />
         </mxCell>
-        <mxCell id="d_sql_repo_m" value="+ list_all(): list&lt;Station&gt;&#xa;+ get(station_id: str): Optional" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_sql_repo">
+        <mxCell id="d_sql_repo_m" value="+ list_all(): list&lt;Station&gt;&#xa;+ get(station_id: str): Optional&lt;Station&gt;" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_sql_repo">
           <mxGeometry y="80" width="220" height="50" as="geometry" />
         </mxCell>
 
@@ -64,7 +58,7 @@
         <mxCell id="d_mem_repo_sep" value="" style="line;strokeWidth=1;strokeColor=#059669;" vertex="1" parent="d_mem_repo">
           <mxGeometry y="60" width="225" height="8" as="geometry" />
         </mxCell>
-        <mxCell id="d_mem_repo_m" value="+ from_fixture(path): Repo&#xa;+ list_all(): list&lt;Station&gt;&#xa;+ get(station_id: str): Optional" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_mem_repo">
+        <mxCell id="d_mem_repo_m" value="+ from_fixture(path): Repo&#xa;+ list_all(): list&lt;Station&gt;&#xa;+ get(station_id: str): Optional&lt;Station&gt;" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_mem_repo">
           <mxGeometry y="68" width="225" height="62" as="geometry" />
         </mxCell>
 
@@ -85,17 +79,17 @@
           <mxGeometry y="96" width="330" height="179" as="geometry" />
         </mxCell>
 
-        <mxCell id="d_res_cfg" value="&lt;&lt;dataclass&gt;&gt;&#xa;ReservationSettings" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_res">
-          <mxGeometry x="470" y="55" width="335" height="175" as="geometry" />
+        <mxCell id="d_res_cfg" value="«dataclass»&lt;br/&gt;ReservationSettings" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_res">
+          <mxGeometry x="470" y="55" width="335" height="190" as="geometry" />
         </mxCell>
-        <mxCell id="d_res_cfg_a" value="+ draft_ttl_minutes: int = 5&#xa;+ hold_minutes: int = 15&#xa;+ idempotency_lock_timeout_ms: int = 5000&#xa;+ expiry_lock_timeout_ms: int = 5000&#xa;+ expiry_sweep_interval_seconds: int = 30&#xa;+ expiry_max_release_delay_seconds: int = 60" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=6;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_res_cfg">
-          <mxGeometry y="38" width="335" height="137" as="geometry" />
+        <mxCell id="d_res_cfg_a" value="+ draft_ttl_minutes: int = 5&#xa;+ hold_minutes: int = 15&#xa;+ idempotency_lock_timeout_ms: int = 5000&#xa;+ expiry_lock_timeout_ms: int = 5000&#xa;+ expiry_worker_enabled: bool = True&#xa;+ expiry_sweep_interval_seconds: int = 30&#xa;+ expiry_max_release_delay_seconds: int = 60" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=6;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_res_cfg">
+          <mxGeometry y="38" width="335" height="152" as="geometry" />
         </mxCell>
 
-        <mxCell id="d_expiry" value="&lt;&lt;module&gt;&gt;&#xa;ExpiryWorker (expiry_worker.py)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_res">
+        <mxCell id="d_expiry" value="«module»&lt;br/&gt;ExpiryWorker (expiry_worker.py)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_res">
           <mxGeometry x="470" y="290" width="335" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="d_expiry_m" value="+ run_expiry_loop(service, stop_event, interval)&#xa;«calls service.expire_due() every 30s»" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=6;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_expiry">
+        <mxCell id="d_expiry_m" value="+ run_expiry_loop(service, stop_event, interval)&#xa;{calls service.expire_due() every 30s}" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=6;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_expiry">
           <mxGeometry y="38" width="335" height="72" as="geometry" />
         </mxCell>
 
@@ -106,14 +100,14 @@
         <mxCell id="d_demo_sess" value="DemoSessionService" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;collapsible=0;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_auth">
           <mxGeometry x="30" y="60" width="320" height="165" as="geometry" />
         </mxCell>
-        <mxCell id="d_demo_sess_a" value="- _url, _secret: str&#xa;+ ttl_minutes: int = 480&#xa;+ demo_login_enabled: bool" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_demo_sess">
-          <mxGeometry y="28" width="320" height="56" as="geometry" />
+        <mxCell id="d_demo_sess_a" value="- _url, _secret: str&#xa;+ ttl_minutes: int = 480&#xa;+ demo_login_enabled: bool&#xa;- _logout_quota: Optional&lt;Callable&gt;" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_demo_sess">
+          <mxGeometry y="28" width="320" height="68" as="geometry" />
         </mxCell>
         <mxCell id="d_demo_sess_sep" value="" style="line;strokeWidth=1;strokeColor=#7C3AED;" vertex="1" parent="d_demo_sess">
-          <mxGeometry y="84" width="320" height="8" as="geometry" />
+          <mxGeometry y="96" width="320" height="8" as="geometry" />
         </mxCell>
-        <mxCell id="d_demo_sess_m" value="+ create_session(demo_user, prev_sid): tuple&#xa;+ get_session(raw_sid): dict&#xa;+ delete_session(raw_sid, csrf_token): None" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_demo_sess">
-          <mxGeometry y="92" width="320" height="73" as="geometry" />
+        <mxCell id="d_demo_sess_m" value="+ create_session(demo_user, previous_raw_sid): tuple&#xa;+ get_session(raw_sid): dict&#xa;+ delete_session(raw_sid, csrf_token, query_keys=()): None" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_demo_sess">
+          <mxGeometry y="104" width="320" height="61" as="geometry" />
         </mxCell>
 
         <mxCell id="d_rate_lim" value="AuthRateLimiter" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_auth">
@@ -138,15 +132,15 @@
         <mxCell id="d_driver_auth_sep" value="" style="line;strokeWidth=1;strokeColor=#7C3AED;" vertex="1" parent="d_driver_auth">
           <mxGeometry y="86" width="375" height="8" as="geometry" />
         </mxCell>
-        <mxCell id="d_driver_auth_m" value="+ public_config(): dict&#xa;+ start_google_login(): tuple&lt;url, cookie&gt;&#xa;+ complete_google_login(code, state, cookie): tuple&#xa;+ get_me(raw_sid): dict&#xa;+ logout(raw_sid, csrf_token): None&#xa;+ list_partner_links(raw_sid): list&#xa;+ start_partner_link(raw_sid, csrf, partner): dict&#xa;+ complete_partner_link(raw_sid, csrf, partner, body): dict&#xa;+ revoke_partner_link(raw_sid, csrf, link_id): None" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_driver_auth">
+        <mxCell id="d_driver_auth_m" value="+ public_config(): dict&#xa;+ start_google_login(): tuple&lt;str, str&gt;&#xa;+ complete_google_login(code, state, state_cookie, previous_raw_sid): tuple&#xa;+ get_me(raw_sid): dict&#xa;+ logout(raw_sid, csrf_token): None&#xa;+ list_partner_links(raw_sid): list&#xa;+ start_partner_link(raw_sid, csrf_token, partner_code): dict&#xa;+ complete_partner_link(raw_sid, csrf_token, partner_code, body): dict&#xa;+ revoke_partner_link(raw_sid, csrf_token, link_id): None" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_driver_auth">
           <mxGeometry y="94" width="375" height="181" as="geometry" />
         </mxCell>
 
-        <mxCell id="d_gprofile" value="&lt;&lt;dataclass&gt;&gt;&#xa;GoogleProfile" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_auth">
-          <mxGeometry x="420" y="395" width="375" height="125" as="geometry" />
+        <mxCell id="d_gprofile" value="«dataclass»&lt;br/&gt;GoogleProfile" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_auth">
+          <mxGeometry x="420" y="395" width="375" height="138" as="geometry" />
         </mxCell>
-        <mxCell id="d_gprofile_a" value="+ sub: str&#xa;+ email: str&#xa;+ display_name: str&#xa;+ avatar_url: Optional&lt;str&gt;" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=6;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_gprofile">
-          <mxGeometry y="38" width="375" height="87" as="geometry" />
+        <mxCell id="d_gprofile_a" value="+ sub: str&#xa;+ email: str&#xa;+ email_verified: bool&#xa;+ display_name: str&#xa;+ avatar_url: Optional&lt;str&gt;" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=6;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_gprofile">
+          <mxGeometry y="38" width="375" height="100" as="geometry" />
         </mxCell>
 
         <!-- Package 4: llm -->
@@ -162,11 +156,11 @@
         <mxCell id="d_orch_sep" value="" style="line;strokeWidth=1;strokeColor=#0284C7;" vertex="1" parent="d_orch">
           <mxGeometry y="88" width="330" height="8" as="geometry" />
         </mxCell>
-        <mxCell id="d_orch_m" value="+ handle(message: str, context: dict): OrchestratorResult&#xa;«enforces TurnLimits &amp; max_tool_rounds»" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_orch">
+        <mxCell id="d_orch_m" value="+ handle(message: str, context: dict): OrchestratorResult&#xa;{enforces TurnLimits &amp; max_tool_rounds}" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_orch">
           <mxGeometry y="96" width="330" height="69" as="geometry" />
         </mxCell>
 
-        <mxCell id="d_tool_svcs" value="&lt;&lt;dataclass&gt;&gt;&#xa;ToolServices" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_llm">
+        <mxCell id="d_tool_svcs" value="«dataclass»&lt;br/&gt;ToolServices" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_llm">
           <mxGeometry x="30" y="295" width="330" height="135" as="geometry" />
         </mxCell>
         <mxCell id="d_tool_svcs_a" value="+ stations: StationService&#xa;+ reservations: Optional&lt;ReservationService&gt;" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_tool_svcs">
@@ -179,7 +173,7 @@
           <mxGeometry y="90" width="330" height="45" as="geometry" />
         </mxCell>
 
-        <mxCell id="d_base_llm" value="&lt;&lt;abstract&gt;&gt;&#xa;BaseLLMProvider" style="swimlane;fontStyle=3;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_llm">
+        <mxCell id="d_base_llm" value="«abstract»&lt;br/&gt;BaseLLMProvider" style="swimlane;fontStyle=3;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_llm">
           <mxGeometry x="440" y="60" width="370" height="110" as="geometry" />
         </mxCell>
         <mxCell id="d_base_llm_m" value="+ send_message(messages, tools, system_prompt): LLMResponse" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=10;fontSize=10;fontStyle=2;fontColor=#0F172A;" vertex="1" parent="d_base_llm">
@@ -203,7 +197,7 @@
         <mxCell id="d_mem_rl" value="InMemoryRateLimiter" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;fontColor=#0F172A;fontSize=11;" vertex="1" parent="pkg_llm">
           <mxGeometry x="440" y="420" width="370" height="95" as="geometry" />
         </mxCell>
-        <mxCell id="d_mem_rl_m" value="+ is_allowed(key: str, limit: int): tuple&lt;bool, int&gt;&#xa;+ reset(): None&#xa;«used by chat_router.py (LLM_RATE_LIMIT_PER_MINUTE)»" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=6;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_mem_rl">
+        <mxCell id="d_mem_rl_m" value="+ is_allowed(key: str, limit: int): tuple&lt;bool, int&gt;&#xa;+ reset(): None&#xa;{used by chat_router.py &amp; GoogleGenAIProvider}" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=6;spacingTop=6;fontSize=10;fontColor=#0F172A;" vertex="1" parent="d_mem_rl">
           <mxGeometry y="28" width="370" height="67" as="geometry" />
         </mxCell>
 
@@ -226,13 +220,16 @@
           </mxGeometry>
         </mxCell>
 
-        <mxCell id="e_res_cfg" value="config" style="startArrow=diamondThin;startFill=1;endArrow=open;html=1;strokeColor=#D97706;fontSize=10;labelBackgroundColor=#FFFBEB;" edge="1" parent="pkg_res" source="d_res_svc" target="d_res_cfg">
+        <mxCell id="e_res_cfg" value="configured_by" style="endArrow=open;html=1;strokeColor=#D97706;fontSize=10;labelBackgroundColor=#FFFBEB;" edge="1" parent="pkg_res" source="d_res_svc" target="d_res_cfg">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_exp_res" value="expire_due()" style="endArrow=open;html=1;strokeColor=#D97706;fontSize=10;labelBackgroundColor=#FFFBEB;" edge="1" parent="pkg_res" source="d_expiry" target="d_res_svc">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
+        <mxCell id="e_demo_rl" value="logout_quota callback (main.py)" style="endArrow=open;dashed=1;html=1;strokeColor=#7C3AED;fontSize=10;labelBackgroundColor=#F5F3FF;" edge="1" parent="pkg_auth" source="d_demo_sess" target="d_rate_lim">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
         <mxCell id="e_auth_rl" value="rate_limits" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;html=1;strokeColor=#7C3AED;fontSize=10;labelBackgroundColor=#F5F3FF;" edge="1" parent="pkg_auth" source="d_driver_auth" target="d_rate_lim">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
@@ -244,6 +241,9 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_mk_ext" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;endFill=0;html=1;strokeColor=#0284C7;" edge="1" parent="pkg_llm" source="d_mock_llm" target="d_base_llm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_gg_rl" value="rate_limits" style="endArrow=open;dashed=1;html=1;strokeColor=#0284C7;fontSize=10;labelBackgroundColor=#F0F9FF;" edge="1" parent="pkg_llm" source="d_google_llm" target="d_mem_rl">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_orch_llm" value="calls" style="endArrow=open;html=1;strokeColor=#0284C7;fontSize=10;labelBackgroundColor=#F0F9FF;" edge="1" parent="pkg_llm" source="d_orch" target="d_base_llm">

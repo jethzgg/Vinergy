@@ -1,0 +1,560 @@
+<mxfile host="app.diagrams.net" agent="Vinergy-UML" version="24.7.17">
+  <diagram id="vinergy-ad02-reservation" name="AD-02 - Đặt giữ 1 pin, xác nhận, idempotency, hủy và hết hạn">
+    <mxGraphModel dx="1960" dy="2140" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2060" pageHeight="2240" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="ad2_title" value="Activity Diagram (AD-02) — Đặt giữ 1 pin, Idempotency Replay, Xác nhận nguyên tử, Hủy &amp; Hết hạn (UC-02 / UC-03)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="30" y="15" width="1320" height="32" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 1: Tài xế -->
+        <mxCell id="s2_drv" value="Tài xế" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.5;fontColor=#1E3A8A;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="60" width="360" height="2140" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_start" value="" style="ellipse;fillColor=#0F172A;strokeColor=#0F172A;html=1;" vertex="1" parent="s2_drv">
+          <mxGeometry x="166" y="48" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_req_draft" value="Chọn trạm đổi pin (hoặc trạm gần nhất)&lt;br/&gt;và nhấn &quot;Đặt 1 pin&quot;" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_drv">
+          <mxGeometry x="55" y="108" width="250" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_review_draft" value="Kiểm tra trạm, nhóm pin và số lượng = 1&lt;br/&gt;Mặc định nháp 5 phút, giữ pin 15 phút" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_drv">
+          <mxGeometry x="45" y="545" width="270" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d4_confirm" value="Người dùng&lt;br/&gt;có xác nhận?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_drv">
+          <mxGeometry x="105" y="645" width="150" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_abandon" value="Đóng hộp thoại / bỏ nháp&lt;br/&gt;(0 tồn kho thay đổi — BR-06)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_drv">
+          <mxGeometry x="65" y="775" width="230" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_manage_order" value="Theo dõi đơn ACTIVE&lt;br/&gt;(có thể bấm Hủy đơn trước hạn)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_drv">
+          <mxGeometry x="55" y="1670" width="250" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_end" value="" style="ellipse;shape=doubleEllipse;fillColor=#0F172A;strokeColor=#0F172A;html=1;" vertex="1" parent="s2_drv">
+          <mxGeometry x="166" y="2060" width="28" height="28" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 2: Frontend -->
+        <mxCell id="s2_fe" value="Frontend (React UI)" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#059669;strokeWidth=1.5;fontColor=#065F46;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="390" y="60" width="470" height="2140" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_fe_draft" value="Gửi POST /api/v1/reservation-drafts&lt;br/&gt;(cookie vinergy_sid + X-CSRF-Token)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_fe">
+          <mxGeometry x="90" y="108" width="290" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_fe_login" value="Hiển thị nhắc đăng nhập /&lt;br/&gt;làm mới phiên (401 / 403)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_fe">
+          <mxGeometry x="110" y="210" width="250" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_fe_reject_draft" value="404 STATION_NOT_FOUND (station_id)&lt;br/&gt;409 NO_ELIGIBLE_STATION (nearest)&lt;br/&gt;409 STATION_NOT_ELIGIBLE (station_id)&lt;br/&gt;CHARGING_ONLY / UNSUPPORTED_FAMILY /&lt;br/&gt;STATION_CLOSED / STATION_MAINTENANCE /&lt;br/&gt;OUT_OF_STOCK" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s2_fe">
+          <mxGeometry x="33" y="394" width="365" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_merge_reject" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s2_fe">
+          <mxGeometry x="418" y="431" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_fe_show_draft" value="Mở ReservationFormModal&lt;br/&gt;(nhãn: Bản nháp chưa giữ tồn kho)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_fe">
+          <mxGeometry x="100" y="547" width="270" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_fe_confirm" value="POST /api/v1/reservations · Idempotency-Key K&lt;br/&gt;draft_id, station_id, family_code, quantity=1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_fe">
+          <mxGeometry x="60" y="658" width="350" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_fe_reconcile" value="Chờ theo Retry-After (409 REQUEST_IN_PROGRESS)&lt;br/&gt;hoặc mất mạng (UNKNOWN_OUTCOME)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_fe">
+          <mxGeometry x="35" y="775" width="360" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_merge_reconcile" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s2_fe">
+          <mxGeometry x="422" y="789" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d_reconcile" value="Chọn đối soát&lt;br/&gt;bằng khóa K cũ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_fe">
+          <mxGeometry x="135" y="868" width="160" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_fe_pending" value="Giữ yêu cầu đang chờ đối soát&lt;br/&gt;(chưa khẳng định thành công / thất bại)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s2_fe">
+          <mxGeometry x="70" y="982" width="290" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_fe_conflict" value="ROLLBACK · 401/403 (đăng nhập / làm mới phiên)&lt;br/&gt;400/415 · 404 / 409 (STATION_NOT_ELIGIBLE có 5 lý do&lt;br/&gt;như tạo nháp; đang đối soát giữ khóa K khi 401/403)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s2_fe">
+          <mxGeometry x="30" y="1265" width="365" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_merge_conflict" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s2_fe">
+          <mxGeometry x="422" y="1286" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_merge_net" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s2_fe">
+          <mxGeometry x="378" y="1436" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d_net" value="Nhận được&lt;br/&gt;phản hồi mạng?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_fe">
+          <mxGeometry x="140" y="1410" width="190" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_fe_result" value="Hiển thị kết quả đơn (201 ACTIVE hoặc&lt;br/&gt;200 Replay: ACTIVE / CANCELLED / EXPIRED)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_fe">
+          <mxGeometry x="60" y="1530" width="350" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d_is_active" value="Đơn ở trạng thái&lt;br/&gt;ACTIVE?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_fe">
+          <mxGeometry x="145" y="1630" width="180" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_fe_final_state" value="Hiện trạng thái CANCELLED hoặc EXPIRED&lt;br/&gt;Chỉ hoàn 1 pin nếu vừa chuyển từ ACTIVE" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_fe">
+          <mxGeometry x="45" y="1930" width="340" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_merge_final" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s2_fe">
+          <mxGeometry x="418" y="1942" width="32" height="32" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 3: Backend -->
+        <mxCell id="s2_be" value="Backend (ReservationService &amp; ExpiryWorker)" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=1.5;fontColor=#92400E;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="860" y="60" width="600" height="2140" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d1_auth" value="Đã đăng nhập&lt;br/&gt;&amp; CSRF hợp lệ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="212" y="95" width="176" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d2_open" value="Cách chọn trạm?&lt;br/&gt;REPEATABLE READ" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="192" y="235" width="216" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d3_compat" value="Trạm tồn tại và&lt;br/&gt;đủ điều kiện?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="207" y="395" width="186" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_merge_idem" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s2_be">
+          <mxGeometry x="34" y="670" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d_conf_auth" value="Phiên, CSRF &amp;&lt;br/&gt;input hợp lệ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=10;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="96" y="646" width="164" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_be_idem" value="Xử lý confirm(): tính request_hash &amp;&lt;br/&gt;yêu cầu Advisory Lock (user, K) (BR-08)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_be">
+          <mxGeometry x="292" y="658" width="292" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d5_lock" value="Lấy được lock&lt;br/&gt;trước timeout?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="210" y="748" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d6_key_exists" value="Khóa K đã tồn tại&lt;br/&gt;trong DB?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="210" y="865" width="190" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d7_payload" value="Payload trùng khớp&lt;br/&gt;(request_hash)?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="25" y="985" width="205" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_be_clock" value="Đọc Clock.now() sau lần chờ khóa cuối&lt;br/&gt;(station &amp; stock — quy tắc D-06)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="275" y="1128" width="305" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d8_draft" value="Còn hạn bản nháp?&lt;br/&gt;(now &amp;lt; draft_expires_at)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="305" y="1212" width="245" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_be_recheck" value="booking_eligibility&lt;br/&gt;sau khóa hợp lệ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="300" y="1323" width="255" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d12_cancel_exp" value="Đơn bị hủy trước hạn&lt;br/&gt;hay quá hạn (BR-09)?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="180" y="1655" width="240" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_be_cancel" value="Xử lý POST /cancel&lt;br/&gt;(chủ sở hữu, CSRF &amp; now &amp;lt; expires_at)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_be">
+          <mxGeometry x="35" y="1795" width="250" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_be_expire" value="Đối soát hết hạn khi đọc/hủy/replay&lt;br/&gt;hoặc Expiry Worker nội bộ (30s)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_be">
+          <mxGeometry x="315" y="1795" width="250" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Swimlane 4: Database -->
+        <mxCell id="s2_db" value="Database (PostgreSQL 18)" style="swimlane;horizontal=1;startSize=34;collapsible=0;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=1.5;fontColor=#5B21B6;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1460" y="60" width="570" height="2140" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_db_ins_draft" value="REPEATABLE READ:&lt;br/&gt;Khóa FK → đọc Clock.now() → INSERT reservation_draft&lt;br/&gt;(quantity=1, +5p, KHÔNG trừ tồn kho)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_db">
+          <mxGeometry x="105" y="540" width="360" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_db_adv_lock" value="BEGIN + SET lock_timeout →&lt;br/&gt;pg_advisory_xact_lock(user, K)&lt;br/&gt;&amp; tra idempotency_record" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_db">
+          <mxGeometry x="100" y="653" width="370" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_db_replay" value="Replay (trước kiểm tra nháp): khóa đơn cũ,&lt;br/&gt;đối soát hết hạn nếu đến hạn (BR-09) &amp; trả 200 OK&lt;br/&gt;(trạng thái hiện tại: ACTIVE / CANCELLED / EXPIRED)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0F172A;fontSize=10;fontStyle=1;" vertex="1" parent="s2_db">
+          <mxGeometry x="95" y="860" width="380" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_db_lock_draft" value="SELECT reservation_draft FOR UPDATE&lt;br/&gt;(chỉ lấy nháp thuộc chủ sở hữu)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s2_db">
+          <mxGeometry x="105" y="960" width="360" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d_draft_valid" value="Nháp tồn tại, chưa dùng&lt;br/&gt;&amp; khớp nội dung?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=10;fontStyle=1;" vertex="1" parent="s2_db">
+          <mxGeometry x="165" y="1028" width="240" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_db_lock_st" value="SELECT station FOR SHARE &amp;&lt;br/&gt;SELECT station_battery_stock FOR UPDATE" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s2_db">
+          <mxGeometry x="105" y="1130" width="360" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_db_dec" value="UPDATE station_battery_stock&lt;br/&gt;SET available_batteries = available_batteries - 1&lt;br/&gt;WHERE available_batteries ≥ 1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_db">
+          <mxGeometry x="95" y="1330" width="380" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_d9_race" value="Số dòng&lt;br/&gt;UPDATE?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_db">
+          <mxGeometry x="165" y="1430" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_db_commit" value="INSERT reservation (ACTIVE, +15p từ now) &amp;&lt;br/&gt;INSERT idempotency_record → COMMIT (201 Created)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_db">
+          <mxGeometry x="100" y="1555" width="370" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_db_cancel" value="UPDATE reservation SET status='CANCELLED'&lt;br/&gt;WHERE status='ACTIVE' AND now &amp;lt; expires_at&lt;br/&gt;→ 1 dòng ⇒ stock + 1 → COMMIT" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s2_db">
+          <mxGeometry x="18" y="1775" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_db_expire" value="UPDATE reservation SET status='EXPIRED'&lt;br/&gt;WHERE status='ACTIVE' AND now ≥ expires_at&lt;br/&gt;→ 1 dòng ⇒ stock + 1 → COMMIT" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=10;" vertex="1" parent="s2_db">
+          <mxGeometry x="292" y="1775" width="260" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Transitions: Draft Phase -->
+        <mxCell id="t2_s" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="s2_drv" source="ad2_start" target="ad2_req_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_drv_fe" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad2_req_draft" target="ad2_fe_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_fe_d1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad2_fe_draft" target="ad2_d1_auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_d1_no" value="[Không — 401/403]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d1_auth" target="ad2_fe_login">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="950" y="296" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_login_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.3;" edge="1" parent="1" source="ad2_fe_login" target="ad2_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="405" y="296" />
+              <mxPoint x="405" y="2134" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_d1_yes" value="[Hợp lệ]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFBEB;" edge="1" parent="s2_be" source="ad2_d1_auth" target="ad2_d2_open">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_d2_no" value="[nearest]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d2_open" target="ad2_nearest">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_d2_yes" value="[station_id]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFBEB;" edge="1" parent="s2_be" source="ad2_d2_open" target="ad2_d3_compat">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_d3_no" value="[Không có trạm · 404]&lt;br/&gt;[Không đủ điều kiện · 409]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d3_compat" target="ad2_merge_reject">
+          <mxGeometry relative="1" as="geometry" x="-0.27" />
+        </mxCell>
+        <mxCell id="t2_mg_rej" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;" edge="1" parent="s2_fe" source="ad2_merge_reject" target="ad2_fe_reject_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_rej_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.3;" edge="1" parent="1" source="ad2_fe_reject_draft" target="ad2_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="405" y="507" />
+              <mxPoint x="405" y="2134" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_d3_yes" value="[Có]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d3_compat" target="ad2_merge_choice">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_ins_fe" value="201 Draft" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_db_ins_draft" target="ad2_fe_show_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_fe_rev" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad2_fe_show_draft" target="ad2_review_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_rev_d4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="s2_drv" source="ad2_review_draft" target="ad2_d4_confirm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_d4_no" value="[Hủy / Bỏ qua]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#64748B;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#EFF6FF;" edge="1" parent="s2_drv" source="ad2_d4_confirm" target="ad2_abandon">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_ab_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#64748B;strokeWidth=1.3;" edge="1" parent="s2_drv" source="ad2_abandon" target="ad2_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="25" y="801" />
+              <mxPoint x="25" y="2074" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_d4_yes" value="[Xác nhận]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d4_confirm" target="ad2_fe_confirm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Transitions: Confirm + Idempotency Replay -->
+        <mxCell id="t2_fe_idem" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad2_fe_confirm" target="ad2_merge_idem">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_mg_rec" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.6;" edge="1" parent="s2_fe" source="ad2_merge_reconcile" target="ad2_fe_reconcile">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_rec_d" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.6;" edge="1" parent="s2_fe" source="ad2_fe_reconcile" target="ad2_d_reconcile">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_rec_no" value="[Để sau]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#64748B;strokeWidth=1.4;fontSize=10;labelBackgroundColor=#F0FDF4;" edge="1" parent="s2_fe" source="ad2_d_reconcile" target="ad2_fe_pending">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_pend_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#64748B;strokeWidth=1.3;" edge="1" parent="1" source="ad2_fe_pending" target="ad2_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="405" y="1068" />
+              <mxPoint x="405" y="2134" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_rec_idem" value="[Có — Gửi lại khóa K cũ &amp; payload]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.6;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d_reconcile" target="ad2_merge_idem">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="910" y="966" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_mg_idem" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="s2_be" source="ad2_merge_idem" target="ad2_d_conf_auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_cauth_ok" value="[Hợp lệ]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFBEB;" edge="1" parent="s2_be" source="ad2_d_conf_auth" target="ad2_be_idem">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_cauth_no" value="[401 / 403 / 400 / 415]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad2_d_conf_auth" target="ad2_merge_conflict">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1038" y="798" />
+              <mxPoint x="868" y="798" />
+              <mxPoint x="868" y="1362" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_idem_db" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="1" source="ad2_be_idem" target="ad2_db_adv_lock">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_adv_d5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="1" source="ad2_db_adv_lock" target="ad2_d5_lock">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1745" y="848" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_d5_no" value="[Timeout — 409 REQUEST_IN_PROGRESS]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.6;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d5_lock" target="ad2_merge_reconcile">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="875" y="848" />
+              <mxPoint x="875" y="865" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_d5_yes" value="[Đã khóa]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFBEB;" edge="1" parent="s2_be" source="ad2_d5_lock" target="ad2_d6_key_exists">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_d6_yes" value="[Có — Replay]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.6;fontSize=10;fontStyle=1;labelBackgroundColor=#FFFBEB;" edge="1" parent="s2_be" source="ad2_d6_key_exists" target="ad2_d7_payload">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_d7_no" value="[Khác payload — 409 IDEMPOTENCY_KEY_REUSED]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d7_payload" target="ad2_merge_conflict">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="987" y="1362" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_d7_yes" value="[Trùng khớp]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.6;fontSize=10;fontStyle=1;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d7_payload" target="ad2_db_replay">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1115" y="1087" />
+              <mxPoint x="1115" y="1028" />
+              <mxPoint x="1485" y="1028" />
+              <mxPoint x="1485" y="956" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_rep_net" value="200 Replay" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.6;fontSize=10;fontStyle=1;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_db_replay" target="ad2_merge_net">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2005" y="956" />
+              <mxPoint x="2005" y="1710" />
+              <mxPoint x="835" y="1710" />
+              <mxPoint x="835" y="1512" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Transitions: New Key Confirm Path (Strict D-06 boundary) -->
+        <mxCell id="t2_d6_no" value="[Không — Khóa K mới]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d6_key_exists" target="ad2_db_lock_draft">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1350" y="967" />
+              <mxPoint x="1350" y="1044" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_ld_val" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="s2_db" source="ad2_db_lock_draft" target="ad2_d_draft_valid">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_dval_no" value="[404 DRAFT_NOT_FOUND / 409 DRAFT_ALREADY_USED&lt;br/&gt;hoặc DRAFT_STALE (CONTENT_MISMATCH)]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d_draft_valid" target="ad2_merge_conflict">
+          <mxGeometry relative="1" as="geometry" x="-0.46">
+            <Array as="points">
+              <mxPoint x="1110" y="1126" />
+              <mxPoint x="1110" y="1362" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_dval_yes" value="[Hợp lệ]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F5F3FF;" edge="1" parent="s2_db" source="ad2_d_draft_valid" target="ad2_db_lock_st">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_locks_clk" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="1" source="ad2_db_lock_st" target="ad2_be_clock">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_clk_d8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.5;" edge="1" parent="s2_be" source="ad2_be_clock" target="ad2_d8_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_d8_no" value="[409 DRAFT_STALE · DRAFT_EXPIRED]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d8_draft" target="ad2_merge_conflict">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1125" y="1314" />
+              <mxPoint x="1125" y="1362" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_d8_yes" value="[Còn hạn]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFBEB;" edge="1" parent="s2_be" source="ad2_d8_draft" target="ad2_be_recheck">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_rech_dec" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="1" source="ad2_be_recheck" target="ad2_db_dec" value="[Có]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_dec_d9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="s2_db" source="ad2_db_dec" target="ad2_d9_race">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_d9_no" value="[0 dòng · 409 STATION_NOT_ELIGIBLE&lt;br/&gt;OUT_OF_STOCK]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d9_race" target="ad2_merge_conflict">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1480" y="1535" />
+              <mxPoint x="1480" y="1480" />
+              <mxPoint x="1095" y="1480" />
+              <mxPoint x="1095" y="1362" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_mg_conf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;" edge="1" parent="s2_fe" source="ad2_merge_conflict" target="ad2_fe_conflict">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_conf_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.3;" edge="1" parent="1" source="ad2_fe_conflict" target="ad2_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="405" y="1362" />
+              <mxPoint x="405" y="2134" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_d9_yes" value="[1 dòng — Trừ kho -1]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F5F3FF;" edge="1" parent="s2_db" source="ad2_d9_race" target="ad2_db_commit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_com_net" value="201 Created" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_db_commit" target="ad2_merge_net">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="950" y="1644" />
+              <mxPoint x="950" y="1512" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_mg_net" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="s2_fe" source="ad2_merge_net" target="ad2_d_net">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Transitions: Network Outcome + Lifecycle -->
+        <mxCell id="t2_net_lost" value="[Mất phản hồi · UNKNOWN_OUTCOME]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.6;fontSize=10;fontStyle=1;labelBackgroundColor=#F0FDF4;" edge="1" parent="s2_fe" source="ad2_d_net" target="ad2_merge_reconcile">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="18" y="1452" />
+              <mxPoint x="18" y="758" />
+              <mxPoint x="438" y="758" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_net_ok" value="[Nhận được]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#F0FDF4;" edge="1" parent="s2_fe" source="ad2_d_net" target="ad2_fe_result">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_res_act" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;" edge="1" parent="s2_fe" source="ad2_fe_result" target="ad2_d_is_active">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_act_no" value="[CANCELLED / EXPIRED]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#64748B;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d_is_active" target="ad2_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="625" y="1835" />
+              <mxPoint x="405" y="1835" />
+              <mxPoint x="405" y="2134" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_act_yes" value="[ACTIVE]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_d_is_active" target="ad2_manage_order">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_mng_d12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad2_manage_order" target="ad2_d12_cancel_exp">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="210" y="1812" />
+              <mxPoint x="930" y="1812" />
+              <mxPoint x="930" y="1761" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_d12_can" value="[Hủy trước hạn]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFBEB;" edge="1" parent="s2_be" source="ad2_d12_cancel_exp" target="ad2_be_cancel">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_d12_exp" value="[Quá hạn]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFBEB;" edge="1" parent="s2_be" source="ad2_d12_cancel_exp" target="ad2_be_expire">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_can_db" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="1" source="ad2_be_cancel" target="ad2_db_cancel">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1020" y="1950" />
+              <mxPoint x="1608" y="1950" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_exp_db" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="1" source="ad2_be_expire" target="ad2_db_expire">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1300" y="1966" />
+              <mxPoint x="1882" y="1966" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_dbcan_fe" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="1" source="ad2_db_cancel" target="ad2_merge_final">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1608" y="2018" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_dbexp_fe" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="1" source="ad2_db_expire" target="ad2_merge_final">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1882" y="2038" />
+              <mxPoint x="824" y="2038" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2_mg_fin" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="s2_fe" source="ad2_merge_final" target="ad2_fe_final_state">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_fin_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" parent="1" source="ad2_fe_final_state" target="ad2_end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="605" y="2134" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ad2_nearest" value="Có trạm gần&lt;br/&gt;đủ điều kiện?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="s2_be">
+          <mxGeometry x="424" y="235" width="166" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_near_no" value="[Không · 409 NO_ELIGIBLE_STATION]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad2_nearest" target="ad2_merge_reject">
+          <mxGeometry relative="1" as="geometry" x="0.27">
+            <Array as="points">
+              <mxPoint x="1367" y="400" />
+              <mxPoint x="875" y="400" />
+              <mxPoint x="875" y="507" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ad2_pick" value="Chọn trạm SWAPPING gần nhất đủ điều kiện&lt;br/&gt;trong phạm vi, theo distance_km rồi station_id" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="s2_db">
+          <mxGeometry x="108" y="247" width="354" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_near_yes" value="[Có]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_nearest" target="ad2_pick">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ad2_merge_choice" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.8;" vertex="1" parent="s2_db">
+          <mxGeometry x="269" y="422" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_pick" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_pick" target="ad2_merge_choice">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_ready_draft" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ad2_merge_choice" target="ad2_db_ins_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2_ineligible" value="[Không · 409 STATION_NOT_ELIGIBLE]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ad2_be_recheck" target="ad2_merge_conflict">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="900" y="1424" />
+              <mxPoint x="900" y="1362" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

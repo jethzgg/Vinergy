@@ -1,0 +1,111 @@
+<mxfile host="app.diagrams.net" agent="Vinergy-UML" version="24.7.17">
+  <diagram id="vinergy-dfd-level0" name="DFD Level 0 - Context Diagram">
+    <mxGraphModel dx="1680" dy="980" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1820" pageHeight="1040" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="l0_title" value="DFD Level 0 (Context Diagram) — Hệ thống Vinergy (Gane &amp; Sarson)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=19;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="760" height="36" as="geometry" />
+        </mxCell>
+
+        <!-- Primary External Entity (Left) -->
+        <mxCell id="ext_driver" value="Tài xế / Người dùng" style="html=1;dashed=0;whiteSpace=wrap;fillColor=#EEF2FF;strokeColor=#3730A3;strokeWidth=2;shadow=1;fontSize=15;fontStyle=1;fontColor=#1E1B4B;" vertex="1" parent="1">
+          <mxGeometry x="40" y="100" width="210" height="860" as="geometry" />
+        </mxCell>
+
+        <!-- Process 0 (Center) -->
+        <mxCell id="proc_0" value="0&lt;hr/&gt;&lt;b&gt;Hệ thống Vinergy&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:12px;&quot;&gt;Tìm trạm sạc/đổi pin,&lt;br/&gt;Đặt giữ 1 pin mô phỏng,&lt;br/&gt;Chatbot AI &amp;amp; Phiên tài xế&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#1D4ED8;strokeWidth=2.5;fontSize=15;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="690" y="100" width="320" height="860" as="geometry" />
+        </mxCell>
+
+        <!-- External Entities (Right) -->
+        <mxCell id="ext_google" value="Google OAuth 2.0" style="html=1;dashed=0;whiteSpace=wrap;fillColor=#EDE9FE;strokeColor=#7C3AED;strokeWidth=2;shadow=1;fontSize=14;fontStyle=1;fontColor=#4C1D95;" vertex="1" parent="1">
+          <mxGeometry x="1480" y="110" width="280" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_geo" value="Browser Geolocation" style="html=1;dashed=0;whiteSpace=wrap;fillColor=#F1F5F9;strokeColor=#475569;strokeWidth=2;shadow=1;fontSize=14;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1480" y="340" width="280" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_maps" value="Dịch vụ bản đồ&lt;br/&gt;(OpenFreeMap / Google Maps)" style="html=1;dashed=0;whiteSpace=wrap;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=2;shadow=1;fontSize=14;fontStyle=1;fontColor=#065F46;" vertex="1" parent="1">
+          <mxGeometry x="1480" y="570" width="280" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_llm" value="Gemini" style="html=1;dashed=0;whiteSpace=wrap;fillColor=#E0F2FE;strokeColor=#0284C7;strokeWidth=2;shadow=1;fontSize=14;fontStyle=1;fontColor=#075985;" vertex="1" parent="1">
+          <mxGeometry x="1480" y="800" width="280" height="110" as="geometry" />
+        </mxCell>
+
+        <!-- Data Flows: Driver <-> Process 0 (12 flows) -->
+        <mxCell id="df0_d1_in" value="Yêu cầu đăng nhập / đăng xuất" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.05;exitDx=0;exitDy=0;entryX=0;entryY=0.05;entryDx=0;entryDy=0;" edge="1" parent="1" source="ext_driver" target="proc_0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="df0_d1_out" value="Cookie phiên &amp; CSRF token" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#7C3AED;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.12;exitDx=0;exitDy=0;entryX=1;entryY=0.12;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_0" target="ext_driver">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="df0_d2_in" value="Tiêu chí tìm trạm &amp; tọa độ" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.22;exitDx=0;exitDy=0;entryX=0;entryY=0.22;entryDx=0;entryDy=0;" edge="1" parent="1" source="ext_driver" target="proc_0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="df0_d2_out" value="Danh sách, chi tiết trạm &amp; chỉ đường" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#059669;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.29;exitDx=0;exitDy=0;entryX=1;entryY=0.29;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_0" target="ext_driver">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="df0_d3_in" value="Yêu cầu nháp &amp; xác nhận đặt pin" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.39;exitDx=0;exitDy=0;entryX=0;entryY=0.39;entryDx=0;entryDy=0;" edge="1" parent="1" source="ext_driver" target="proc_0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="df0_d3_out" value="Bản nháp &amp; đơn đặt pin đã xác nhận" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#D97706;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.46;exitDx=0;exitDy=0;entryX=1;entryY=0.46;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_0" target="ext_driver">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="df0_d4_in" value="Yêu cầu xem / hủy đơn" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.56;exitDx=0;exitDy=0;entryX=0;entryY=0.56;entryDx=0;entryDy=0;" edge="1" parent="1" source="ext_driver" target="proc_0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="df0_d4_out" value="Trạng thái đơn (ACTIVE/CANCELLED/EXPIRED)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#D97706;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.63;exitDx=0;exitDy=0;entryX=1;entryY=0.63;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_0" target="ext_driver">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="df0_d5_in" value="Tin nhắn hội thoại &amp; ngữ cảnh" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.73;exitDx=0;exitDy=0;entryX=0;entryY=0.73;entryDx=0;entryDy=0;" edge="1" parent="1" source="ext_driver" target="proc_0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="df0_d5_out" value="Phản hồi AI, thẻ trạm / nháp &amp; fallback" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.80;exitDx=0;exitDy=0;entryX=1;entryY=0.80;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_0" target="ext_driver">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="df0_d6_in" value="Thông tin liên kết / hủy đối tác" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#334155;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.89;exitDx=0;exitDy=0;entryX=0;entryY=0.89;entryDx=0;entryDy=0;" edge="1" parent="1" source="ext_driver" target="proc_0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="df0_d6_out" value="Kết quả liên kết đối tác mô phỏng" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#7C3AED;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.95;exitDx=0;exitDy=0;entryX=1;entryY=0.95;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_0" target="ext_driver">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Data Flows: Process 0 <-> Right External Entities (8 flows) -->
+        <mxCell id="df0_gg_out" value="Yêu cầu OAuth PKCE &amp; mã ủy quyền" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#7C3AED;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.05;exitDx=0;exitDy=0;entryX=0;entryY=0.28;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_0" target="ext_google">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="df0_gg_in" value="Mã xác thực &amp; id_token (OIDC)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#7C3AED;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.11;entryDx=0;entryDy=0;" edge="1" parent="1" source="ext_google" target="proc_0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="df0_geo_out" value="Yêu cầu quyền định vị" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#475569;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.31;exitDx=0;exitDy=0;entryX=0;entryY=0.28;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_0" target="ext_geo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="df0_geo_in" value="Tọa độ GPS trình duyệt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#475569;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.37;entryDx=0;entryDy=0;" edge="1" parent="1" source="ext_geo" target="proc_0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="df0_map_out" value="Yêu cầu tile bản đồ &amp; URL chỉ đường" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#059669;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.58;exitDx=0;exitDy=0;entryX=0;entryY=0.28;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_0" target="ext_maps">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="df0_map_in" value="Bản đồ nền (basemap tiles)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#059669;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.64;entryDx=0;entryDy=0;" edge="1" parent="1" source="ext_maps" target="proc_0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="df0_llm_out" value="Prompt, tin nhắn, schema và kết quả đã lọc" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.84;exitDx=0;exitDy=0;entryX=0;entryY=0.28;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_0" target="ext_llm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="df0_llm_in" value="Đề xuất gọi công cụ &amp; lời dẫn AI" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=1.8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.90;entryDx=0;entryDy=0;" edge="1" parent="1" source="ext_llm" target="proc_0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
