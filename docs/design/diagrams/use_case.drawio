@@ -1,0 +1,246 @@
+<mxfile host="app.diagrams.net" agent="Vinergy-UML" version="24.7.17">
+  <diagram id="vinergy-use-case" name="Use Case Diagram">
+    <mxGraphModel dx="1420" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1650" pageHeight="1120" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Primary Actor -->
+        <mxCell id="actor_driver" value="Tài xế / Người dùng" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#E0F2FE;strokeColor=#0369A1;fontColor=#0F172A;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="470" width="50" height="95" as="geometry" />
+        </mxCell>
+
+        <!-- System Boundary -->
+        <mxCell id="sys_boundary" value="Hệ thống Vinergy (Web App &amp; Backend)" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fontSize=15;fontStyle=1;fillColor=#F8FAFC;strokeColor=#334155;strokeWidth=2;fontColor=#0F172A;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="210" y="30" width="1140" height="1060" as="geometry" />
+        </mxCell>
+
+        <!-- UC-01 Band -->
+        <mxCell id="uc01" value="UC-01: Tìm trạm&#xa;sạc / đổi pin" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=12;fontStyle=1;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="60" y="80" width="210" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="uc01_gps" value="Lấy vị trí GPS&#xa;trình duyệt" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="360" y="40" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="uc01_detail" value="Xem chi tiết trạm&#xa;&amp; tồn kho mô phỏng" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="360" y="120" width="200" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="uc01_dir" value="Mở chỉ đường&#xa;Google Maps" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="660" y="120" width="210" height="58" as="geometry" />
+        </mxCell>
+
+        <!-- UC-02 Band -->
+        <mxCell id="uc02" value="UC-02: Đặt giữ 1 pin" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=12;fontStyle=1;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="60" y="290" width="210" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="uc02_draft" value="Tạo bản nháp đặt pin&#xa;(không giữ tồn kho)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="360" y="240" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc02_confirm" value="Xác nhận đặt pin nguyên tử&#xa;(trừ tồn kho -1)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="360" y="340" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc02_replay" value="Đối soát bằng&#xa;Idempotency-Key" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="660" y="340" width="220" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- UC-03 Band -->
+        <mxCell id="uc03" value="UC-03: Xem &amp; quản lý&#xa;đơn đặt pin" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#0F172A;fontSize=12;fontStyle=1;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="60" y="490" width="210" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="uc03_cancel" value="Hủy đơn ACTIVE&#xa;(hoàn pin 1 lần)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="360" y="455" width="210" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="uc03_expire" value="Đối soát &amp; xử lý hết hạn&#xa;(BR-09, hoàn pin 1 lần)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="660" y="515" width="230" height="64" as="geometry" />
+        </mxCell>
+
+        <!-- UC-04 Band -->
+        <mxCell id="uc04" value="UC-04: Tìm trạm &amp; tạo nháp&#xa;qua Chatbot AI" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0F172A;fontSize=12;fontStyle=1;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="60" y="685" width="210" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="uc04_clarify" value="Hỏi làm rõ ngữ cảnh thiếu&#xa;(vị trí / nhóm pin)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="360" y="645" width="220" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="uc04_fallback" value="Chuyển sang biểu mẫu&#xa;thủ công (khi LLM lỗi)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="360" y="735" width="220" height="58" as="geometry" />
+        </mxCell>
+
+        <!-- UC-05 Band -->
+        <mxCell id="uc05" value="UC-05: Đăng nhập &amp;&#xa;Đăng xuất" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=12;fontStyle=1;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="60" y="885" width="210" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="uc05_google" value="Đăng nhập Google&#xa;OAuth 2.0 (PKCE/OIDC)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="360" y="835" width="220" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="uc05_demo" value="Đăng nhập tài khoản&#xa;demo (USER-A / USER-B)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="360" y="910" width="220" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="uc05_partner" value="Liên kết / hủy liên kết&#xa;đối tác mô phỏng (GREENSM/GRAB/BE)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="350" y="985" width="250" height="58" as="geometry" />
+        </mxCell>
+
+        <!-- Shared Auth & CSRF -->
+        <mxCell id="uc_auth" value="Xác thực phiên&#xa;(vinergy_sid) &amp; CSRF" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;fontColor=#0F172A;fontSize=11;fontStyle=1;" vertex="1" parent="sys_boundary">
+          <mxGeometry x="920" y="675" width="190" height="68" as="geometry" />
+        </mxCell>
+
+        <!-- Secondary / External Actors -->
+        <mxCell id="actor_geo" value="Browser&#xa;Geolocation" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#F1F5F9;strokeColor=#475569;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="55" width="46" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_maps" value="MapLibre GL /&#xa;Google Maps URL" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#F1F5F9;strokeColor=#475569;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="195" width="46" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_worker" value="Expiry Worker&#xa;(Tác vụ nền 30s)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="510" width="46" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_llm" value="LLM Provider&#xa;(Gemini / Mock)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="700" width="46" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_google" value="Google OAuth 2.0&#xa;(OIDC / PKCE)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="885" width="46" height="86" as="geometry" />
+        </mxCell>
+
+        <!-- Primary Actor Associations -->
+        <mxCell id="e_drv_uc01" style="endArrow=none;html=1;strokeColor=#0369A1;strokeWidth=1.5;" edge="1" parent="1" source="actor_driver" target="uc01">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_drv_uc02" style="endArrow=none;html=1;strokeColor=#0369A1;strokeWidth=1.5;" edge="1" parent="1" source="actor_driver" target="uc02">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_drv_uc03" style="endArrow=none;html=1;strokeColor=#0369A1;strokeWidth=1.5;" edge="1" parent="1" source="actor_driver" target="uc03">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_drv_uc04" style="endArrow=none;html=1;strokeColor=#0369A1;strokeWidth=1.5;" edge="1" parent="1" source="actor_driver" target="uc04">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_drv_uc05" style="endArrow=none;html=1;strokeColor=#0369A1;strokeWidth=1.5;" edge="1" parent="1" source="actor_driver" target="uc05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_drv_partner" style="endArrow=none;html=1;strokeColor=#0369A1;strokeWidth=1.5;" edge="1" parent="1" source="actor_driver" target="uc05_partner">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="160" y="1044" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- UC-01 Relationships -->
+        <mxCell id="e_uc01_gps" value="&lt;&lt;extend&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#059669;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc01_gps" target="uc01">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_uc01_det" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#059669;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc01" target="uc01_detail">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_uc01_dir" value="&lt;&lt;extend&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#059669;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc01_dir" target="uc01_detail">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- UC-02 Relationships -->
+        <mxCell id="e_uc02_draft" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#059669;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc02" target="uc02_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_uc02_conf" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#059669;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc02" target="uc02_confirm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_uc02_rep" value="&lt;&lt;extend&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#D97706;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc02_replay" target="uc02_confirm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- UC-03 Relationships -->
+        <mxCell id="e_uc03_can" value="&lt;&lt;extend&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#059669;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc03_cancel" target="uc03">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_uc03_exp" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#D97706;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc03" target="uc03_expire">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- UC-04 Relationships -->
+        <mxCell id="e_uc04_cla" value="&lt;&lt;extend&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#0284C7;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc04_clarify" target="uc04">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_uc04_fb" value="&lt;&lt;extend&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#DC2626;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc04_fallback" target="uc04">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_uc04_uc01" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#0284C7;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc04" target="uc01">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="25" y="719" />
+              <mxPoint x="25" y="114" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_uc04_draft" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#0284C7;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc04" target="uc02_draft">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="315" y="620" />
+              <mxPoint x="315" y="270" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- UC-05 Relationships -->
+        <mxCell id="e_uc05_gg" value="&lt;&lt;extend&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#7C3AED;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc05_google" target="uc05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_uc05_dm" value="&lt;&lt;extend&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#7C3AED;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc05_demo" target="uc05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Shared Auth & CSRF Includes -->
+        <mxCell id="e_auth_uc02" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#475569;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc02_confirm" target="uc_auth">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1015" y="425" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_auth_uc03" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#475569;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc03" target="uc_auth">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="295" y="610" />
+              <mxPoint x="955" y="610" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_auth_uc04" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#475569;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc04" target="uc_auth">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="625" y="719" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_auth_partner" value="&lt;&lt;include&gt;&gt;" style="endArrow=open;dashed=1;html=1;strokeColor=#475569;fontSize=10;labelBackgroundColor=#F8FAFC;" edge="1" parent="sys_boundary" source="uc05_partner" target="uc_auth">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1015" y="1014" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- External Actor Associations -->
+        <mxCell id="e_ext_geo" style="endArrow=none;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="1" source="uc01_gps" target="actor_geo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ext_maps" style="endArrow=none;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="1" source="uc01_dir" target="actor_maps">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ext_worker" style="endArrow=none;html=1;strokeColor=#D97706;strokeWidth=1.5;" edge="1" parent="1" source="uc03_expire" target="actor_worker">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ext_llm" style="endArrow=none;html=1;strokeColor=#0284C7;strokeWidth=1.5;" edge="1" parent="1" source="uc04" target="actor_llm">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="400" y="845" />
+              <mxPoint x="1390" y="845" />
+              <mxPoint x="1390" y="743" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_ext_google" style="endArrow=none;html=1;strokeColor=#7C3AED;strokeWidth=1.5;" edge="1" parent="1" source="uc05_google" target="actor_google">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
