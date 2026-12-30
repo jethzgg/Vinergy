@@ -1,6 +1,6 @@
 # Vinergy — Ví dụ nghiệm thu và dữ liệu mẫu
 
-Phiên bản 0.6. Cập nhật ngày 15 tháng 12 năm 2026. **Sprint 1 (`AE-01`–`AE-07`), Sprint 2 (`AE-08`–`AE-18`, `AE-21`, `AE-23d/e/f`) và Sprint 3 (`AE-19`–`AE-20`, `AE-22`, `AE-24`, `DLG-01`–`DLG-30`) đã được kiểm chứng trong [2.3.3-sprint-2-review.md](../plans/2.3.3-sprint-2-review.md) và [3.3.2-regression-and-uat.md](../plans/3.3.2-regression-and-uat.md).** M4 rà soát bộ dữ liệu mẫu và thiết kế dữ liệu; M7 xây dựng ca kiểm thử từ các ví dụ; M1 rà soát hành vi mong muốn. [SRS](SRS.md) là nguồn chuẩn cho mã yêu cầu và quy tắc; [danh sách công việc sản phẩm](Product_Backlog.md) liên kết chúng với các công việc cần thực hiện.
+Phiên bản 0.6.1. Cập nhật ngày 30 tháng 12 năm 2026. Các báo cáo [Sprint 1](../plans/1.3.4-sprint-1-review.md), [Sprint 2](../plans/2.3.3-sprint-2-review.md) và [Sprint 3](../plans/3.3.2-regression-and-uat.md) ghi nhận kết quả theo phiên bản từng đợt. Phạm vi AE-23e hiện bao gồm hộp thoại đối tác của W16. Kết quả cũ không xác nhận phần bổ sung này. M4 rà soát dữ liệu mẫu, M7 xây dựng ca kiểm thử và M1 rà soát hành vi mong đợi theo [SRS](SRS.md) và [backlog](Product_Backlog.md).
 
 ## Bộ dữ liệu mẫu ban đầu
 
@@ -51,7 +51,7 @@ ST-01 và LOC-01 có cùng tọa độ nên khoảng cách là **0.0 km**, khôn
 
 ## Ví dụ nghiệm thu
 
-Mỗi ví dụ xác định hành vi mong đợi và dữ liệu ban đầu. Các loại kết quả dưới đây mô tả ý nghĩa nghiệp vụ; mã phản hồi và cấu trúc dữ liệu API cuối cùng đang chờ M2/M4 rà soát. Các ví dụ đặt pin thuộc Sprint 2; các ví dụ hội thoại hoàn chỉnh thuộc Sprint 3. Thử nghiệm kỹ thuật trong Sprint 1 có thể kiểm tra lớp kiểm soát công cụ liên quan bằng dữ liệu giả lập/dùng chung, nhưng không được coi các yêu cầu của sprint sau là đã hoàn thành.
+Mỗi ví dụ nêu điều kiện ban đầu, thao tác và kết quả mong đợi. [Hợp đồng API](../architecture/api_contracts.md) quy định mã phản hồi và cấu trúc dữ liệu. Thử nghiệm LLM ở Sprint 1 chỉ kiểm tra lớp gọi công cụ. Các ca đặt pin thuộc Sprint 2, hội thoại hoàn chỉnh thuộc Sprint 3, xác thực và liên kết đối tác thuộc phần mở rộng W16.
 
 ### AE-01 — Tìm trạm tương thích và sắp xếp đúng
 
@@ -116,7 +116,7 @@ Yêu cầu: FR-06, BR-06, FR-11.
 
 **Cho trước** USER-A và ST-01/FAM_A/quantity 1. **Khi** biểu mẫu/hội thoại chuẩn bị bản nháp và hiển thị đề xuất nhưng người dùng chưa xác nhận. **Thì** tồn kho A khả dụng vẫn là sáu và chưa có đơn ACTIVE. Quy tắc này cũng áp dụng cho bản nháp bị bỏ dở.
 
-**AE-09a · Nội dung trước khi xác nhận.** Với đồng hồ máy chủ cố định, tạo nháp lúc 10:00 cho USER-A tại ST-01/FAM_A. Dùng cấu hình demo đề xuất ở mục 8 SRS (nháp 5 phút, giữ 15 phút). Biểu mẫu hiển thị mã/tên trạm ST-01, FAM_A, một pin, hạn xác nhận 10:05 và thời lượng giữ 15 phút. Lúc này kho A vẫn là 6, số đơn là 0. Nếu chưa từng xác nhận thành công, yêu cầu xác nhận mới đúng 10:05 bị từ chối vì nháp hết hạn. Kho vẫn là 6 và số đơn vẫn là 0.
+**AE-09a · Nội dung trước khi xác nhận.** Với đồng hồ máy chủ cố định, tạo nháp lúc 10:00 cho USER-A tại ST-01/FAM_A. Dùng cấu hình demo đã chốt ở mục 8 SRS (nháp 5 phút, giữ 15 phút). Biểu mẫu hiển thị mã/tên trạm ST-01, FAM_A, một pin, hạn xác nhận 10:05 và thời lượng giữ 15 phút. Lúc này kho A vẫn là 6, số đơn là 0. Nếu chưa từng xác nhận thành công, yêu cầu xác nhận mới đúng 10:05 bị từ chối vì nháp hết hạn. Kho vẫn là 6 và số đơn vẫn là 0.
 
 ### AE-10 — Xác nhận và giữ pin đúng một lần bằng thao tác nguyên tử
 
@@ -140,13 +140,13 @@ Yêu cầu: FR-06, BR-07.
 
 Yêu cầu: FR-07, FR-12, BR-08.
 
-**Cho trước** giao dịch trong AE-10 đã ghi nhận thành công nhưng phản hồi bị mất. **Khi** USER-A gửi lại cùng xác nhận/khóa/nội dung yêu cầu. **Thì** trả về đơn ban đầu và trạng thái hiện tại; tồn kho A vẫn là năm. Nếu đơn sau đó hết hạn/bị hủy, gửi lại trả về chính đơn đó ở trạng thái kết thúc, không kích hoạt lại hoặc giữ thêm pin. Một yêu cầu hợp lệ riêng biệt với bản nháp mới và khóa mới không tự động bị từ chối chỉ vì đã có đơn đang hoạt động; giới hạn này vẫn là quyết định chưa chốt.
+**Cho trước** giao dịch trong AE-10 đã ghi nhận thành công nhưng phản hồi bị mất. **Khi** USER-A gửi lại cùng xác nhận/khóa/nội dung yêu cầu. **Thì** trả về đơn ban đầu và trạng thái hiện tại; tồn kho A vẫn là năm. Nếu đơn sau đó hết hạn/bị hủy, gửi lại trả về chính đơn đó ở trạng thái kết thúc, không kích hoạt lại hoặc giữ thêm pin. Một yêu cầu hợp lệ riêng biệt với bản nháp mới và khóa mới không tự động bị từ chối chỉ vì đã có đơn đang hoạt động.
 
 **Trường hợp con — gửi lại khi bản nháp đã hết hạn:** Sau khi ghi nhận thành công nhưng mất phản hồi, đưa đồng hồ vượt quá hạn bản nháp và gửi lại cùng khóa/nội dung yêu cầu đã được xác thực quyền. Trả về đơn ban đầu/trạng thái hiện tại, không từ chối vì bản nháp cũ hết hạn. Đối soát việc hết hạn đơn theo BR-09 khi áp dụng; không tạo lượt giữ pin mới ngay cả khi điều kiện hợp lệ của trạm đã thay đổi.
 
 **Trường hợp con — gửi đồng thời cùng khóa:** Bắt đầu từ dữ liệu ban đầu, đồng thời gửi hai xác nhận giống nhau, đã được xác thực quyền, với cùng khóa/nội dung yêu cầu. Kết quả chỉ có đúng một đơn và một lượt giữ pin (sáu pin A còn năm). Cả hai kết quả sau khi xử lý xong đều chỉ đến đơn đó. Phản hồi tạm thời đang xử lý có thể yêu cầu thử lại cùng khóa; không được tạo thêm đơn.
 
-**AE-11a · Hai lần đặt độc lập của cùng người.** Với chính sách demo M1 đề xuất ở mục 8 SRS, USER-A lập hai nháp riêng cho ST-01/FAM_A, dùng hai khóa khác nhau khi cả hai nháp còn hiệu lực và kho ban đầu có 6 pin. Kết quả là hai mã đơn khác nhau ở trạng thái ACTIVE và kho còn 4. Gửi lại xác nhận thứ hai bằng chính khóa và nội dung cũ trả lại đơn thứ hai, kho vẫn còn 4. Ca này phụ thuộc vào chính sách giới hạn đơn được nhóm chọn.
+**AE-11a · Hai lần đặt độc lập của cùng người.** Với chính sách demo đã chốt ở mục 8 SRS, USER-A lập hai nháp riêng cho ST-01/FAM_A, dùng hai khóa khác nhau khi cả hai nháp còn hiệu lực và kho ban đầu có 6 pin. Kết quả là hai mã đơn khác nhau ở trạng thái ACTIVE và kho còn 4. Gửi lại xác nhận thứ hai bằng chính khóa và nội dung cũ trả lại đơn thứ hai, kho vẫn còn 4.
 
 ### AE-12 — Nội dung thay đổi không được dùng lại khóa
 
@@ -180,10 +180,10 @@ Sử dụng đồng hồ máy chủ có thể điều khiển và một lượt 
 
 - [ ] AE-16a: Thao tác hủy được ghi nhận trước thời hạn E trả CANCELLED và khôi phục tồn kho về sáu; xử lý hết hạn sau đó không thay đổi gì.
 - [ ] AE-16b: Tạm dừng tiến trình xử lý hết hạn và đưa thời gian đến E hoặc muộn hơn. Thao tác đọc/gửi lại/hủy đã được xác thực quyền phải đối soát đơn quá hạn thành EXPIRED và khôi phục tồn kho về sáu trước khi trả kết quả; không được trả CANCELLED cho yêu cầu hủy mới tại hoặc sau E.
-- [ ] AE-16c: Khi không có yêu cầu từ người lái xe và tiến trình hoạt động bình thường, tác vụ nền giải phóng lượt giữ pin trong độ trễ tối đa đã thống nhất sau E. Kiểm tra hành vi phục hồi tiến trình sau sự cố theo thỏa thuận riêng. Ghi nhận đang chờ nếu các giới hạn này chưa được thống nhất.
+- [ ] AE-16c: Để đơn hết hạn tại E khi người dùng không gửi yêu cầu. Với chu kỳ quét 30 giây, đo độ trễ từ E đến lúc hoàn pin và đối chiếu mục tiêu 60 giây khi tiến trình hoạt động bình thường. Ghi riêng trường hợp vượt mục tiêu. Sau khi khởi động lại, kiểm tra lượt quét bù và xác nhận tồn kho chỉ tăng một lần.
 - [ ] AE-16d: Cho xử lý hủy/hết hạn cạnh tranh quanh E và lặp lại cả hai thao tác. Chỉ một lần chuyển sang trạng thái kết thúc được hoàn lại một pin; tồn kho không bao giờ vượt quá sáu. Thời gian máy chủ tại thời điểm chuyển trạng thái nguyên tử quyết định hủy hay hết hạn.
 
-Thời lượng giữ pin, chu kỳ tiến trình và giới hạn độ trễ giải phóng lấy từ các quyết định ở mục 8 SRS, không tự đặt giá trị. Không giả định tác vụ nền ghi dữ liệu tức thời tại E.
+Thời lượng giữ pin, chu kỳ tiến trình và mục tiêu độ trễ giải phóng lấy từ các quyết định ở mục 8 SRS, không tự đặt giá trị. Không giả định tác vụ nền ghi dữ liệu tức thời tại E.
 
 ### AE-17 — Xác nhận hết hiệu lực hoặc bị thay đổi
 
@@ -235,10 +235,10 @@ Yêu cầu: NFR-03, NFR-04, NFR-05, BR-01.
 - [ ] AE-23b: Giới hạn nguồn truy cập/API của khóa Maps phía trình duyệt được kiểm tra riêng với việc nạp biến môi trường.
 - [ ] AE-23c: Các trường vị trí/hội thoại được lưu, quyền truy cập và hành vi xóa phù hợp chính sách quyền riêng tư đã thống nhất; không ghi nhật ký vị trí chính xác/nội dung hội thoại không cần thiết.
 - [ ] AE-23d: Các điều khiển chính để tìm kiếm, xác nhận và quản lý đơn sử dụng được bằng bàn phím ngay khi được cung cấp; thêm điều khiển hội thoại trong Sprint 3.
-- [ ] AE-23e: Nhãn, lỗi và thông báo dữ liệu giả lập vẫn đọc được ở từng kích thước vùng hiển thị máy tính/điện thoại đã thống nhất.
+- [ ] AE-23e: Kiểm tra nhãn và lỗi ở các kích thước trong SRS §8. Theo BR-01, kiểm tra thông báo đầy đủ trong hộp thoại xác nhận và kết quả đặt pin, nhãn ở đầu khung chat và chỉ báo trong hộp thoại đối tác. Trang tìm kiếm và chi tiết trạm không yêu cầu nhãn riêng. Ghi kết quả từng vị trí, UAT-05 hiện chỉ kiểm tra nội dung nhãn trong chat.
 - [ ] AE-23f: Tạo phiên, quyền sở hữu, hết hạn/khôi phục phiên và các biện pháp bảo vệ phiên áp dụng phải tuân thủ đặc tả đã thống nhất; phiên hết hạn không thể cho phép thay đổi dữ liệu hoặc tiết lộ đơn.
 
-Dùng các mốc quyết định ở mục 8 SRS cho chính sách/kích thước vùng hiển thị/phiên chưa chốt. Ghi nhận quyết định còn thiếu là đang chờ, không tự suy ra đã nghiệm thu.
+Ghi rõ kích thước màn hình, loại phiên và phiên bản kiểm thử. Đánh dấu đang chờ đối với các tình huống chưa chạy.
 
 ### AE-24 — Đo hiệu năng, không đưa ra cam kết thiếu căn cứ
 
@@ -246,6 +246,34 @@ Yêu cầu: NFR-06, NFR-08.
 
 **Cho trước** bản có thể chạy được và bộ dữ liệu 18 bản ghi. **Khi** đo tìm kiếm phía máy chủ riêng với hoạt động Maps/LLM bên ngoài. **Thì** ghi môi trường, cỡ mẫu, trung vị/p95 và các lỗi. Dùng phương pháp đo và ngưỡng đã thống nhất qua mục 8 SRS; ghi đạt/không đạt theo các mục tiêu đó hoặc đang chờ nếu chưa thống nhất. Ghi độ bao phủ kiểm thử riêng theo chỉ số/phạm vi/phần loại trừ đã thống nhất; riêng ví dụ này không chứng minh độ bao phủ >=80%. Số đo độ trễ, phạm vi độ bao phủ và kết quả thực thi hiện có nằm trong [báo cáo Sprint 1](../plans/1.3.4-sprint-1-review.md). Ngưỡng nghiệm thu định lượng tiếp tục chờ nhóm thống nhất.
 
-## Rà soát và bàn giao để triển khai
+### AE-25 — Đăng nhập và thu hồi phiên
 
-Tất cả ví dụ là đầu vào nghiệm thu được đề xuất. M2/M4 phải xác nhận ý nghĩa trường dữ liệu/lỗi/phiên/giá trị thời hạn; M3/M5 rà soát điều khiển và câu chữ; M6 dùng cùng lớp kiểm soát phía máy chủ; M7 chuyển các ví dụ thành kiểm thử đơn vị/tích hợp/toàn trình và ghi bằng chứng sau này. Các công việc sau này của M1 về chỉ dẫn cho mô hình/cấu trúc JSON và chương trình nạp/đặt lại dữ liệu được mô tả trong kế hoạch/danh sách công việc, chưa được triển khai tại đây.
+**Truy vết** · FR-14 → US-305 → UC-05 · NFR-03, AE-23f
+
+**Cho trước** một trình duyệt chưa đăng nhập và môi trường thử nghiệm có tài khoản demo, PostgreSQL và nhà cung cấp Google giả lập. Bắt đầu từng tình huống từ phiên riêng.
+
+| Thao tác | Kết quả mong đợi | Kiểm thử đối chiếu |
+|---|---|---|
+| Mở hộp thoại và chọn một tài khoản demo | Người dùng chủ động chọn tài khoản mẫu. Luồng Google là một lựa chọn riêng. | [auth-session.spec.js](../../frontend/tests/auth-session.spec.js) |
+| Chấp nhận đăng nhập Google rồi tạo nháp đặt pin | Callback cấp cookie `vinergy_sid` có `HttpOnly`. Hồ sơ có mã `DRV-` và token CSRF. Tạo nháp bằng phiên này trả `201`. | [test_driver_auth.py](../../backend/tests/test_driver_auth.py) · `test_http_google_callback_sets_session_and_handles_cancel`, `test_pg_google_oauth_creates_driver_and_works_with_reservations` |
+| Từ chối quyền ở bước Google | Callback chuyển về giao diện với `auth_error=access_denied`. Giao diện hiển thị lỗi. | [test_driver_auth.py](../../backend/tests/test_driver_auth.py) · `test_http_google_callback_sets_session_and_handles_cancel` và [auth-session.spec.js](../../frontend/tests/auth-session.spec.js) |
+| Đăng nhập Google giả lập, tạo nháp, xác nhận đặt pin, mở đơn, đăng xuất rồi tải lại | Đơn của tài xế hiện trong phiên. Sau đăng xuất, trình duyệt yêu cầu đăng nhập lại và truy vấn hồ sơ không có phiên hợp lệ trả `401`. | [fullstack-auth.spec.js](../../frontend/tests/fullstack-auth.spec.js) và [test_driver_auth.py](../../backend/tests/test_driver_auth.py) · `test_pg_partner_linking_csrf_ownership_and_revoke` |
+
+### AE-26 — Liên kết và hủy liên kết đối tác mô phỏng
+
+**Truy vết** · FR-15 → US-306 → UC-05 · BR-01, AE-23f
+
+**Cho trước** hai tài xế A và B có phiên riêng, chưa liên kết với `GREENSM`. Bật `PARTNER_LINK_DEMO_ENABLED`. Mỗi thao tác ghi dùng token CSRF của phiên đang thao tác.
+
+| Thao tác theo thứ tự | Kết quả mong đợi |
+|---|---|
+| A gọi `start`, B dùng `link_state` của A để gọi `complete` | A nhận `200` và mã trạng thái. B nhận `400 LINK_STATE_INVALID`. |
+| A hoàn tất bằng mã của mình và thông tin hợp lệ | Trả `201`, đối tác `GREENSM`, `is_simulated=true` và trạng thái `VERIFIED`. |
+| A liên kết thêm một mã tài xế với cùng đối tác khi liên kết trước còn hiệu lực | Trả `409 PARTNER_ALREADY_LINKED`. |
+| B hủy liên kết của A, sau đó A tự hủy | B nhận `404`. A nhận `204` và danh sách liên kết của A trở về rỗng. |
+
+[test_driver_auth.py](../../backend/tests/test_driver_auth.py) kiểm tra chuỗi trên trong `test_pg_partner_linking_csrf_ownership_and_revoke`. Phạm vi này chỉ gồm API với `GREENSM`. Trong [ca chuyển tài khoản](../../frontend/tests/auth-session.spec.js), thao tác hủy dùng phản hồi giả lập. Để xác nhận toàn trình qua giao diện hoặc mở rộng kết luận sang API của `GRAB` và `BE`, cần chạy riêng các luồng đó.
+
+## Rà soát và bàn giao
+
+AE-01…AE-24 giữ nguyên mã của ba sprint. AE-25 và AE-26 mô tả phần mở rộng W16. Đối chiếu [kết quả ngày 30/12](../../2026-12-30_DRIFT_CLOSURE.md) theo đúng môi trường và tình huống đã chạy. Kiểm thử Google dùng nhà cung cấp giả lập.

@@ -66,7 +66,7 @@ Open the frontend at `http://127.0.0.1:5173` when using the default API URL. Use
 | Endpoint under `/api/v1` | Availability on the base revision |
 | --- | --- |
 | `GET/POST /demo-session`, `POST /reservation-drafts`, `GET /reservation-drafts/{id}`, `POST /reservations` | Implemented. Sessions and reservation writes require PostgreSQL. |
-| `GET /reservations`, `GET /reservations/{id}`, `POST /reservations/{id}/cancel` | Implemented in the reservation router. These endpoints require PostgreSQL and an authenticated demo session. |
+| `GET /reservations`, `GET /reservations/{id}`, `POST /reservations/{id}/cancel` | Implemented in the reservation router. These endpoints require PostgreSQL and a valid Google OAuth or demo session. |
 
 Order Management reads the selected order again on navigation to `/#orders/{reservation_id}`. Its Playwright tests use HTTP fixtures for ownership, cancellation and expiry.
 
@@ -80,7 +80,7 @@ Order Management reads the selected order again on navigation to `/#orders/{rese
 
 ### Backend and provider availability
 
-The chat panel uses the authenticated `POST /api/v1/chat` route with the shared station and reservation adapters. A seeded PostgreSQL database and an active demo session are required. The deterministic mock provider is used by default for local verification. The Spike route retains its separate session.
+The chat panel uses the authenticated `POST /api/v1/chat` route with the shared station and reservation adapters. A seeded PostgreSQL database and an active session from Google OAuth or demo sign-in are required. The deterministic mock provider is used by default for local verification. The Spike route retains its separate session.
 
 Provider settings belong in the repository-root, untracked `.env`. For deterministic backend provider development use `LLM_PROVIDER=mock`. For Google, configure `LLM_PROVIDER=google`, a supported `LLM_MODEL`, private `LLM_API_KEY`, dedicated `SESSION_SECRET` and a positive `LLM_PROVIDER_CALLS_PER_MINUTE`. Restart FastAPI after changing them.
 

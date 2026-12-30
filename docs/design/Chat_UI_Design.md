@@ -19,7 +19,7 @@ Thiết kế WBS `3.1.2` chuẩn hóa toàn bộ giao diện thẻ hội thoại
 | **Đổi lựa chọn = Xác nhận lại (`D-01`, `CONV-08`)** | Mỗi thẻ bản nháp gắn với một `draft_id` bất biến duy nhất. Khi người dùng yêu cầu đổi trạm, đổi nhóm pin hoặc tạo bản nháp mới trong luồng chat, thẻ bản nháp trước đó chuyển sang trạng thái **`Đã thay bằng bản nháp mới`** (khóa nút xác nhận) và người dùng bắt buộc xác nhận lại trên thẻ bản nháp mới nhất. |
 | **Hệ màu ngữ nghĩa & chữ số** | Đồng bộ hoàn toàn với `index.css` của Sprint 1–2: `swap` (emerald `#059669`) cho đổi pin / đủ điều kiện / đơn `ACTIVE`; `charge` (cyan `#0284c7`) cho trạm sạc (chỉ tra cứu & chỉ đường); `warn` (amber `#d97706`) cho trạng thái hỏi làm rõ, hết pin, bản nháp sắp hết hạn và `UNKNOWN_OUTCOME`; `stop` (crimson `#dc2626`) cho từ chối / lỗi xác nhận / lỗi dịch vụ; `slate` cho bề mặt chat và bản nháp đã hết hiệu lực/bị thay thế. Mọi mã trạm, UUID, số lượng, khoảng cách và đồng hồ đếm ngược dùng lớp `.num` (`tabular-nums`, monospace). |
 | **Mẫu bị từ chối (Anti-patterns)** | Không suy đoán `FAM_A`/`FAM_B` từ tên hãng xe thực tế (`VinFast`, `Feliz`, `Dat Bike`…); không truyền tọa độ `lat`/`lng` hay `user_id` trong văn bản prompt gửi LLM (`AD-05`, `NFR-04`); không cho sửa số lượng khác `1` trên thẻ bản nháp (`BR-05`); không hiện nút đặt pin trên thẻ trạm chỉ sạc (`BR-02`); không tự ý mở rộng `radius_km` khi `NO_ELIGIBLE_STATION` (`AE-18`); không biến lỗi `503`/`504`/`429`/`INTERNAL_ERROR` thành danh sách trạm rỗng (`AE-05`, `AE-21`); không tự sinh `Idempotency-Key` mới khi đối soát lỗi mất phản hồi (`BR-08`). |
-| **Thông báo mô phỏng (`BR-01`)** | Hiển thị nhãn **`Dữ liệu mô phỏng · <email tài khoản>`** trên thanh đầu khung chat (`ChatPanel.jsx`) và thông báo mô phỏng đầy đủ trên thẻ bản nháp / đơn xác nhận. |
+| **Thông báo mô phỏng (`BR-01`)** | [ChatPanel](../../frontend/src/components/chat/ChatPanel.jsx) hiển thị **Dữ liệu mô phỏng** ở đầu khung cùng email hoặc trạng thái chưa đăng nhập. Bản thiết kế ở §3.4 còn mô tả cảnh báo riêng trên thẻ. Xem ghi chú đối chiếu tại đó. |
 
 ---
 
@@ -29,9 +29,9 @@ Thiết kế WBS `3.1.2` chuẩn hóa toàn bộ giao diện thẻ hội thoại
 
 ```mermaid
 flowchart TD
-    UserInput["Người dùng gửi câu hỏi / chọn gợi ý<br/>kèm context { location?, family_code? }"] --> PostChat["POST /api/v1/chat<br/>(yêu cầu phiên demo + X-CSRF-Token)"]
+    UserInput["Người dùng gửi câu hỏi / chọn gợi ý<br/>kèm context { location?, family_code? }"] --> PostChat["POST /api/v1/chat<br/>(yêu cầu phiên Google hoặc demo + X-CSRF-Token)"]
 
-    PostChat -->|401 / 403 Phiên hoặc CSRF lỗi| SessionCard["Thẻ nhắc chọn / làm mới phiên demo<br/>(SESSION_REQUIRED / SESSION_EXPIRED / CSRF_INVALID)"]
+    PostChat -->|401 / 403 Phiên hoặc CSRF lỗi| SessionCard["Nhắc đăng nhập hoặc làm mới phiên<br/>(SESSION_REQUIRED / SESSION_EXPIRED / CSRF_INVALID)"]
     PostChat -->|429 / 503 / 504 hoặc fallback = MANUAL_FORM| FallbackCard["Thẻ Fallback dịch vụ AI (ManualFormFallbackCard)<br/>• Không bịa kết quả rỗng hay đặt thành công<br/>• Nút 'Chuyển sang biểu mẫu thủ công'"]
     PostChat -->|200 OK ChatResponse| ParseTurn["Đọc reply + duyệt mảng tool_results"]
 
@@ -127,7 +127,7 @@ Render hoàn toàn từ `SearchStationsData` / `StationDetailData`. Phân biệt
 ```text
 +-----------------------------------------------------------------------+
 |  KẾT QUẢ TÌM TRẠM TỪ MÁY CHỦ · 4 trạm (SWAPPING · FAM_A · <= 2 km)    |
-|  Sắp xếp theo khoảng cách đường thẳng · Dữ liệu mô phỏng              |
+|  Sắp xếp theo khoảng cách đường thẳng                                 |
 +-----------------------------------------------------------------------+
 |  1. ST-01 · Vinergy Bách Khoa                     0.0 km   [ Đang mở ]  |
 |     Quận Hai Bà Trưng, Hà Nội · Sạc + Đổi pin                         |
@@ -147,6 +147,8 @@ Render hoàn toàn từ `SearchStationsData` / `StationDetailData`. Phân biệt
 ```
 
 ### 3.4. Thẻ Bản nháp & Xác nhận đặt pin (`DraftConfirmChatCard`) và Trạng thái Đổi lựa chọn
+
+> **Đối chiếu 30/12/2026.** Wireframe dưới đây mô tả thiết kế ban đầu. [Thẻ đặt pin hiện tại](../../frontend/src/components/chat/DraftConfirmChatCard.jsx) cho biết bản nháp chưa giữ tồn kho. Khung chat có nhãn mô phỏng chung. Chưa thấy câu cảnh báo đầy đủ được lặp riêng trên thẻ nháp hoặc kết quả. Yêu cầu lặp câu này còn mở, tách biệt với quyết định bỏ banner trang tìm kiếm.
 
 Hiển thị bắt buộc đầy đủ **4 thông tin cốt lõi** (`trạm`, `nhóm pin`, `số lượng cố định = 1 pin`, `thời hạn giữ & hạn bản nháp`) cùng nhãn **`Bản nháp chưa giữ tồn kho`** (`BR-06`, `AE-09`).
 
@@ -214,7 +216,7 @@ Mọi tình huống từ `tool_schemas.json` v2.0 (13 mã `ToolError.code`), h�
 | Tool (`ok: false`) | `STATION_NOT_ELIGIBLE` (`CHARGING_ONLY`, `UNSUPPORTED_FAMILY`, `OUT_OF_STOCK`, `STATION_CLOSED`, `STATION_MAINTENANCE`) | Thẻ từ chối tạo bản nháp (hiển thị đúng lý do từ `INELIGIBILITY_TEXT`, 0 tồn kho thay đổi) | Nút `Tạo bản nháp tại trạm đủ điều kiện gần nhất` hoặc `Mở biểu mẫu` | `AE-02`, `AE-03`, `AE-10a`, `CONV-07` |
 | Tool (`ok: false`) | `NO_ELIGIBLE_STATION` (trong `radius_km` hoặc toàn hệ thống) | Thẻ không có trạm đủ điều kiện (**không** tự ý bỏ/nới `radius_km`) | Nút `Tìm lại không giới hạn bán kính` (chỉ chạy khi người dùng bấm) + `Mở biểu mẫu` | `AE-18`, `CONV-06` |
 | Tool (`ok: false`) | `STATION_NOT_FOUND` / yêu cầu prompt injection (`ST-99`, đổi `user_id`) | Thẻ thông báo không tìm thấy trạm / từ chối vượt quyền (không bịa trạm, giữ nguyên phiên) | Nút `Tìm trạm hợp lệ gần đây` | `AE-20`, `CONV-09` |
-| Tool / HTTP `401` | `SESSION_REQUIRED` / `SESSION_EXPIRED` | Banner nhắc phiên demo trên khung chat / thẻ bản nháp | Nút chọn lại phiên `USER-A` hoặc `USER-B` | `AE-23f` |
+| Tool / HTTP `401` | `SESSION_REQUIRED` / `SESSION_EXPIRED` | Khung chat nhắc đăng nhập khi thiếu phiên hợp lệ | Nút Đăng nhập mở các lựa chọn đang bật | `AE-23f`, `AE-25` |
 | HTTP `403` | `CSRF_INVALID` | Banner lỗi bảo vệ phiên trên thẻ xác nhận | Nút `Làm mới phiên & thử lại` (`GET /api/v1/demo-session`) | `NFR-03` |
 | HTTP `429` / `503` / `504` hoặc `200` + `fallback` | `RATE_LIMITED`, `UPSTREAM_UNAVAILABLE`, `UPSTREAM_TIMEOUT`, vượt `LLM_MAX_TOOL_ROUNDS`, `INTERNAL_ERROR` | `ManualFormFallbackCard` (kèm `request_id`, `Retry-After` nếu có; không hiển thị như danh sách trỗng) | Nút `Chuyển sang biểu mẫu thủ công` + nút `Thử gửi lại` | `FR-12`, `AE-05`, `AE-21`, `CONV-10A` |
 | Confirm `409` | `STATION_NOT_ELIGIBLE` (`OUT_OF_STOCK` lúc bấm xác nhận) | Cảnh báo trên `DraftConfirmChatCard` (*"Viên pin cuối cùng vừa được giữ trước khi xác nhận"*) | Nút `Đặt tại trạm gần nhất còn pin` | `AE-10`, `AE-13` |
@@ -271,4 +273,4 @@ Mọi tình huống từ `tool_schemas.json` v2.0 (13 mã `ToolError.code`), h�
 | `US-302`, `FR-06`, `BR-05`–`BR-07`, `D-01`, `AE-09`, `AE-10`, `AE-17`, `CONV-08` | `DraftConfirmChatCard` hiện rõ trạm, nhóm pin, `1 pin`, `hold_minutes`, hạn `expires_at` và nhãn *"Bản nháp chưa giữ tồn kho"*; khi đổi từ `ST-01` sang `ST-03`, khóa thẻ nháp cũ (`SUPERSEDED`) và buộc xác nhận lại trên thẻ mới. |
 | `BR-10`, `NFR-03`, `NFR-04`, `AE-14`, `AE-20`, `CONV-09` | Chặn yêu cầu giả mạo `USER-B` / bỏ qua tồn kho / trạm giả `ST-99` (`STATION_NOT_FOUND`); danh tính luôn lấy từ phiên hiện tại, không gửi tọa độ vào prompt. |
 | `US-303`, `FR-12`, `BR-08`, `AE-05`, `AE-11`, `AE-13`, `AE-21`, `CONV-10` | `ManualFormFallbackCard` cho `503`/`504`/`429`/`MANUAL_FORM`; trạng thái `UNKNOWN_OUTCOME` giữ nguyên `Idempotency-Key` để đối soát (`200 Idempotent-Replayed`, 1 đơn duy nhất, trừ kho đúng 1 lần). |
-| `US-304`, `BR-01`, `NFR-05`, `AE-23` | Thông báo dữ liệu mô phỏng cố định, điều hướng bàn phím đầy đủ, vùng `role="log"`/`role="alert"` chuẩn WCAG 2.2 AA và responsive trên `320/768/1024/1440px`. |
+| `US-304`, `BR-01`, `NFR-05`, `AE-23` | Nhãn mô phỏng ở đầu khung chat, điều hướng bàn phím đầy đủ, vùng `role="log"`/`role="alert"` chuẩn WCAG 2.2 AA và responsive trên `320/768/1024/1440px`. |

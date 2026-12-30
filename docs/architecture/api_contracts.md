@@ -15,7 +15,7 @@
 | Thời gian | ISO 8601 UTC, ví dụ `2026-11-20T08:30:00Z`. |
 | Request ID | Mọi response có header `X-Request-Id` do server sinh. Body lỗi lặp lại giá trị này ở `request_id`. |
 | Cache | Response chứa dữ liệu trạm hoặc tồn kho có `Cache-Control: no-store`. |
-| Nhãn mô phỏng | Mọi response chứa dữ liệu trạm có `"is_simulated": true` (BR-01). UI hiển thị thông báo: **"Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế."** |
+| Nhãn mô phỏng | Phản hồi chứa dữ liệu trạm có `"is_simulated": true`. Giao diện áp dụng [BR-01](../requirements/SRS.md#3-quy-tắc-nghiệp-vụ) tại hộp thoại đặt pin và kết quả, khung chat và hộp thoại đối tác. Trang tìm kiếm và chi tiết trạm không cần banner riêng. |
 | Phân trang | Không có, và đây là chủ ý vì bộ dữ liệu chỉ có 18 trạm. Nếu sau này cần, phân trang sẽ được thêm dưới dạng tham số tùy chọn để giữ tương thích. |
 | Xác thực | Endpoint trạm (§4) và `/auth/config` công khai. Endpoint chat (§5), đặt pin (§6) và `/driver/links/*` bắt buộc có phiên hợp lệ (§3: Google OAuth hoặc demo session). |
 
@@ -549,7 +549,7 @@ Ví dụ lỗi thiếu ngữ cảnh vị trí và nhóm pin:
 | `INVALID_INPUT` | Tham số sai theo validator (kèm `details`) | Hỏi lại người dùng; không tự sửa giá trị | `null` |
 | `LOCATION_REQUIRED` | `search_stations` hoặc `prepare_reservation_draft(use_nearest=true)` được gọi khi chưa có `context.location` | Đề nghị người dùng chia sẻ hoặc chọn vị trí trong ứng dụng; không tự đoán tọa độ | `null` |
 | `FAMILY_REQUIRED` | Không xác định được `family_code` | Hỏi nhóm pin (`FAM_A`/`FAM_B`); không suy đoán từ tên hãng xe | `null` |
-| `SESSION_REQUIRED` | Gọi công cụ cần phiên (`prepare_reservation_draft`) khi chưa có phiên demo hợp lệ | Mời người dùng chọn người dùng demo (`USER-A`/`USER-B`) | `null` |
+| `SESSION_REQUIRED` | Gọi công cụ cần phiên (`prepare_reservation_draft`) khi chưa có phiên hợp lệ | Mời đăng nhập bằng Google hoặc tài khoản demo theo các lựa chọn đang bật | `null` |
 | `SESSION_EXPIRED` | Phiên demo đã quá `expires_at` (AE-23f) | Thông báo phiên hết hạn và yêu cầu chọn lại người dùng demo | `null` |
 | `STATION_NOT_FOUND` | `station_id` không tồn tại | Báo không tìm thấy; không bịa ra trạm | `null` |
 | `STATION_NOT_ELIGIBLE` | Trạm được chọn không đủ điều kiện đổi pin (chỉ sạc, sai nhóm, đóng cửa, bảo trì, hết pin) | Giải thích đúng lý do từ `details`, không tạo bản nháp | `null` |
@@ -581,12 +581,12 @@ Các giới hạn dưới đây được cấu hình qua biến môi trường v
 **Quy tắc an toàn bắt buộc (`AE-21`, `FR-12`, `NFR-03`):**
 - **Không tự động retry** khi gọi LLM provider hoặc tool bị timeout/lỗi để tránh lặp thao tác và tăng độ trễ bất định; người dùng chủ động thử lại hoặc chuyển sang biểu mẫu thủ công (`"fallback": "MANUAL_FORM"`).
 - **Không bao giờ** biến lỗi provider/tool thành danh sách trạm rỗng (`stations: []`) hoặc khẳng định đặt pin thành công khi chưa có `reservation_id` từ backend. Nếu LLM kết thúc không gọi tool nhưng trả `text` rỗng/chỉ khoảng trắng, orchestrator trả thông báo fallback không rỗng (`minLength: 1`) kèm `"fallback": "MANUAL_FORM"`.
-- **Ngân sách timeout & rate limit cho `POST /api/v1/chat` (`3.1.3`):** `LLM_TIMEOUT_MS` áp dụng cho **mỗi lần gọi** provider (với `LLM_MAX_TOOL_ROUNDS = 3`, tối đa 4 lần gọi trong một lượt). Trên `POST /api/v1/chat`, rate limit theo phiên (`LLM_RATE_LIMIT_PER_MINUTE`) **bắt buộc** gắn với phiên demo đã xác thực (`vinergy_sid` từ `2.2.3`, chặn request không có phiên bằng `401 SESSION_REQUIRED` trước bước rate limit theo §1.3), và mọi provider gọi ra ngoài phải đi qua giới hạn toàn cục `LLM_PROVIDER_CALLS_PER_MINUTE` khi được cấu hình.
+- **Ngân sách timeout & rate limit cho `POST /api/v1/chat` (`3.1.3`):** `LLM_TIMEOUT_MS` áp dụng cho **mỗi lần gọi** provider (với `LLM_MAX_TOOL_ROUNDS = 3`, tối đa 4 lần gọi trong một lượt). Trên `POST /api/v1/chat`, rate limit theo phiên (`LLM_RATE_LIMIT_PER_MINUTE`) **bắt buộc** gắn với phiên Google hoặc demo đã xác thực (`vinergy_sid` theo §3, chặn request không có phiên bằng `401 SESSION_REQUIRED` trước bước rate limit theo §1.3), và mọi provider gọi ra ngoài phải đi qua giới hạn toàn cục `LLM_PROVIDER_CALLS_PER_MINUTE` khi được cấu hình.
 - Mọi phản hồi lỗi chat (`429`, `500`, `503`, `504`) đều dùng error envelope chuẩn (§2.1) và chuỗi thông báo thống nhất (`SAFE_FALLBACK_MESSAGES`) với `request_id` dạng `req_...`, gắn header `X-Request-Id` và `Cache-Control: no-store`, thêm `"fallback": "MANUAL_FORM"` ở cấp gốc, và tuyệt đối không chứa API key, SQL hay stack trace.
 
 ### 5.6. `POST /api/v1/chat`
 
-Endpoint chính thức của Sprint 3 (`chat_router.py`). Endpoint yêu cầu phiên hợp lệ (§3: Google OAuth hoặc demo session) và `X-CSRF-Token`. (Endpoint `POST /api/v1/llm-chat` chỉ còn dùng cho spike 1.3.2).
+Endpoint chính thức của Sprint 3 (`chat_router.py`). Endpoint yêu cầu phiên hợp lệ (§3: Google OAuth hoặc demo session) và `X-CSRF-Token`. (Endpoint `POST /api/v1/spike/llm-chat` chỉ còn dùng cho spike 1.3.2).
 
 Request:
 
@@ -677,11 +677,11 @@ Response `200 OK` (minh họa `LOC-01`, `SWAPPING`, `FAM_A`, `radius_km: 1`):
 
 ## 6. Đặt pin (Sprint 2)
 
-> Chốt ở 2.1.3 (draft v2.2, chờ rà soát), đã đối chiếu 2.1.1. Client dựng theo bản tạm rev 2 xem §6.12. Thiết kế trạng thái, giao dịch và lý do: [Reservation_Design.md](../design/Reservation_Design.md). Các giá trị thời gian là cấu hình; ví dụ dùng đề xuất demo của M1 ở SRS §8: `DRAFT_TTL_MINUTES = 5` (tính từ lúc tạo nháp), `RESERVATION_HOLD_MINUTES = 15` (tính từ lúc xác nhận thành công). Một mốc hết hạn có hiệu lực đến ngay trước thời điểm đó (`now >= expires_at` là đã hết hạn).
+> [Thiết kế đặt pin](../design/Reservation_Design.md) mô tả trạng thái và giao dịch. Theo [SRS §8](../requirements/SRS.md#8-truy-vết-và-các-quyết-định-còn-mở), cấu hình mặc định của bản demo là `DRAFT_TTL_MINUTES = 5` từ lúc tạo nháp và `RESERVATION_HOLD_MINUTES = 15` từ lúc xác nhận thành công. Khi `now >= expires_at`, nháp hoặc đơn đã hết hạn. Xem §6.12 để đối chiếu với bản tạm rev 2.
 
 Mọi endpoint ở mục này:
 
-- Yêu cầu phiên demo (§3). `POST` yêu cầu thêm `X-CSRF-Token`.
+- Yêu cầu phiên Google OAuth hoặc phiên demo hợp lệ (§3). `POST` yêu cầu thêm `X-CSRF-Token`.
 - Danh tính **chỉ** lấy từ phiên. Trường `user_id`, `owner`, `demo_user` trong body bị từ chối là `UNKNOWN_FIELD` (§1.3), không bao giờ được dùng để phân quyền (BR-10).
 - Đơn hoặc bản nháp của người khác trả `404` như không tồn tại (AE-14).
 - Response có `"is_simulated": true` và `Cache-Control: no-store`.
@@ -902,7 +902,7 @@ Bổ sung vào bảng §2.2. Mỗi mã gắn một HTTP status.
 | `409` | `DRAFT_STALE` | Bản nháp hết hạn (`DRAFT_EXPIRED`) hoặc body lệch nội dung bản nháp (`CONTENT_MISMATCH`) | AE-17 |
 | `409` | `STATION_NOT_ELIGIBLE` | Trạm không đủ điều kiện lúc tạo bản nháp hoặc xác nhận; `details[0].reason` là một `ineligibility_reason` | AE-03, AE-10, AE-13 |
 | `409` | `NO_ELIGIBLE_STATION` | `nearest` không có trạm đủ điều kiện trong phạm vi | AE-18 |
-| `409` | `ACTIVE_RESERVATION_LIMIT` | **Dự phòng.** Đề xuất 2.1.1 cho phép nhiều đơn `ACTIVE` (AE-11a), nên mã này không dùng trừ khi nhóm đổi chính sách | — |
+| `409` | `ACTIVE_RESERVATION_LIMIT` | **Dự phòng.** Chính sách demo tại SRS §8 cho phép nhiều đơn `ACTIVE` (AE-11a), nên mã này không dùng trừ khi nhóm đổi chính sách | — |
 
 ### 6.12. Thay đổi phía client so với bản tạm rev 2
 

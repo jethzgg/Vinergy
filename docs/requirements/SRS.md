@@ -1,6 +1,6 @@
 # Đặc tả yêu cầu phần mềm Vinergy
 
-Phiên bản 0.6. Cập nhật ngày 15 tháng 12 năm 2026. **Sprint 1, Sprint 2 và Sprint 3 đã triển khai và nghiệm thu kỹ thuật; phần hoàn thiện UX, Google OAuth 2.0 và liên kết đối tác mô phỏng đã tích hợp trên `main`.** Người phụ trách: M1; người rà soát đề xuất: M2, M4 và M7. Tài liệu mô tả yêu cầu của ba sprint và bản phát hành W16. Phần tìm kiếm Sprint 1 được đối chiếu trong [báo cáo Sprint 1](../plans/1.3.4-sprint-1-review.md); phần đặt pin Sprint 2 được tổng hợp trong [báo cáo Sprint 2 (2.3.3)](../plans/2.3.3-sprint-2-review.md); phần hồi quy/UAT Sprint 3 nằm trong [báo cáo 3.3.2](../plans/3.3.2-regression-and-uat.md).
+Phiên bản 0.6.1. Cập nhật ngày 30 tháng 12 năm 2026. **Sprint 1, Sprint 2 và Sprint 3 đã triển khai và nghiệm thu kỹ thuật; phần hoàn thiện UX, Google OAuth 2.0 và liên kết đối tác mô phỏng đã tích hợp trên `main`.** Người phụ trách: M1; người rà soát đề xuất: M2, M4 và M7. Tài liệu mô tả yêu cầu của ba sprint và bản phát hành W16. Phần tìm kiếm Sprint 1 được đối chiếu trong [báo cáo Sprint 1](../plans/1.3.4-sprint-1-review.md); phần đặt pin Sprint 2 được tổng hợp trong [báo cáo Sprint 2 (2.3.3)](../plans/2.3.3-sprint-2-review.md); phần hồi quy/UAT Sprint 3 nằm trong [báo cáo 3.3.2](../plans/3.3.2-regression-and-uat.md).
 
 ## 1. Mục đích, phạm vi và cơ sở yêu cầu
 
@@ -19,7 +19,7 @@ Trong phạm vi: vị trí hiện tại/nhập thủ công, lọc theo dịch v�
 
 Ngoài phạm vi: đặt cổng sạc, thanh toán, giao dịch thực với đơn vị vận hành/quy trình quản trị, hoàn tất đổi pin hoặc trả pin ngoài thực tế, IoT/dữ liệu thiết bị trực tiếp, bảo đảm thành phần hóa học/điện áp/trạng thái sạc của pin, ứng dụng di động gốc và hỗ trợ mọi loại xe. Không cam kết dự đoán thời gian di chuyển/tình trạng giao thông. Không khẳng định mối liên kết thương mại chính thức với VinFast hoặc bất kỳ nhà sản xuất/đơn vị vận hành nào khác; tính năng liên kết tài khoản đối tác (`GREENSM`, `GRAB`, `BE`) chỉ chạy ở chế độ mô phỏng (`is_simulated: true`) nhằm minh họa lộ trình tích hợp B2B.
 
-`FAM_A` (`LFP 48V (Tiêu chuẩn)`) và `FAM_B` (`LFP 72V (Hiệu năng cao)`) là **hai nhóm mô phỏng trong bộ dữ liệu mẫu**, không tương thích với nhau; không phải thông số xe/đầu nối đã được xác minh. Tên trạm đặt theo các quận Hà Nội và tọa độ gần đúng chỉ mang tính minh họa, không phải địa điểm dịch vụ thực đã khảo sát. Hiển thị thông báo **“Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.”** trong các hộp thoại đặt pin và kết quả đặt pin, nhãn **“Dữ liệu mô phỏng”** trong khung trợ lý AI, và nhãn chế độ mô phỏng trong hộp thoại liên kết đối tác (không bắt buộc banner cố định trên đầu trang tìm kiếm chính).
+`FAM_A` (`LFP 48V (Tiêu chuẩn)`) và `FAM_B` (`LFP 72V (Hiệu năng cao)`) là **hai nhóm mô phỏng trong bộ dữ liệu mẫu**, không tương thích với nhau; không phải thông số xe/đầu nối đã được xác minh. Tên trạm đặt theo các quận Hà Nội và tọa độ gần đúng chỉ mang tính minh họa, không phải địa điểm dịch vụ thực đã khảo sát. Hiển thị thông báo **“Dữ liệu mô phỏng — việc đặt pin không có hiệu lực tại các trạm thực tế.”** trong các hộp thoại đặt pin và kết quả đặt pin, nhãn **“Dữ liệu mô phỏng”** trong khung trợ lý AI, và nhãn chế độ mô phỏng trong hộp thoại liên kết đối tác. Trang tìm kiếm và chi tiết trạm không yêu cầu banner hoặc nhãn mô phỏng riêng.
 
 ## 2. Tác nhân và ranh giới hệ thống
 
@@ -51,7 +51,7 @@ flowchart LR
 
 | Mã | Quy tắc cơ sở |
 | --- | --- |
-| BR-01 | Gắn nhãn mô phỏng cho trạm, số lượng tài nguyên, đơn đặt pin và liên kết đối tác. Chỉ hỗ trợ hai nhóm mẫu `FAM_A` (`LFP 48V`) / `FAM_B` (`LFP 72V`). Thông báo mô phỏng đầy đủ hiển thị ở luồng đặt pin/kết quả, kèm nhãn mô phỏng trong chat và hộp thoại đối tác. |
+| BR-01 | Trạm, tồn kho, đơn và liên kết đối tác là dữ liệu mô phỏng. Hai nhóm pin mẫu là `FAM_A` (`LFP 48V`) và `FAM_B` (`LFP 72V`). Hiển thị thông báo đầy đủ trong hộp thoại xác nhận và kết quả đặt pin, nhãn ở đầu khung chat và chỉ báo trong hộp thoại đối tác theo mục 1. Tìm kiếm và xem chi tiết trạm không yêu cầu nhãn riêng. |
 | BR-02 | `CHARGING` chỉ phục vụ tìm kiếm. Chỉ `SWAPPING` cho phép giữ pin. Trường `services` của trạm là mảng chứa các giá trị này; `BOTH` không phải giá trị liệt kê riêng. |
 | BR-03 | Khả năng tương thích được xác định từ `supported_families`, không phụ thuộc tồn kho có lớn hơn không hay không. Trạm đang mở và tương thích nhưng hết pin vẫn xuất hiện trong kết quả, hiển thị “không còn pin” và không cho đặt. Trạm không hỗ trợ nhóm được chọn bị loại khỏi kết quả tìm kiếm đã lọc. |
 | BR-04 | Dùng khoảng cách Haversine với bán kính Trái Đất 6371 km. Sắp xếp tăng dần theo khoảng cách chưa làm tròn, sau đó theo `station_id` khi bằng nhau. Hiển thị km với một chữ số thập phân và nhãn khoảng cách đường thẳng. Hai tọa độ trùng nhau có khoảng cách bằng không. |
@@ -59,7 +59,7 @@ flowchart LR
 | BR-06 | Bản nháp đặt pin không giữ tồn kho. Phía máy chủ ràng buộc xác nhận với người dùng, trạm, nhóm xe-pin, số lượng và phiên bản/thời hạn hiệu lực của bản nháp. Khi thay đổi phải xác nhận lại. Mỗi bản nháp chỉ được tạo tối đa một đơn, kể cả khi có các xác nhận đồng thời dùng khóa khác nhau; bản nháp đã dùng không được tạo thêm đơn. |
 | BR-07 | Với xác nhận mới, kiểm tra lại một cách nguyên tử: bản nháp còn hiệu lực và chưa dùng/người dùng hợp lệ, trạng thái `OPEN`, dịch vụ `SWAPPING`, nhóm tương thích và tồn kho ≥1; đánh dấu bản nháp đã dùng, tạo một đơn và giảm tồn kho khả dụng đúng một lần. Yêu cầu bị từ chối không làm thay đổi tồn kho hoặc đơn. |
 | BR-08 | Cơ chế chống xử lý lặp (idempotency) có phạm vi theo người dùng đã xác thực, thao tác và khóa. Cùng khóa/nội dung yêu cầu trả về cùng đơn/trạng thái hiện tại, không giữ thêm pin; thay đổi nội dung dưới cùng khóa gây xung đột. Gửi lại sau khi mất phản hồi phải dùng lại khóa cũ. Sau bước xác thực/phân quyền, xử lý khóa đã tồn tại trước khi kiểm tra hạn bản nháp hoặc điều kiện hiện tại: yêu cầu khớp đã hoàn tất trả lại đơn gốc dù bản nháp đã hết hạn hoặc tồn kho/trạng thái đã thay đổi. Các yêu cầu khớp chạy đồng thời phải quy về cùng đơn; trạng thái đang xử lý không được khởi tạo thêm lần tạo đơn. Nội dung thay đổi gây xung đột. Khóa mới cho bản nháp đã dùng trả lỗi xung đột do bản nháp đã được sử dụng, không tạo đơn khác. Đây không phải giới hạn số đơn đang hoạt động. |
-| BR-09 | Đơn mới có trạng thái `ACTIVE`; trạng thái kết thúc là `CANCELLED` hoặc `EXPIRED`. Chỉ chuyển thành công từ ACTIVE mới hoàn lại tồn kho. Hủy và xử lý hết hạn lặp lại/chạy đua chỉ hoàn pin một lần. Khi server_time >= expires_at, lượt giữ pin chưa hủy đã hết hạn. Thao tác đọc/gửi lại/hủy được cấp quyền phải cập nhật đơn ACTIVE quá hạn thành EXPIRED và hoàn pin một lần trước khi trả kết quả; hủy tại hoặc sau thời điểm hết hạn không được gán CANCELLED. Giao dịch hủy đã hoàn tất trước hạn vẫn giữ CANCELLED. Tác vụ nền giải phóng các lượt giữ pin đã hết hạn nhưng chưa được truy cập trong giới hạn trễ tối đa đã thống nhất; chu kỳ chạy, giới hạn trễ và cách phục hồi phải được thống nhất trước triển khai. |
+| BR-09 | Đơn mới có trạng thái `ACTIVE`; trạng thái kết thúc là `CANCELLED` hoặc `EXPIRED`. Chỉ chuyển thành công từ ACTIVE mới hoàn lại tồn kho. Hủy và xử lý hết hạn lặp lại/chạy đua chỉ hoàn pin một lần. Khi server_time >= expires_at, lượt giữ pin chưa hủy đã hết hạn. Thao tác đọc/gửi lại/hủy được cấp quyền phải cập nhật đơn ACTIVE quá hạn thành EXPIRED và hoàn pin một lần trước khi trả kết quả; hủy tại hoặc sau thời điểm hết hạn không được gán CANCELLED. Giao dịch hủy đã hoàn tất trước hạn vẫn giữ CANCELLED. Tác vụ nền giải phóng các lượt giữ pin đã hết hạn nhưng chưa được truy cập theo chu kỳ và mục tiêu độ trễ ở mục 8. Khi khởi động lại, tác vụ quét bù các đơn đã quá hạn. |
 | BR-10 | Phiên phía máy chủ xác lập danh tính/quyền của người dùng. Mã người dùng do bên gọi/LLM gửi không tự cấp quyền. LLM không được ghi trực tiếp vào kho dữ liệu, bịa dữ liệu hoặc thông báo đặt pin thành công nếu chưa có kết quả thành công từ máy chủ chứa mã đơn. |
 
 ### Giá trị tìm kiếm mặc định và cách hiểu “gần nhất”
@@ -83,7 +83,7 @@ stateDiagram-v2
     EXPIRED --> [*]
 ```
 
-Bản nháp là đối tượng riêng trước khi đặt, nằm ngoài sơ đồ này và không giữ pin. Không bao gồm trạng thái bàn giao pin thực tế/sạc pin. Máy chủ tính hạn bản nháp từ lúc tạo nháp và hạn giữ pin từ lúc ghi nhận xác nhận thành công. Mỗi hạn dùng thời lượng cấu hình riêng, có hiệu lực đến ngay trước thời điểm hết hạn. Cấu hình demo do M1 đề xuất ở mục 8. Gửi lại yêu cầu cho đơn đã hết hạn/đã hủy phải trả trạng thái kết thúc đó, không tạo đơn mới.
+Bản nháp là đối tượng riêng trước khi đặt, nằm ngoài sơ đồ này và không giữ pin. Không bao gồm trạng thái bàn giao pin thực tế/sạc pin. Máy chủ tính hạn bản nháp từ lúc tạo nháp và hạn giữ pin từ lúc ghi nhận xác nhận thành công. Mỗi hạn dùng thời lượng cấu hình riêng, có hiệu lực đến ngay trước thời điểm hết hạn. Mục 8 ghi cấu hình demo đã chốt. Gửi lại yêu cầu cho đơn đã hết hạn/đã hủy phải trả trạng thái kết thúc đó, không tạo đơn mới.
 
 ## 4. Yêu cầu chức năng
 
@@ -113,9 +113,9 @@ Các đặc tả chín trường sau mô tả hành vi; chưa phải địa ch�
 
 1. **Mã:** UC-01.
 2. **Mô tả:** Tìm trạm sạc/đổi pin phù hợp vị trí, dịch vụ và nhóm xe-pin giả lập.
-3. **Tác nhân:** Người dùng demo; định vị trình duyệt và Google Maps là hệ thống hỗ trợ.
+3. **Tác nhân** gồm người dùng, dịch vụ định vị trình duyệt, MapLibre GL để hiển thị bản đồ và Google Maps để mở chỉ đường.
 4. **Điều kiện trước:** Đã nạp dữ liệu mẫu; có thể chọn dịch vụ/nhóm; máy chủ truy cập được để tìm kiếm thành công.
-5. **Luồng cơ bản:** (1) Mở tìm kiếm. (2) Cấp quyền định vị hoặc nhập/chọn tọa độ. (3) Chọn dịch vụ/nhóm và gửi yêu cầu. (4) Máy chủ kiểm tra/áp dụng giá trị mặc định. (5) Lọc và xếp hạng theo khoảng cách Haversine chưa làm tròn. (6) Hiển thị danh sách/dấu trạm đồng bộ cùng nhãn mô phỏng. (7) Mở chi tiết/chỉ đường.
+5. **Luồng cơ bản:** (1) Mở tìm kiếm. (2) Cấp quyền định vị hoặc nhập/chọn tọa độ. (3) Chọn dịch vụ/nhóm và gửi yêu cầu. (4) Máy chủ kiểm tra/áp dụng giá trị mặc định. (5) Lọc và xếp hạng theo khoảng cách Haversine chưa làm tròn. (6) Đồng bộ danh sách với dấu trạm trên bản đồ. Áp dụng BR-01 khi người dùng mở luồng đặt pin. (7) Mở chi tiết/chỉ đường.
 6. **Luồng thay thế/ngoại lệ:** Định vị bị từ chối/quá thời gian → chọn thủ công, tiếp tục bước 3. Đầu vào sai/thiếu → giữ trường hợp lệ và hướng dẫn sửa. Không có kết quả khớp → trả kết quả rỗng hợp lệ, xóa dấu trạm cũ. Tương thích nhưng hết pin → hiển thị không còn pin, không ghi là không tương thích. Chỉ Maps lỗi → giữ danh sách/tọa độ thủ công. Máy chủ lỗi → trạng thái lỗi dịch vụ/thử lại, không giả thành kết quả rỗng thành công.
 7. **Đầu vào:** Tọa độ, dịch vụ, nhóm, các trường tùy chọn `only_open`/`radius_km` theo mục 6.
 8. **Đầu ra:** Mã/chi tiết trạm đã sắp xếp, khoảng cách, trạng thái/khả dụng và đích chỉ đường.
@@ -125,8 +125,8 @@ Các đặc tả chín trường sau mô tả hành vi; chưa phải địa ch�
 
 1. **Mã:** UC-02.
 2. **Mô tả:** Chuẩn bị và xác nhận giữ một pin mô phỏng.
-3. **Tác nhân:** Người dùng demo và máy chủ; chatbot là giao diện khác dùng cùng dịch vụ.
-4. **Điều kiện trước:** Có phiên demo đáng tin cậy; đã biết nhóm/vị trí nếu yêu cầu chọn trạm gần nhất.
+3. **Tác nhân:** Người dùng đã đăng nhập và máy chủ; chatbot là giao diện khác dùng cùng dịch vụ.
+4. **Điều kiện trước:** Có phiên Google OAuth hoặc phiên demo hợp lệ; đã biết nhóm/vị trí nếu yêu cầu chọn trạm gần nhất.
 5. **Luồng cơ bản:** (1) Yêu cầu trạm đổi pin đã chọn/gần nhất đủ điều kiện. (2) Máy chủ tạo bản nháp có ràng buộc, chưa giữ pin. (3) Hiển thị trạm/nhóm/số lượng/thời hạn. (4) Người dùng xác nhận. (5) Máy chủ xác thực/phân quyền và xử lý khóa đã tồn tại theo BR-08. (6) Với yêu cầu mới, kiểm tra nguyên tử bản nháp chưa dùng còn hiệu lực/điều kiện hiện tại, đánh dấu bản nháp đã dùng, tạo đơn ACTIVE và giữ một pin. (7) Hiển thị mã đơn/trạng thái/thời điểm hết hạn từ máy chủ.
 6. **Luồng thay thế/ngoại lệ:** Hỏi bổ sung thông tin thiếu trước. Từ chối trạm chỉ sạc, không tương thích, đóng cửa hoặc hết pin. Với yêu cầu chưa hoàn tất giao dịch, bản nháp thay đổi/hết hạn cần đề xuất mới. Bản nháp đã dùng đi kèm khóa mới gây xung đột. Không có ứng viên đủ điều kiện → không khả dụng, không tạo bản nháp. Pin cuối đã bị giữ trước khi xác nhận → không khả dụng, không tạo đơn dở dang. Gửi lại cùng khóa/nội dung với quyền hợp lệ trả đơn gốc ngay cả sau khi bản nháp hết hạn; nội dung thay đổi gây xung đột. Mất phản hồi → đối soát bằng khóa gốc/trạng thái đơn hiện tại.
 7. **Đầu vào:** Trạm/nhóm và số nguyên `quantity=1`; xác nhận tham chiếu bản nháp/phiên bản/token phía máy chủ và khóa idempotency. Quyền người dùng lấy từ phiên.
@@ -137,7 +137,7 @@ Các đặc tả chín trường sau mô tả hành vi; chưa phải địa ch�
 
 1. **Mã:** UC-03.
 2. **Mô tả:** Đọc trạng thái hiện tại được phép truy cập và giải phóng lượt giữ pin khi hủy/hết hạn.
-3. **Tác nhân:** Người dùng demo và chức năng xử lý hết hạn phía máy chủ.
+3. **Tác nhân:** Người dùng đã đăng nhập và chức năng xử lý hết hạn phía máy chủ.
 4. **Điều kiện trước:** Đơn tồn tại; thao tác người dùng có phiên đáng tin cậy.
 5. **Luồng cơ bản:** (1) Truy xuất đơn của mình. (2) Đối soát đơn ACTIVE quá hạn theo BR-09 trước khi trả trạng thái/thời điểm hết hạn từ máy chủ. (3) Người dùng hủy trước hạn hoặc tác vụ nền xử lý hết hạn. (4) Chuyển có điều kiện từ ACTIVE sang CANCELLED/EXPIRED và hoàn pin một lần; kiểm tra thời gian máy chủ tại thời điểm chuyển nguyên tử. (5) Làm mới đơn/tình trạng khả dụng từ máy chủ.
 6. **Luồng thay thế/ngoại lệ:** Người khác không được xem/hủy đơn. Mã đơn không tồn tại → không tìm thấy. Lặp lại thao tác trên đơn đã kết thúc không hoàn thêm pin. Hủy/xử lý hết hạn chạy đua chỉ cho phép một lần chuyển trạng thái kết thúc; hủy tại hoặc sau hạn trả EXPIRED trừ khi giao dịch hủy đã hoàn tất trước hạn. Không mặc định thao tác thay đổi chưa nhận được phản hồi là chưa xảy ra.
@@ -149,7 +149,7 @@ Các đặc tả chín trường sau mô tả hành vi; chưa phải địa ch�
 
 1. **Mã:** UC-04.
 2. **Mô tả:** Xử lý hai nhóm ý định được hỗ trợ qua công cụ giới hạn phạm vi/dịch vụ dùng chung.
-3. **Tác nhân:** Người dùng demo, nhà cung cấp LLM và bộ thực thi công cụ phía máy chủ.
+3. **Tác nhân:** Người dùng đã đăng nhập, nhà cung cấp LLM và bộ thực thi công cụ phía máy chủ.
 4. **Điều kiện trước:** Đã triển khai chatbot Sprint 3; thực thi thành công cần truy cập nhà cung cấp/máy chủ. Chỉ có thử nghiệm kỹ thuật Sprint 1 chưa đủ đáp ứng ca sử dụng này.
 5. **Luồng cơ bản:** (1) Nhận lời nhắn. (2) Xác định ý định tìm kiếm/đặt pin. (3) Hỏi rõ vị trí/nhóm/dịch vụ còn thiếu. (4) Thực hiện tìm kiếm/tìm trạm đủ điều kiện gần nhất qua kiểm tra hợp lệ. (5) Hiển thị kết quả tìm kiếm hoặc bản nháp chưa giữ pin. (6) Với đặt pin, lấy xác nhận và thực hiện UC-02. (7) Hiển thị kết quả thực tế từ máy chủ.
 6. **Luồng thay thế/ngoại lệ:** Ý định không hỗ trợ → giải thích các thao tác được hỗ trợ. Tìm trạm sạc rồi yêu cầu đặt pin → tìm trạm đổi pin đủ điều kiện. Nhà cung cấp/công cụ lỗi → thử lại/dùng biểu mẫu thay thế. Nội dung người dùng/công cụ không được ghi đè quy tắc. Kết quả xác nhận chưa rõ được đối soát theo UC-02.
@@ -159,12 +159,12 @@ Các đặc tả chín trường sau mô tả hành vi; chưa phải địa ch�
 
 ### UC-05 — Đăng nhập phiên thống nhất và Liên kết đối tác mô phỏng
 
-1. **Mã:** UC-05.
+1. **Mã:** UC-05. Truy vết đăng nhập và đăng xuất qua FR-14 → US-305 → AE-25, liên kết đối tác qua FR-15 → US-306 → AE-26.
 2. **Mô tả:** Xác thực người dùng qua Google OAuth 2.0 hoặc tài khoản demo và quản lý liên kết tài xế đối tác mô phỏng.
 3. **Tác nhân:** Người dùng, Google OAuth 2.0 (OIDC/PKCE) và máy chủ Vinergy.
 4. **Điều kiện trước:** Đã cấu hình PostgreSQL (`003_driver_auth.sql`, `004_auth_rate_limit.sql`); bật ít nhất một trong `GOOGLE_OAUTH_ENABLED` hoặc `DEMO_LOGIN_ENABLED`.
 5. **Luồng cơ bản:** (1) Nhấn **Đăng nhập** trên thanh tiêu đề để mở `LoginDialog`. (2) Chọn **Đăng nhập Google** (chuyển hướng PKCE/OIDC, xác thực `id_token`, tạo/cập nhật `auth_identity` và cấp `vinergy_sid`) hoặc chọn tài khoản demo. (3) Lấy hồ sơ và `csrf_token` qua `GET /api/v1/auth/me`. (4) Mở **Đối tác mô phỏng** để khởi tạo (`start`) và hoàn tất (`complete`) liên kết `GREENSM`/`GRAB`/`BE` với mã `link_state` ràng buộc phiên, hoặc hủy liên kết. (5) Đăng xuất qua `DELETE /api/v1/auth/session` kèm `X-CSRF-Token`.
-6. **Luồng thay thế/ngoại lệ:** Google OAuth chưa cấu hình hoặc thất bại/từ chối quyền → chuyển hướng về giao diện kèm `auth_error` rõ ràng, không tạo phiên. Sai `link_state`, sai định dạng biển số/mã tài xế, hoặc liên kết trùng đối tác đang hoạt động → từ chối `400`/`409` tương ứng.
+6. **Luồng thay thế/ngoại lệ:** Khi Google OAuth chưa được cấu hình, giao diện ẩn lựa chọn Google. Nếu người dùng từ chối quyền, callback trả về giao diện với `auth_error=access_denied` và không cấp phiên mới. Sai `link_state`, sai định dạng biển số/mã tài xế, hoặc liên kết trùng đối tác đang hoạt động → từ chối `400`/`409` tương ứng.
 7. **Đầu vào:** `code`/`state` từ Google callback hoặc `demo_user`; `partner_code`, `link_state`, `external_driver_id`, `vehicle_plate`.
 8. **Đầu ra:** Hồ sơ `user` (`user_id`, `auth_provider`, `email`, `display_name`), `csrf_token`, danh sách `partner_links` có `is_simulated: true`.
 9. **Điều kiện sau:** Danh tính đặt pin/chat lấy thống nhất từ `user_id` trong phiên; đăng xuất thu hồi phiên trong DB.
@@ -207,7 +207,7 @@ Bảo mật, quyền riêng tư, thao tác bằng bàn phím, nhãn và thông b
 | NFR-02 | Chủ động tạo lỗi để kiểm tra việc phân biệt trạng thái rỗng/lỗi, nhập vị trí thủ công thay thế và dùng danh sách khi chỉ bản đồ lỗi. Lỗi trong thao tác không thay đổi dữ liệu không làm thay đổi tồn kho. |
 | NFR-03 | Không đưa bí mật máy chủ/nhà cung cấp (`SESSION_SECRET`, `DATABASE_URL`, `LLM_API_KEY`, `GOOGLE_CLIENT_SECRET`) vào gói mã phía trình duyệt, mã nguồn hoặc nhật ký. Style bản đồ MapLibre (`VITE_MAP_STYLE_URL`) chỉ dùng tài nguyên công khai được cấp phép. Kiểm tra đầu vào, thực thi quyền sở hữu, giới hạn tần suất (`AuthRateLimiter` trên DB cho auth và `InMemoryRateLimiter` cho chat), `CORSMiddleware` giới hạn theo `CORS_ORIGINS`, và bảo vệ CSRF HMAC trên các thao tác ghi trong phiên (AE-23f). |
 | NFR-04 | Xin quyền định vị và tránh lưu vị trí chính xác/nội dung hội thoại không cần thiết. Che thông tin xác thực/token và thông tin cá nhân/vị trí không cần thiết khỏi nhật ký; rà soát các trường được lưu/quyền truy cập. Chính sách lưu giữ đang chờ thống nhất. |
-| NFR-05 | Các điều khiển chính hoạt động bằng bàn phím và tại kích thước hiển thị máy tính/di động đã thống nhất, có nhãn, trạng thái lỗi và thông báo mô phỏng rõ ràng. Đánh giá luồng nguyên mẫu/cuối cùng; danh sách kích thước đang chờ M3/M5 rà soát. |
+| NFR-05 | Các điều khiển chính dùng được bằng bàn phím. Nhãn, lỗi và thông báo tại các vị trí quy định trong BR-01 phải đọc được trên thiết bị di động và máy tính theo mục 8 (AE-23d/e). |
 | NFR-06 | Đo tìm kiếm phía máy chủ tách biệt với thời gian gọi/nhận phản hồi Maps/LLM trên bộ 18 bản ghi mẫu. Ghi môi trường, cỡ mẫu, trung vị và p95, bao gồm các lần thất bại. Ngưỡng nghiệm thu bằng số đang chờ đo/nhóm rà soát; không áp dụng hoặc xác nhận cam kết 300 ms. |
 | NFR-07 | Tài liệu hóa cài đặt từ môi trường sạch, nạp dữ liệu mẫu biệt lập và đặt lại có bảo vệ; tái hiện ví dụ mà không ảnh hưởng dữ liệu thật. |
 | NFR-08 | Duy trì liên kết truy vết yêu cầu/câu chuyện người dùng/ví dụ và bằng chứng dự kiến cho kiểm thử đơn vị/tích hợp/toàn trình. Kế hoạch đặt mục tiêu độ bao phủ ≥80%; cần định nghĩa phạm vi/phương pháp đo. Tài liệu này không khẳng định kiểm thử đã đạt hoặc kết quả độ bao phủ đã đo. |
@@ -218,9 +218,9 @@ Bảo mật, quyền riêng tư, thao tác bằng bàn phím, nhãn và thông b
 
 | Quyết định | Cách xử lý hiện tại | Người phụ trách rà soát | Mốc chốt / WBS |
 | --- | --- | --- | --- |
-| Mỗi người chỉ có một đơn hoạt động | **Đã chốt cho demo Sprint 2 (2.3.3):** `MAX_ACTIVE_RESERVATIONS_PER_USER = 0` — cho phép nhiều đơn `ACTIVE` của một người khi từng bản nháp riêng đều hợp lệ và còn tồn kho; mỗi bản nháp chỉ tạo được một đơn (`DRAFT_ALREADY_USED`). Xem [báo cáo Sprint 2](../plans/2.3.3-sprint-2-review.md). | M1/M2 | Đã triển khai & nghiệm thu tại 2.3.2–2.3.3 |
+| Số đơn hoạt động của mỗi người | **Đã chốt cho demo Sprint 2 (2.3.3):** Cho phép nhiều đơn `ACTIVE` của một người khi từng bản nháp riêng đều hợp lệ và còn tồn kho; mỗi bản nháp chỉ tạo được một đơn (`DRAFT_ALREADY_USED`). Xem [báo cáo Sprint 2](../plans/2.3.3-sprint-2-review.md). | M1/M2 | Đã triển khai & nghiệm thu tại 2.3.2–2.3.3 |
 | Thời gian giữ pin/thời hạn bản nháp | **Đã chốt cho demo Sprint 2 (2.3.3):** giữ pin `15` phút (`RESERVATION_HOLD_MINUTES = 15`) kể từ khi xác nhận thành công; bản nháp hiệu lực `5` phút (`DRAFT_TTL_MINUTES = 5`) từ khi tạo, độc lập ở máy chủ (`AE-09a`, `AE-10b`). | M1/M2/M4 | Đã triển khai & nghiệm thu tại 2.3.2–2.3.3 |
-| Lịch xử lý hết hạn và phục hồi | **Đã chốt cho demo Sprint 2 (2.3.3):** `EXPIRY_SWEEP_INTERVAL_SECONDS = 30`, `EXPIRY_MAX_RELEASE_DELAY_SECONDS = 60`, `EXPIRY_LOCK_TIMEOUT_MS = 5000`; giữ đối soát `BR-09` khi đọc/hủy/replay và phục hồi khi worker lỗi. | M2/M6/M7 | Đã triển khai & nghiệm thu tại 2.2.5, 2.3.2–2.3.3 |
+| Lịch xử lý hết hạn và phục hồi | **Đã chốt cho demo Sprint 2 (2.3.3):** `EXPIRY_SWEEP_INTERVAL_SECONDS = 30`, mục tiêu hoàn pin `EXPIRY_MAX_RELEASE_DELAY_SECONDS = 60` (giây sau khi hết hạn, có thể vượt khi gặp sự cố), `EXPIRY_LOCK_TIMEOUT_MS = 5000`; giữ đối soát `BR-09` khi đọc/hủy/replay và phục hồi khi worker lỗi. | M2/M6/M7 | Đã triển khai & nghiệm thu tại 2.2.5, 2.3.2–2.3.3 |
 | Nhà cung cấp/mô hình, hạn mức/ngân sách/giới hạn gọi | **Đã chốt & triển khai ở Sprint 3 (`3.2.1`):** `LLM_TIMEOUT_MS = 15000`, `LLM_MAX_TOOL_ROUNDS = 3`, `LLM_MAX_TOOL_CALLS_PER_TURN = 6`, `LLM_RATE_LIMIT_PER_MINUTE = 10`, `LLM_PROVIDER_CALLS_PER_MINUTE` (bắt buộc với Google, tùy chọn với mock). | M2/M6 | Đã nghiệm thu tại `3.1-wave1-review.md` & `3.3.2` |
 | Lỗi API/phiên/OAuth | **Đã chốt và nghiệm thu trong [api_contracts.md §3 & §6](../architecture/api_contracts.md):** `SESSION_TTL_MINUTES = 480`, cookie `HttpOnly` + `X-CSRF-Token` HMAC, `IDEMPOTENCY_LOCK_TIMEOUT_MS = 5000`, `409 REQUEST_IN_PROGRESS`, Google OAuth 2.0 PKCE/OIDC + `AuthRateLimiter` (`003`–`004`). | M2/M4 | Đã triển khai & nghiệm thu (`2.3.3` & `PR #11`) |
 | Lưu giữ dữ liệu riêng tư | **Đã chốt (Sprint 3):** Không lưu lịch sử hội thoại chat hay tọa độ GPS trong DB/request log; kiểm tra tọa độ thô trong tin nhắn chat trước khi gọi LLM. | M2/M7 | Đã triển khai & kiểm thử (`REG-09`) |
@@ -229,4 +229,4 @@ Bảo mật, quyền riêng tư, thao tác bằng bàn phím, nhãn và thông b
 | Phạm vi và chỉ số độ bao phủ | **Đã chốt & vượt ngưỡng `≥80%`:** Đo line + branch trên `backend/app/` bằng `pytest --cov=app --cov-branch`, đạt **96,53%** (97,65% dòng / 92,84% nhánh) ở `3.3.2`. | M2/M7 | Đạt mục tiêu tại `3.3.2` |
 | Bản đồ & Deploy đa origin | **Đã chốt & triển khai:** MapLibre GL + OpenFreeMap (`VITE_MAP_STYLE_URL`), chỉ đường bằng Google Maps URL; bật `CORSMiddleware` qua `CORS_ORIGINS` (`allow_credentials=True`). | M2/M5 | Đã triển khai (`PR #7`, `vercel.json`) |
 
-Tài liệu cập nhật đồng bộ với mã nguồn thực tế (`main`) và các báo cáo nghiệm thu `1.3.4`, `2.3.3`, `3.3.2` và `PR #11`.
+Bằng chứng nghiệm thu theo từng phiên bản nằm trong các báo cáo `1.3.4`, `2.3.3`, `3.3.2` và [báo cáo đối chiếu ngày 30/12](../../2026-12-30_DRIFT_CLOSURE.md).

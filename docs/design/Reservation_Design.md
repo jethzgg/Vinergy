@@ -1,10 +1,10 @@
 # Vinergy — Thiết kế đặt pin: trạng thái, dữ liệu và giao dịch (WBS 2.1.3)
 
 > **Trạng thái:** v2.4 (Sprint 2, Task 2.1.3 — đã triển khai và nghiệm thu Sprint 2 tại [2.3.3-sprint-2-review.md](../plans/2.3.3-sprint-2-review.md) và mở rộng phiên Google OAuth tại `PR #11`) | **Phụ trách:** M4 (Bui Quang Minh), rà soát cùng M1, M2, M3, M6, M7
-> **Tham chiếu:** [SRS.md](../requirements/SRS.md) v0.6 BR-05…BR-10, FR-06…FR-09, FR-14, §8; [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md) v0.6 AE-08…AE-18 (gồm AE-09a, AE-10a, AE-10b, AE-11a của 2.1.1); [architecture.md](../architecture/architecture.md) AD-04, AD-07, AD-09; [api_contracts.md](../architecture/api_contracts.md) §3, §6; [Database_Design.md](./Database_Design.md)
+> **Tham chiếu:** [SRS.md](../requirements/SRS.md) v0.6.1 BR-05…BR-10, FR-06…FR-09, FR-14, §8; [Acceptance_Examples_and_Sample_Data.md](../requirements/Acceptance_Examples_and_Sample_Data.md) v0.6.1 AE-08…AE-18 (gồm AE-09a, AE-10a, AE-10b, AE-11a của 2.1.1); [architecture.md](../architecture/architecture.md) AD-04, AD-07, AD-09; [api_contracts.md](../architecture/api_contracts.md) §3, §6; [Database_Design.md](./Database_Design.md)
 > **Phạm vi:** Thiết kế mà 2.2 (M2/M5/M6) dùng để triển khai form đặt pin, xem, hủy và hết hạn đơn. Hợp đồng HTTP chi tiết nằm ở [api_contracts.md §6](../architecture/api_contracts.md#6-đặt-pin-sprint-2). Tài liệu này giải thích **vì sao** và **giao dịch chạy thế nào**.
 
-Các giá trị đánh dấu **(đề xuất M1, SRS §8)** lấy từ 2.1.1 (24/11/2026). SRS ghi chúng còn chờ M1/M2/M4 xác nhận; nếu nhóm đổi giá trị thì chỉ đổi cấu hình, không đổi thiết kế.
+Mục 2 ghi cấu hình demo đã chốt tại [SRS §8](../requirements/SRS.md#8-truy-vết-và-các-quyết-định-còn-mở). Xem [ReservationSettings](../../backend/app/reservations/config.py) để đối chiếu giá trị mặc định và các biến môi trường mà dịch vụ đọc.
 
 ---
 
@@ -19,7 +19,7 @@ Các giá trị đánh dấu **(đề xuất M1, SRS §8)** lấy từ 2.1.1 (24
 | D-05 | Mọi chuyển trạng thái của đơn là `UPDATE … WHERE status = 'ACTIVE'` có điều kiện thời gian. Chỉ khi đúng 1 dòng thay đổi mới hoàn pin, trong **cùng câu lệnh/giao dịch**. | Hủy, đối soát khi đọc và tác vụ nền chạy đua vẫn chỉ hoàn pin một lần. | BR-09, AE-15, AE-16d |
 | D-06 | Thời gian quyết định hủy hay hết hạn là `Clock.now()` của server, đọc **một lần sau khi giao dịch đã có đủ khóa** (lần chờ cuối cùng), rồi truyền vào SQL cho mọi so sánh và mọi cột thời gian còn lại của giao dịch. Không dùng `now()` của DB trong logic nghiệp vụ. | Đồng hồ điều khiển được trong test (AE-16), và CHECK của bảng `reservation` dùng cùng mốc. Đọc sau khi chờ khóa để thời gian xếp hàng không giữ được bản nháp đã hết hạn (AE-09a) và không làm ngắn thời gian giữ pin (AE-10b). | AD-07, BR-09 |
 | D-07 | CSRF token **suy ra** từ session id: `HMAC(SESSION_SECRET, "csrf:" + raw_sid)`. Không thêm cột. | Bảng `user_session` v0 đủ dùng, và `GET /demo-session` luôn trả lại được token. | AD-04 |
-| D-08 | Không giới hạn số đơn `ACTIVE` mỗi người: mỗi bản nháp hợp lệ, còn tồn kho tạo được một đơn riêng. Giữ sẵn cấu hình và mã lỗi nếu nhóm đổi chính sách. | Đề xuất M1 ở 2.1.1 (SRS §8), chờ M1/M2 xác nhận. | AE-08, AE-11, AE-11a |
+| D-08 | Một người có thể giữ nhiều đơn `ACTIVE`. Mỗi đơn phải có bản nháp riêng còn hiệu lực, đáp ứng điều kiện và còn pin. | Mỗi bản nháp tạo tối đa một đơn. Phạm vi chống xử lý lặp theo BR-08. | AE-08, AE-11, AE-11a |
 | D-09 | Bản nháp tham chiếu trạm và nhóm pin riêng. Giao dịch xác nhận đánh giá lại điều kiện đổi pin trước khi trừ kho. | Giữ lịch sử bản nháp khi trạm đổi dịch vụ hoặc ngừng hỗ trợ một nhóm pin. | AE-10a, §5 và §8.4 |
 
 ---
@@ -29,12 +29,12 @@ Các giá trị đánh dấu **(đề xuất M1, SRS §8)** lấy từ 2.1.1 (24
 | Biến | Mặc định | Ghi chú |
 | --- | --- | --- |
 | `SESSION_TTL_MINUTES` | `480` | Đã có ở architecture §8. Hết hạn tuyệt đối, không gia hạn trượt. |
-| `DRAFT_TTL_MINUTES` | `5` **(đề xuất M1, SRS §8)** | Hạn xác nhận bản nháp, tính từ lúc tạo: `expires_at = created_at + 5 phút`. Có hiệu lực đến **ngay trước** mốc này (AE-09a: tạo 10:00, xác nhận đúng 10:05 bị từ chối). |
-| `RESERVATION_HOLD_MINUTES` | `15` **(đề xuất M1, SRS §8)** | Thời gian giữ pin, tính từ lúc **xác nhận thành công**, độc lập với hạn nháp: `reservation.expires_at = reservation.created_at + 15 phút` (AE-10b: xác nhận 10:04 → giữ đến 10:19). |
-| `EXPIRY_SWEEP_INTERVAL_SECONDS` | `30` **(đề xuất, chờ M2/M6/M7)** | Chu kỳ tác vụ nền. |
-| `EXPIRY_MAX_RELEASE_DELAY_SECONDS` | `60` **(đề xuất, chờ M2/M6/M7)** | Cam kết: đơn không ai truy cập được hoàn pin trong tối đa 60 s sau `expires_at` khi worker hoạt động bình thường (AE-16c). |
+| `DRAFT_TTL_MINUTES` | `5` | Hạn xác nhận bản nháp, tính từ lúc tạo: `expires_at = created_at + 5 phút`. Có hiệu lực đến **ngay trước** mốc này (AE-09a: tạo 10:00, xác nhận đúng 10:05 bị từ chối). |
+| `RESERVATION_HOLD_MINUTES` | `15` | Thời gian giữ pin, tính từ lúc **xác nhận thành công**, độc lập với hạn nháp: `reservation.expires_at = reservation.created_at + 15 phút` (AE-10b: xác nhận 10:04 → giữ đến 10:19). |
+| `EXPIRY_SWEEP_INTERVAL_SECONDS` | `30` | Chu kỳ quét tính bằng giây khi tác vụ nền được bật. |
+| `EXPIRY_MAX_RELEASE_DELAY_SECONDS` | `60` | Mục tiêu hoàn pin tính bằng giây sau `expires_at`. Dịch vụ ghi cảnh báo nếu vượt mục tiêu (AE-16c). |
 | `IDEMPOTENCY_LOCK_TIMEOUT_MS` | `5000` | Chờ yêu cầu cùng khóa quá thời gian này thì trả `409 REQUEST_IN_PROGRESS` kèm `Retry-After: 1`. |
-| `MAX_ACTIVE_RESERVATIONS_PER_USER` | `0` (không giới hạn, đề xuất M1) | Chỉ đổi khi nhóm quyết định giới hạn (§8.3). |
+| `EXPIRY_LOCK_TIMEOUT_MS` | `5000` | Thời gian chờ khóa của lượt quét, tính bằng mili giây. |
 
 ---
 
@@ -371,10 +371,10 @@ UPDATE station_battery_stock s SET available_batteries = s.available_batteries +
  WHERE s.station_id = released.station_id AND s.family_code = released.family_code;
 ```
 
-| Mục | Thiết kế **(đề xuất, chờ M2/M6/M7)** |
+| Mục | Thiết kế theo SRS §8 |
 | --- | --- |
 | Chu kỳ | Mỗi `EXPIRY_SWEEP_INTERVAL_SECONDS` = 30 s |
-| Độ trễ hoàn pin tối đa | `EXPIRY_MAX_RELEASE_DELAY_SECONDS` = 60 s sau `expires_at` (một chu kỳ + thời gian chạy) |
+| Mục tiêu độ trễ hoàn pin | `EXPIRY_MAX_RELEASE_DELAY_SECONDS` = 60 s sau `expires_at`. Khi bị chặn bởi khóa hoặc mất kết nối, thời gian thực tế có thể dài hơn. |
 | Chỉ một worker chạy | `pg_try_advisory_xact_lock(hashtextextended('EXPIRY_WORKER', 0))` đầu giao dịch của mỗi lượt; không lấy được thì bỏ lượt. Dạng `_xact_` tự nhả khi giao dịch kết thúc, không bị kẹt trên kết nối của pool. |
 | Phục hồi sau sự cố | Trạng thái nằm hết trong DB. Worker khởi động lại chạy một lượt ngay; đơn quá hạn trong lúc dừng vẫn được hoàn đúng một lần. Trong lúc worker dừng, BR-09 vẫn đúng nhờ đối soát khi đọc/hủy (§6.4). |
 | Chạy đua với hủy | Cả hai `UPDATE … WHERE status = 'ACTIVE'`; ai lấy khóa dòng trước thắng, bên kia đánh giá lại `WHERE` → 0 dòng → không hoàn pin (AE-16d) |
@@ -500,30 +500,30 @@ sequenceDiagram
 
 ---
 
-## 8. Quyết định còn mở
+## 8. Quyết định và đối chiếu
 
-### 8.1 Đã đối chiếu với 2.1.1 (M1, `840319d`, 24/11/2026)
+### 8.1 Đối chiếu yêu cầu 2.1.1 với quyết định tại 2.3.3
 
 | Nội dung 2.1.1 | Thiết kế này | Trạng thái |
 | --- | --- | --- |
-| Hạn nháp 5 phút (SRS §8, AE-09a) | `DRAFT_TTL_MINUTES = 5` | Khớp; **chờ M1/M2/M4 xác nhận giá trị** (M4 là một người xác nhận) |
-| Giữ pin 15 phút từ lúc xác nhận thành công (SRS §8, AE-10b) | `RESERVATION_HOLD_MINUTES = 15`, tính từ `reservation.created_at` | Khớp; chờ xác nhận như trên |
-| Cho phép nhiều đơn `ACTIVE` mỗi người (SRS §8, AE-11a) | D-08, `MAX_ACTIVE_RESERVATIONS_PER_USER = 0` | Khớp; chờ M1/M2 xác nhận |
+| Hạn nháp 5 phút (SRS §8, AE-09a) | `DRAFT_TTL_MINUTES = 5` | Đã chốt theo SRS §8 |
+| Giữ pin 15 phút từ lúc xác nhận thành công (SRS §8, AE-10b) | `RESERVATION_HOLD_MINUTES = 15`, tính từ `reservation.created_at` | Đã chốt theo SRS §8 |
+| Cho phép nhiều đơn `ACTIVE` mỗi người (SRS §8, AE-11a) | D-08, không giới hạn số đơn theo người dùng | Đã chốt theo SRS §8 |
 | FR-06: trước khi xác nhận hiển thị mã/tên trạm, nhóm pin, số lượng 1, hạn nháp, thời lượng giữ | `draft.station.station_id`/`name`, `family_code`, `quantity`, `expires_at`, `hold_minutes` (api_contracts §6.3) | Khớp |
 | FR-06: sau khi thành công hiển thị mã đơn, trạng thái, hạn giữ thực tế | `reservation.reservation_id`, `status`, `expires_at` (api_contracts §6.6) | Khớp |
 | AE-10a: năm lý do từ chối | `STATION_NOT_ELIGIBLE` + `ineligibility_reason` lúc tạo nháp và lúc xác nhận | Đánh giá cả năm lý do tại hai thời điểm theo thứ tự ưu tiên của Station Service (§8.4) |
 | Hạn có hiệu lực đến ngay trước mốc hết hạn (SRS §3) | `now >= expires_at` là hết hạn, cho cả nháp và đơn | Khớp |
 
-### 8.2 Chờ M2/M6/M7
+### 8.2 Cấu hình xử lý hết hạn
 
-| Câu hỏi | Giá trị dùng tạm |
+| Hạng mục | Giá trị mặc định |
 | --- | --- |
-| Chu kỳ worker, độ trễ hoàn pin tối đa | 30 s / 60 s |
-| Worker chạy trong tiến trình API hay tiến trình riêng | Trong tiến trình API (một worker nhờ advisory lock) |
+| Chu kỳ quét và mục tiêu hoàn pin sau khi hết hạn | 30 giây và 60 giây |
+| Vị trí chạy | Trong tiến trình API khi dịch vụ đặt pin khả dụng và `EXPIRY_WORKER_ENABLED=true`. Khóa giao dịch điều phối các lượt quét. |
 
 ### 8.3 Nếu nhóm chọn giới hạn đơn `ACTIVE`
 
-Thêm vào xác nhận, ngay sau bước (2): `SELECT pg_advisory_xact_lock(hashtextextended(:user || '|ACTIVE_LIMIT', 0))`, đối soát hết hạn các đơn của người dùng, đếm đơn `ACTIVE`; vượt `MAX_ACTIVE_RESERVATIONS_PER_USER` thì `409 ACTIVE_RESERVATION_LIMIT`. Không cần đổi lược đồ.
+Đây là phương án dự phòng. Phiên bản hiện tại không đọc biến giới hạn số đơn theo người dùng. Nếu chính sách thay đổi, cần bổ sung kiểm tra giới hạn trong giao dịch xác nhận và đặc tả lại lỗi `409 ACTIVE_RESERVATION_LIMIT`.
 
 ### 8.4 Thay đổi dịch vụ hoặc nhóm pin sau khi tạo nháp (AE-10a)
 

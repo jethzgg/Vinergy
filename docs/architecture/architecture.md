@@ -167,7 +167,7 @@ sequenceDiagram
     Note over FE: Danh sách trạm render từ tool_results, không từ reply
 ```
 
-Provider lỗi hoặc quá thời gian trả `503`/`504` kèm `fallback: "MANUAL_FORM"` ([api_contracts.md §5.6](./api_contracts.md#56-post-apiv1chat-tạm-thời)).
+Provider lỗi hoặc quá thời gian trả `503`/`504` kèm `fallback: "MANUAL_FORM"` ([api_contracts.md §5.6](./api_contracts.md#56-post-apiv1chat)).
 
 ---
 
@@ -246,7 +246,7 @@ Provider lỗi hoặc quá thời gian trả `503`/`504` kèm `fallback: "MANUAL
 | `DRAFT_TTL_MINUTES` | Server | Không | `5`, tính từ lúc tạo nháp. |
 | `RESERVATION_HOLD_MINUTES` | Server | Không | `15`, tính từ lúc xác nhận thành công. |
 | `EXPIRY_WORKER_ENABLED`, `EXPIRY_SWEEP_INTERVAL_SECONDS`, `EXPIRY_MAX_RELEASE_DELAY_SECONDS`, `EXPIRY_LOCK_TIMEOUT_MS` | Server | Không | `true`, `30`, `60`, `5000`. |
-| `IDEMPOTENCY_LOCK_TIMEOUT_MS`, `MAX_ACTIVE_RESERVATIONS_PER_USER` | Server | Không | `5000`, `0` (không giới hạn số đơn `ACTIVE`). |
+| `IDEMPOTENCY_LOCK_TIMEOUT_MS` | Server | Không | `5000` ms chờ khóa khi xác nhận cùng yêu cầu. |
 | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Server | `LLM_API_KEY`: **Có** | `mock` / `google`, model (ví dụ `gemini-2.5-flash`) và khóa phía server. |
 | `LLM_TIMEOUT_MS`, `LLM_MAX_TOOL_ROUNDS`, `LLM_MAX_TOOL_CALLS_PER_TURN` | Server | Không | `15000`, `3`, `6`. |
 | `LLM_RATE_LIMIT_PER_MINUTE`, `LLM_PROVIDER_CALLS_PER_MINUTE` | Server | Không | `10` mỗi phiên; giới hạn toàn cục bắt buộc `>= 1` khi `LLM_PROVIDER=google`. |
@@ -291,7 +291,7 @@ So sánh `distance_km` với giá trị đối chiếu theo sai số tuyệt đ�
 | LLM provider, model & giới hạn | **Đã chốt:** hỗ trợ `mock` và `google` (Gemini function calling); `15000 ms`, `3` rounds, `6` calls/turn, `10` req/min/phiên. | M2/M6 | `3.2.1`, `3.1.3` |
 | Thời gian giữ pin, hạn bản nháp | **Đã chốt:** giữ `15` phút từ lúc xác nhận, nháp `5` phút từ lúc tạo (`AE-09a`, `AE-10b`). | M1/M2/M4 | `2.3.3` |
 | Chu kỳ Expiry Worker & phục hồi | **Đã chốt:** `30s` / `60s`, advisory lock, chạy bù khi khởi động và đối soát `BR-09` khi đọc/hủy/replay. | M2/M6/M7 | `2.2.5`, `2.3.3` |
-| Giới hạn đơn `ACTIVE` mỗi người | **Đã chốt:** `0` (cho phép nhiều đơn từ các bản nháp hợp lệ, `AE-11a`). | M1/M2 | `2.3.3` |
+| Giới hạn đơn `ACTIVE` mỗi người | Cho phép nhiều đơn từ các bản nháp riêng đủ điều kiện và còn pin (AE-11a). Đây là quy tắc nghiệp vụ. [Cấu hình đặt pin](../../backend/app/reservations/config.py) không có biến giới hạn số đơn. | M1/M2 | `2.3.3` |
 | Lưu nội dung hội thoại ở Sprint 3 | **Đã chốt:** Không lưu trong DB hay request log; chặn tọa độ thô trong message. | M2/M7 | `3.1.3`, `3.3.2` |
 | Xác thực & Liên kết đối tác | **Đã chốt:** Google OAuth 2.0 (PKCE/OIDC) + tài khoản demo + đối tác mô phỏng (`003`–`004`). | M2 | `PR #11` |
 | Độ trễ & Phạm vi coverage | **Đã đo & nghiệm thu:** `AE-24` ghi nhận tại `3.3.2`; backend coverage đạt **96,53%** (≥ 80%). | M2/M7 | `3.3.2` |

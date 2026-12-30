@@ -8,16 +8,16 @@ An academic web demo for finding charging/swapping stations in Hanoi and reservi
 | --- | --- |
 | [Software Requirements Specification](docs/requirements/SRS.md) | Canonical scope, rules, functional/nonfunctional requirements, nine-field use cases, semantic data draft and open decisions |
 | [Product Backlog](docs/requirements/Product_Backlog.md) | Required stories/enablers for all three sprints, acceptance criteria and actual WBS mapping |
-| [Acceptance Examples and Sample Data](docs/requirements/Acceptance_Examples_and_Sample_Data.md) | 24 proposed acceptance examples, fixture definitions and calculated distance oracles |
+| [Acceptance Examples and Sample Data](docs/requirements/Acceptance_Examples_and_Sample_Data.md) | 26 acceptance examples (AE-01–24 for Sprints 1–3, AE-25–26 for authentication and partner linking), fixture definitions and calculated distance oracles |
 | [Station fixture JSON](data/seed_stations_v0.json) | 18 fictional Hanoi-area records, two fictional families and empty starting orders/drafts; data only, no executable loader |
 | [Database design](docs/design/Database_Design.md) | Draft data requirements, ER entities/relationships, relational schema and normalization (task 1.1.3, review pending) |
-| [Reservation design](docs/design/Reservation_Design.md) / [evidence](docs/design/Reservation_Design_Evidence.md) | Task 2.1.3 draft v2.2: session, draft, reservation and idempotency states; sequence diagrams; ERD v2 (no schema change); atomic confirm/cancel/expiry SQL; `python db/check_reservation_tx.py` verifies them on a `*_test` PostgreSQL database. Booking API contract in [api_contracts.md §6](docs/architecture/api_contracts.md) |
+| [Reservation design](docs/design/Reservation_Design.md) / [evidence](docs/design/Reservation_Design_Evidence.md) | Task 2.1.3 v2.4: session, draft, reservation and idempotency states; sequence diagrams; ERD v2 (no schema change); atomic confirm/cancel/expiry SQL; `python db/check_reservation_tx.py` verifies them on a `*_test` PostgreSQL database. Booking API contract in [api_contracts.md §6](docs/architecture/api_contracts.md) |
 | [Create-reservation API evidence](docs/design/Reservation_Create_API_Evidence.md) | Task 2.2.1: `POST /reservation-drafts`, `GET /reservation-drafts/{id}`, `POST /reservations` with atomic stock hold on PostgreSQL; validation, retry and last-battery concurrency tests |
 | [Migrations](db/migrations/) / [seed](db/seed.sql) SQL | Numbered PostgreSQL schema migrations (`001_initial_schema.sql`, `002_reservation_stock.sql`, `003_driver_auth.sql`, `004_auth_rate_limit.sql`) and insert-only seed generated from the station fixture |
 | [Demo database CLI](scripts/demo_database.py) / [runbook](docs/plans/3.2.3-demo-runbook.md) | Guarded seed and reset for an isolated PostgreSQL demo database, with 38 checks in the same transaction |
 | [Seed check](db/check_seed.py) | SQL smoke check on throwaway in-memory SQLite |
 
-Task 1.1.1 (2–4 Nov 2026) produces these draft inputs for architecture, UI, data and test planning. Review/approval and implementation evidence must be recorded later. The [master plan](../Vinergy_Project_Plan.xlsx) and [detailed plan](../Vinergy_Detail_Plan.xlsx) own scheduling and Story Points; this package does not alter them or introduce work-hour assumptions.
+See the [drift closure report](2026-12-30_DRIFT_CLOSURE.md) for the scope of the December 30 checks and the remaining verification limits. The [master plan](../Vinergy_Project_Plan.xlsx) and [detailed plan](../Vinergy_Detail_Plan.xlsx) own scheduling and Story Points; this package does not alter them or introduce work-hour assumptions.
 
 ## Scope decisions
 
@@ -25,7 +25,7 @@ Task 1.1.1 (2–4 Nov 2026) produces these draft inputs for architecture, UI, da
 - `FAM_A`/`FAM_B` and all stations are fictional fixture categories, not real battery specifications or operator/manufacturer affiliations. Coordinates are approximate illustrations, not verified physical sites.
 - A compatible zero-stock station remains discoverable but cannot be booked. Booking's nearest candidate must be open, compatible, swapping-capable and currently stocked.
 - Drafts hold no stock. Confirmation, atomic checks, idempotency, ownership and release-once cancellation/expiry are shared by form and chat.
-- An active-order-per-user cap, hold durations, provider configuration and numeric latency thresholds remain explicit review decisions, not invented commitments.
+- A driver may hold multiple active reservations, each from a separate eligible draft while stock lasts. The demo defaults are five minutes from draft creation to confirm and fifteen minutes from confirmation to expiry. See [SRS §8](docs/requirements/SRS.md#8-truy-vết-và-các-quyết-định-còn-mở).
 
 Sprint 1 (2–15 Nov) delivers discovery and an LLM tool spike; Sprint 2 (16–29 Nov) the form reservation lifecycle; Sprint 3 (30 Nov–13 Dec) full bounded chat and the frozen release. **17 Dec 2026 is one presentation session**, with no new development week.
 
@@ -73,7 +73,7 @@ The requirements are written in English; Vietnamese sample utterances represent 
 
 Reservation creation, cancellation and owner-scoped order reads require a seeded PostgreSQL database configured through `DATABASE_URL` and a private `SESSION_SECRET`. For a local demonstration, prepare the PostgreSQL database with the [demo runbook](docs/plans/3.2.3-demo-runbook.md) before starting the API. The server starts an expiry worker when PostgreSQL is configured. It sweeps immediately and then periodically; expired holds are also reconciled on reads, cancellation and confirmation replay. `EXPIRY_WORKER_ENABLED=false` disables the scheduled worker without disabling request-time reconciliation. See `.env.example` for configuration.
 
-The 30-second sweep interval and 60-second release-delay target are draft demo proposals, not guaranteed maximums: downtime, lock contention or database failures can delay release. The worker retries after errors and rechecks overdue holds on restart. Cancellation and expiry operate on simulated reservations only.
+The demo worker sweeps every 30 seconds by default and targets release within 60 seconds of expiry. Downtime, lock contention or database failures can delay release. The worker retries after errors and rechecks overdue holds on restart. Cancellation and expiry operate on simulated reservations only.
 
 PostgreSQL integration tests require `TEST_DATABASE_URL` pointing to a disposable database whose name ends in `_test`. These tests reset its contents; never point them at data you need to keep. Run `python -m pytest -q` from `backend/` and confirm the PostgreSQL tests are not skipped before relying on concurrency results.
 

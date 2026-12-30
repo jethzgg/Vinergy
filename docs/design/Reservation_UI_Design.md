@@ -31,7 +31,7 @@ Thiết kế tuân thủ ngôn ngữ hình ảnh đã thiết lập ở WBS 1.2.
 ```mermaid
 flowchart TD
     Start["Chọn trạm đổi pin đủ điều kiện<br/>(từ DetailDrawer 1.2.1 hoặc 'Trạm gần nhất')"] --> CreateDraft["POST /api/v1/reservation-drafts<br/>{ station_id | nearest, family_code, quantity: 1 }"]
-    CreateDraft -->|401 SESSION_REQUIRED/EXPIRED| AuthPrompt["Nhắc chọn / khôi phục phiên demo"]
+    CreateDraft -->|401 SESSION_REQUIRED/EXPIRED| AuthPrompt["Nhắc đăng nhập hoặc khôi phục phiên"]
     CreateDraft -->|409 NO_ELIGIBLE_STATION / STATION_NOT_ELIGIBLE| DraftReject["Hiển thị lý do không khả dụng<br/>(0 tồn kho bị thay đổi)"]
     CreateDraft -->|201 DraftCreated| ConfirmUI["Màn hình Xác nhận bản nháp<br/>• Trạm, khu vực, khoảng cách<br/>• Nhóm pin (FAM_A/FAM_B)<br/>• Số lượng cố định: 1 pin<br/>• Hạn bản nháp (đếm ngược)<br/>• Nhãn: Bản nháp chưa giữ tồn kho"]
 
@@ -224,7 +224,7 @@ Mỗi lỗi từ `api_contracts.md §2.2 & §6.2` có thông điệp người d�
 
 - **Dialog (`ConfirmDraftModal`, `CancelOrderDialog`)**: dùng `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, `aria-describedby`; tự động chuyển focus vào trong dialog khi mở, giữ vòng lặp `Tab`/`Shift+Tab` bên trong dialog, đóng bằng phím `Escape` (trừ khi đang gửi yêu cầu xác nhận nguyên tử để tránh đóng nhầm giữa chừng), và trả focus về nút kích hoạt khi đóng.
 - **Thông báo động**: Banner lỗi dùng `role="alert"` (`aria-live="assertive"`); cập nhật số lượng đơn, trạng thái đếm ngược ở mốc cảnh báo và kết quả làm mới dùng `role="status"` (`aria-live="polite"`).
-- **Điều khiển bàn phím**: Mọi thao tác chọn trạm, tạo bản nháp, xác nhận, đổi tab lọc đơn, chọn đơn, làm mới, hủy đơn và đổi phiên demo đều dùng thẻ `<button>` / `<select>` / `<input>` chuẩn, có vòng `:focus-visible` độ tương phản cao (`2px solid slate-900`).
+- **Điều khiển bàn phím**: Mọi thao tác chọn trạm, tạo bản nháp, xác nhận, đổi tab lọc đơn, chọn đơn, làm mới, hủy đơn và đổi tài khoản đều dùng thẻ `<button>` / `<select>` / `<input>` chuẩn, có vòng `:focus-visible` độ tương phản cao (`2px solid slate-900`).
 - **Tương phản & Chuyển động**: Tỷ lệ tương phản văn bản `>= 4.5:1` (`slate-900`/`slate-700` trên nền trắng/slate-50, `swap-700` trên `swap-50`, `stop-700` trên `stop-50`); toàn bộ animation tắt khi `prefers-reduced-motion: reduce`.
 
 ---
@@ -236,8 +236,8 @@ Mỗi lỗi từ `api_contracts.md §2.2 & §6.2` có thông điệp người d�
 | FR-06, BR-05, BR-06, AE-08, AE-09 | `ConfirmDraftModal` khóa `quantity = 1`, hiển thị trạm/nhóm pin/hạn bản nháp và nhãn "Bản nháp chưa giữ tồn kho"; tồn kho chỉ giảm khi xác nhận. |
 | FR-06, BR-07, AE-10, AE-13 | `confirmReservation()` kiểm tra nguyên tử; khi hết pin lúc xác nhận trả `409 STATION_NOT_ELIGIBLE (OUT_OF_STOCK)` và gợi ý trạm gần nhất đủ điều kiện. |
 | FR-07, FR-12, BR-08, AE-11, AE-12, AE-21 | Trạng thái "Chưa rõ kết quả" giữ nguyên `Idempotency-Key` để đối soát (`200 Idempotent-Replayed`); đổi nội dung cùng khóa hiển thị `409 IDEMPOTENCY_KEY_REUSED`. |
-| FR-07, FR-08, BR-10, AE-14, AE-23f | Bộ chuyển phiên demo (`USER-A`/`USER-B`); đơn của người khác trả `404 RESERVATION_NOT_FOUND`; phiên hết hạn trả `401 SESSION_EXPIRED`. |
+| FR-07, FR-08, BR-10, AE-14, AE-23f | Phiên Google OAuth hoặc demo (`USER-A`/`USER-B`); đơn của người khác trả `404 RESERVATION_NOT_FOUND`; phiên hết hạn trả `401 SESSION_EXPIRED`. |
 | FR-08, FR-09, BR-09, AE-15, AE-16 | `CancelOrderDialog` + đồng hồ máy chủ mô phỏng; hủy trước hạn → `CANCELLED` (+1 tồn kho đúng 1 lần); hủy tại/sau hạn → đối soát `EXPIRED` (+1 tồn kho đúng 1 lần). |
 | BR-06, AE-17 | Xử lý riêng `DRAFT_STALE` (hết hạn/đổi revision) và `DRAFT_ALREADY_USED` (đã tạo đơn với khóa khác). |
 | FR-11, AE-18 | Nút "Đặt tại trạm gần nhất đủ điều kiện" bỏ qua ST-05 hết pin để chọn ST-03 (1.2 km), hoặc trả `NO_ELIGIBLE_STATION` khi bán kính `0.5 km`. |
-| BR-01, NFR-05, AE-23d, AE-23e | Nhãn dữ liệu mô phỏng cố định, điều hướng bàn phím đầy đủ, kiểm thử 4 breakpoint `320/768/1024/1440px`. |
+| BR-01, NFR-05, AE-23d, AE-23e | Thông báo trong hộp thoại đặt pin và kết quả, chỉ báo trong hộp thoại đối tác theo mục 1, điều hướng bàn phím đầy đủ, kiểm thử 4 breakpoint `320/768/1024/1440px`. |
