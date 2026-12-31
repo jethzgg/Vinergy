@@ -475,9 +475,98 @@ classDiagram
 
 ## 3. State Diagrams
 
-Hệ thống hiện có **6 sơ đồ trạng thái đã mô tả** tại [Reservation_Design.md §3](./Reservation_Design.md#3-sơ-đồ-trạng-thái), [Reservation_UI_Design.md §2.2](./Reservation_UI_Design.md#22-máy-trạng-thái-màn-hình-xác-nhận-bản-nháp) và [Chat_UI_Design.md §2.2](./Chat_UI_Design.md#22-máy-trạng-thái-của-thẻ-bản-nháp--xác-nhận-trong-luồng-chat-draftconfirmchatcard). Phần dưới đây bổ sung sơ đồ trạng thái còn thiếu của tính năng **Liên kết tài khoản đối tác mô phỏng (`UC-05`)**.
+Tài liệu gốc gồm [Reservation_Design.md §3](./Reservation_Design.md#3-sơ-đồ-trạng-thái), [Reservation_UI_Design.md §2.2](./Reservation_UI_Design.md#22-máy-trạng-thái-màn-hình-xác-nhận-bản-nháp) và [Chat_UI_Design.md §2.2](./Chat_UI_Design.md#22-máy-trạng-thái-của-thẻ-bản-nháp--xác-nhận-trong-luồng-chat-draftconfirmchatcard).
 
-### 3.1. Vòng đời liên kết đối tác mô phỏng (`DriverPartnerLink`)
+### 3.1. Phiên xác thực (Demo và Google OAuth)
+
+```mermaid
+stateDiagram-v2
+    [*] --> ACTIVE: POST /demo-session hoặc<br/>GET /auth/google/callback<br/>(tạo raw_sid, lưu HMAC)
+    ACTIVE --> ACTIVE: request hợp lệ<br/>(không gia hạn)
+    ACTIVE --> REVOKED: DELETE /auth/session, DELETE /demo-session<br/>hoặc đăng nhập phiên mới
+    ACTIVE --> EXPIRED: now >= expires_at
+    REVOKED --> [*]
+    EXPIRED --> [*]
+```
+
+### 3.2. Bản nháp đặt pin
+
+```mermaid
+stateDiagram-v2
+    [*] --> OPEN: POST /reservation-drafts<br/>(trạm đủ điều kiện, KHÔNG trừ pin)
+    OPEN --> USED: xác nhận thành công<br/>(đơn mới trỏ tới draft_id)
+    OPEN --> EXPIRED: now >= draft.expires_at
+    USED --> [*]
+    EXPIRED --> [*]
+    note right of USED
+        Bất biến: không bao giờ tạo đơn thứ hai,
+        kể cả khi đơn đã CANCELLED/EXPIRED (AE-17).
+    end note
+```
+
+### 3.3. Đơn đặt pin
+
+```mermaid
+stateDiagram-v2
+    [*] --> ACTIVE: xác nhận thành công<br/>(tồn kho -1, expires_at = now + hold)
+    ACTIVE --> CANCELLED: hủy với now < expires_at<br/>(tồn kho +1)
+    ACTIVE --> EXPIRED: đối soát khi đọc/gửi lại/hủy<br/>hoặc worker, với now >= expires_at<br/>(tồn kho +1)
+    CANCELLED --> [*]
+    EXPIRED --> [*]
+```
+
+### 3.4. Khóa idempotency
+
+```mermaid
+stateDiagram-v2
+    [*] --> UNUSED
+    UNUSED --> HELD: request đầu tiên lấy advisory lock
+    HELD --> UNUSED: request bị từ chối (400/404/409)<br/>không ghi bản ghi, được thử lại
+    HELD --> BOUND: tạo đơn thành công<br/>(INSERT idempotency_record cùng giao dịch)
+    BOUND --> BOUND: cùng request_hash → trả đơn gốc (200)<br/>khác request_hash → 409 IDEMPOTENCY_KEY_REUSED
+```
+
+### 3.5. Màn hình xác nhận bản nháp đặt pin
+
+```mermaid
+stateDiagram-v2
+    [*] --> CreatingDraft: Nhấn Đặt 1 pin / Trạm gần nhất
+    CreatingDraft --> ReadyToConfirm: 201 Draft trả về
+    CreatingDraft --> DraftError: 400 / 401 / 409 / 500
+    ReadyToConfirm --> DraftExpiredLocal: Đếm ngược về 00:00
+    DraftExpiredLocal --> CreatingDraft: Tạo bản nháp mới
+    ReadyToConfirm --> Submitting: Nhấn Xác nhận đặt 1 pin (sinh khóa K)
+    Submitting --> Confirmed: 201 Created hoặc 200 Replay
+    Submitting --> ConfirmError: 400 / 401 / 404 / 409 (trừ IN_PROGRESS) / 500
+    Submitting --> UnknownOutcome: Mất phản hồi mạng / 409 REQUEST_IN_PROGRESS
+    UnknownOutcome --> Submitting: Đối soát (gửi lại đúng khóa K)
+    ConfirmError --> CreatingDraft: Tạo bản nháp mới / Tìm trạm khác
+    Confirmed --> [*]: Chuyển sang Chi tiết đơn
+```
+
+### 3.6. Thẻ xác nhận đặt pin trong hội thoại (`DraftConfirmChatCard`)
+
+```mermaid
+stateDiagram-v2
+    [*] --> OpenReady: Nhận tool_result prepare_reservation_draft (ok = true)
+
+    OpenReady --> Superseded: Lượt chat sau tạo draft_id mới (đổi trạm / đổi nhóm pin)
+    OpenReady --> ExpiredLocal: Đồng hồ đếm ngược expires_at về 00:00
+    OpenReady --> Submitting: Bấm "Xác nhận đặt 1 pin" (đóng băng payload 4 trường + khóa K)
+
+    ExpiredLocal --> [*]: Bấm "Tạo bản nháp mới" (sinh thẻ draft_id mới ở cuối hội thoại)
+    Superseded --> [*]: Chỉ đọc lịch sử — người dùng xác nhận trên thẻ mới nhất
+
+    Submitting --> Confirmed: 201 Created hoặc 200 Idempotent-Replayed
+    Submitting --> UnknownOutcome: Mất kết nối / Timeout / 409 REQUEST_IN_PROGRESS
+    Submitting --> Rejected: 400 / 401 / 403 / 404 / 409 (OUT_OF_STOCK, DRAFT_STALE, DRAFT_ALREADY_USED)
+
+    UnknownOutcome --> Submitting: Bấm "Đối soát bằng khóa cũ" (gửi lại đúng khóa K & payload cũ)
+    Rejected --> [*]: Bấm "Tạo bản nháp mới" / "Đặt trạm gần nhất còn pin" / "Xem Đơn của tôi"
+    Confirmed --> [*]: Hiển thị reservation_id thật & liên kết /#orders/{reservation_id}
+```
+
+### 3.7. Vòng đời liên kết đối tác mô phỏng (`DriverPartnerLink`)
 
 ```mermaid
 stateDiagram-v2
@@ -498,11 +587,155 @@ stateDiagram-v2
 
 ---
 
-## 4. Sequence Diagrams (Bổ sung các luồng còn thiếu)
+## 4. Sequence Diagrams
 
-Kết hợp với **7 sơ đồ tuần tự đã có** tại [architecture.md §4](../architecture/architecture.md#4-luồng-chính) và [Reservation_Design.md §7](./Reservation_Design.md#7-sơ-đồ-tuần-tự), 3 sơ đồ dưới đây hoàn thiện toàn bộ các ca sử dụng đến W16 (`UC-04` đặt pin qua Chat và `UC-05` OAuth/Đối tác).
+Tài liệu gốc gồm [architecture.md §4](../architecture/architecture.md#4-luồng-chính) và [Reservation_Design.md §7](./Reservation_Design.md#7-sơ-đồ-tuần-tự).
 
-### 4.1. `UC-04` — Đặt pin qua Chatbot (Tạo nháp qua LLM → Xác nhận nguyên tử trên UI)
+### 4.1. `UC-01` — Tìm trạm qua biểu mẫu và bản đồ
+
+```mermaid
+sequenceDiagram
+    actor U as Người dùng
+    participant FE as Frontend
+    participant API as Backend API
+    participant SS as Station Service
+    participant DB as PostgreSQL
+    participant M as MapLibre GL (OpenFreeMap)
+    U->>FE: Chọn vị trí (GPS hoặc nhập tay), dịch vụ, nhóm pin
+    FE->>API: GET /api/v1/stations
+    API->>API: Validate tham số (sai thì 400 INVALID_INPUT)
+    API->>SS: search(query đã chuẩn hóa)
+    SS->>DB: Đọc trạm và tồn kho
+    SS->>SS: Haversine, lọc, sắp xếp, eligibility
+    SS-->>API: Danh sách đã xếp hạng
+    API-->>FE: 200 OK (stations có thể rỗng)
+    FE->>FE: Render danh sách, xóa marker cũ
+    alt MapLibre GL & tiles tải được
+        FE->>M: Vẽ marker theo đúng station_id của danh sách
+    else Maps hoặc basemap tiles lỗi
+        FE->>FE: Giữ danh sách, nút Tải lại bản đồ / báo gián đoạn
+    end
+```
+
+### 4.2. `UC-02` — Tạo bản nháp tại trạm gần nhất đủ điều kiện (AE-18)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as Frontend / Chat
+    participant RS as Reservation Service
+    participant SS as Station Service
+    participant DB as PostgreSQL
+    FE->>RS: POST /reservation-drafts {family_code: FAM_A, quantity: 1, nearest: {lat, lng}}
+    RS->>SS: search(SWAPPING, FAM_A, only_open=true, radius)
+    SS->>DB: đọc trạm + tồn kho
+    SS-->>RS: ST-05 (0.0 km, OUT_OF_STOCK), ST-03 (1.16 km, eligible), ...
+    RS->>RS: chọn trạm đầu tiên booking_eligible = ST-03
+    RS->>DB: INSERT reservation_draft (ST-03, FAM_A, 1, expires_at)
+    Note over DB: tồn kho KHÔNG đổi (AE-09)
+    RS-->>FE: 201 draft {ST-03, 1.2 km, expires_at, hold_minutes}
+```
+
+### 4.3. `UC-02` — Xác nhận đặt pin và gửi lại khi mất phản hồi (AE-10, AE-11)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as Frontend
+    participant RS as Reservation Service
+    participant DB as PostgreSQL
+    FE->>RS: POST /reservations, Idempotency-Key K1, {draft, ST-01, FAM_A, 1}
+    RS->>DB: BEGIN, advisory lock(USER-A, K1)
+    RS->>DB: idempotency_record(K1)? → chưa có
+    RS->>DB: draft FOR UPDATE, station FOR SHARE, stock FOR UPDATE theo family_code
+    RS->>DB: UPDATE stock -1 WHERE available >= 1 → 1 dòng (6 → 5)
+    RS->>DB: INSERT reservation, INSERT idempotency_record(K1, hash)
+    RS->>DB: COMMIT
+    RS--xFE: 201 (phản hồi bị mất)
+    FE->>RS: gửi lại: K1, cùng body
+    RS->>DB: BEGIN, advisory lock, idempotency_record(K1) → có, cùng hash
+    RS->>DB: đối soát hết hạn đơn gốc (nếu đã quá hạn)
+    RS->>DB: COMMIT
+    RS-->>FE: 200 + Idempotent-Replayed: true, cùng reservation_id (tồn kho vẫn 5)
+```
+
+### 4.4. `UC-02` — Hai người cùng đặt viên pin cuối (AE-13)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as USER-A
+    participant B as USER-B
+    participant DB as PostgreSQL
+    Note over DB: ST-01/FAM_A available = 1
+    par
+        A->>DB: UPDATE stock -1 WHERE available >= 1
+    and
+        B->>DB: UPDATE stock -1 WHERE available >= 1
+    end
+    DB-->>A: 1 dòng (khóa dòng, available = 0)
+    Note over B: chờ khóa dòng của A
+    A->>DB: INSERT reservation, COMMIT
+    DB-->>B: đánh giá lại WHERE: 0 >= 1 sai → 0 dòng
+    B->>DB: ROLLBACK
+    Note over A,B: A: 201 ACTIVE — B: 409 STATION_NOT_ELIGIBLE (OUT_OF_STOCK) — tồn kho 0
+```
+
+### 4.5. `UC-03` — Hủy đơn khi tác vụ xử lý hết hạn đang chạy (AE-15, AE-16)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as Frontend
+    participant RS as Reservation Service
+    participant W as Expiry Worker
+    participant DB as PostgreSQL
+    FE->>RS: POST /reservations/{id}/cancel
+    RS->>DB: BEGIN, SELECT … FOR UPDATE (chủ sở hữu)
+    W->>DB: UPDATE … SET EXPIRED WHERE status='ACTIVE' AND expires_at <= now
+    Note over W,DB: chờ khóa dòng của giao dịch hủy
+    alt now < expires_at
+        RS->>DB: UPDATE … CANCELLED WHERE status='ACTIVE' → 1 dòng, stock +1
+    else now >= expires_at
+        RS->>DB: UPDATE … EXPIRED WHERE status='ACTIVE' → 1 dòng, stock +1
+    end
+    RS->>DB: COMMIT
+    DB-->>W: đánh giá lại: status ≠ ACTIVE → 0 dòng, không hoàn pin
+    RS-->>FE: 200 {status: CANCELLED | EXPIRED}
+    FE->>RS: hủy lần nữa
+    RS-->>FE: 200 {status như cũ}, không hoàn pin thêm
+```
+
+### 4.6. `UC-04` — Tìm trạm qua công cụ của LLM
+
+```mermaid
+sequenceDiagram
+    participant FE as Chat UI hoặc spike harness
+    participant API as Backend API
+    participant O as Orchestrator
+    participant L as LLM provider
+    participant SS as Station Service
+    FE->>API: POST /api/v1/chat (message, context)
+    API->>API: Kiểm tra phiên, CSRF, rate limit
+    API->>O: handle(message, context, demo_user)
+    O->>L: message, tool schemas, location_available (không gửi tọa độ)
+    L-->>O: tool_call search_stations(service_type, family_code?)
+    O->>O: Allowlist, validate, chèn lat/lng và family_code từ context
+    alt Thiếu vị trí hoặc nhóm pin
+        O->>L: tool error LOCATION_REQUIRED hoặc FAMILY_REQUIRED
+        L-->>O: Câu hỏi bổ sung cho người dùng
+    else Đủ thông tin
+        O->>SS: search(query đã chèn ngữ cảnh)
+        SS-->>O: Kết quả đã xếp hạng
+        O->>L: tool result (là dữ liệu, không phải chỉ dẫn)
+        L-->>O: Câu trả lời
+    end
+    O-->>API: reply và tool_results
+    API-->>FE: 200 OK
+    Note over FE: Danh sách trạm render từ tool_results, không từ reply
+```
+
+### 4.7. `UC-04` — Đặt pin qua Chatbot (Tạo nháp qua LLM → Xác nhận nguyên tử trên UI)
 
 ```mermaid
 sequenceDiagram
@@ -549,7 +782,33 @@ sequenceDiagram
     UI-->>U: Cập nhật DraftConfirmChatCard (confirmed) kèm mã reservation_id thật (nếu lỗi/chưa rõ xử lý như AD-02/AD-03)
 ```
 
-### 4.2. `UC-05a` — Đăng nhập Google OAuth 2.0 (PKCE + OIDC)
+### 4.8. Đăng nhập demo và gọi API có phiên
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Người dùng
+    participant FE as Frontend
+    participant API as Backend
+    participant DB as PostgreSQL
+    U->>FE: Chọn USER-A
+    FE->>API: POST /demo-session {demo_user}
+    API->>DB: UPDATE user_session SET revoked_at (phiên cũ, nếu có)
+    API->>DB: INSERT user_session (HMAC(raw_sid), USER-A, expires_at)
+    API-->>FE: 201 + Set-Cookie vinergy_sid + csrf_token
+    FE->>API: POST /reservation-drafts (cookie + X-CSRF-Token)
+    API->>DB: SELECT user_id FROM user_session WHERE hash = HMAC(cookie)
+    alt không có / đã thu hồi
+        API-->>FE: 401 SESSION_REQUIRED
+    else hết hạn
+        API-->>FE: 401 SESSION_EXPIRED
+    else hợp lệ
+        API->>API: so CSRF bằng compare_digest
+        API-->>FE: tiếp tục xử lý với user_id từ phiên
+    end
+```
+
+### 4.9. `UC-05a` — Đăng nhập Google OAuth 2.0 (PKCE + OIDC)
 
 ```mermaid
 sequenceDiagram
@@ -594,7 +853,7 @@ sequenceDiagram
     end
 ```
 
-### 4.3. `UC-05c` — Liên kết và hủy liên kết đối tác mô phỏng
+### 4.10. `UC-05c` — Liên kết và hủy liên kết đối tác mô phỏng
 
 ```mermaid
 sequenceDiagram
